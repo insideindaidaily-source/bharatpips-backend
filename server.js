@@ -638,7 +638,7 @@ app.post("/api/auth/send-otp", async (req, res) => {
       expires_in_minutes: OTP_EXPIRY_MINUTES,
       sent_via_email: sentViaEmail,
       message: deliveryNote,
-      ...(sentViaEmail ? {} : { dev_otp: otp }),
+      
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -755,7 +755,7 @@ app.post("/api/auth/register", async (req, res) => {
       token,
       user,
       sent_via_email: sentViaEmail,
-      ...(sentViaEmail ? {} : { dev_otp: otp }),
+      
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
