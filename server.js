@@ -762,6 +762,77 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
+app.post("/api/auth/register-verify", async (req, res) => {
+  try {
+    const fullName = String(req.body.full_name || req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
+    const otp = String(req.body.otp || "").trim();
+    const phone = req.body.phone ? String(req.body.phone).trim() : null;
+
+    if (!fullName || !email || !email.includes("@") || password.length < 6 || !otp) {
+      return res.status(400).json({ error: "Full name, valid email, password (min 6 chars), and OTP are required" });
+    }
+
+    const exists = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
+    if (exists.rows.length > 0) {
+      return res.status(409).json({ error: "Email already registered. Please login with email and password." });
+    }
+
+    const otpRes = await pool.query(
+      `SELECT * FROM email_otps
+       WHERE email = $1 AND purpose = 'verify_email' AND verified = FALSE
+       ORDER BY id DESC LIMIT 1`,
+      [email]
+    );
+    if (otpRes.rows.length === 0) {
+      return res.status(400).json({ error: "Please send and request OTP first" });
+    }
+
+    const rec = otpRes.rows[0];
+    if (new Date(rec.expires_at).getTime() < Date.now()) {
+      return res.status(400).json({ error: "OTP has expired" });
+    }
+    if (Number(rec.attempts || 0) >= 5) {
+      return res.status(429).json({ error: "Too many invalid OTP attempts" });
+    }
+    if (hashOtp(otp) !== rec.otp_hash) {
+      await pool.query("UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1", [rec.id]);
+      return res.status(400).json({ error: "Invalid OTP" });
+    }
+
+    await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rec.id]);
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const userCode = "BP" + crypto.randomInt(100000, 999999);
+
+    const ins = await pool.query(
+      `INSERT INTO users (user_code, full_name, display_name, email, password_hash, phone, role, status, email_verified)
+       VALUES ($1, $2, $2, $3, $4, $5, 'user', 'active', TRUE)
+       RETURNING id, user_code, full_name, email, role, status, email_verified, wallet_balance, account_balance`,
+      [userCode, fullName, email, passwordHash, phone]
+    );
+
+    const user = ins.rows[0];
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role },
+      JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+
+    await createNotification({
+      userId: user.id,
+      title: "New Account Created",
+      message: `Welcome ${user.full_name}! Your ID ${user.user_code} is active.`,
+      type: "auth_register",
+      meta: { user_code: user.user_code, email: user.email },
+    });
+
+    return res.status(201).json({ ok: true, token, user });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
 app.post("/api/auth/login", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
