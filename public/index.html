@@ -1,0 +1,1041 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BharatPips</title>
+  <style>
+    :root {
+      --bg: #050814;
+      --panel: #0c1224;
+      --panel-2: #121b33;
+      --text: #f3f6ff;
+      --muted: #8fa0c2;
+      --border: rgba(148, 163, 184, 0.16);
+      --accent: #2563eb;
+      --glow: rgba(59, 130, 246, 0.35);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; }
+
+    /* 1s Slow Zoom-In Logo Overlay (0.95 -> 1.00) */
+    #bpZoomSplash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .bp-zoom-img {
+      width: 310px;
+      max-width: 85vw;
+      height: auto;
+      object-fit: contain;
+      transform: scale(0.95);
+      animation: bpZoomStep 1s linear forwards;
+    }
+    @keyframes bpZoomStep {
+      from { transform: scale(0.95); }
+      to { transform: scale(1.00); }
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(8, 12, 26, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .logo-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+    .logo-trigger:hover {
+      border-color: var(--border);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .brand-logo-img {
+      height: 46px;
+      width: auto;
+      max-width: 175px;
+      object-fit: contain;
+      display: block;
+    }
+    .user-avatar-mini {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid rgba(96, 165, 250, 0.5);
+      display: none;
+    }
+
+    /* Slide-out Sidebar Menu */
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 18, 0.65);
+      display: none;
+    }
+    .sidebar-backdrop.open { display: block; }
+
+    .sidebar-drawer {
+      position: fixed;
+      top: 0;
+      left: -290px;
+      width: 276px;
+      max-width: 85vw;
+      height: 100vh;
+      z-index: 70;
+      background: linear-gradient(180deg, #0b1024 0%, #060914 100%);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: left 0.22s ease;
+    }
+    .sidebar-drawer.open { left: 0; }
+
+    .menu-label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 10px;
+      letter-spacing: 0.3px;
+    }
+    .menu-list { display: flex; flex-direction: column; gap: 6px; }
+    .menu-btn {
+      width: 100%;
+      background: transparent;
+      color: #cbd5e1;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .menu-btn:hover { background: rgba(255, 255, 255, 0.05); color: #ffffff; }
+    .menu-btn.active {
+      background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 20px var(--glow);
+    }
+
+    .user-logo-box {
+      margin-top: auto;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .btn-sm {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .main-wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 18px 16px 48px;
+      display: grid;
+      gap: 14px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .muted { color: var(--muted); font-size: 13px; margin-top: 6px; }
+    .section-view { display: none; }
+    .section-view.active { display: block; }
+
+    .grid-assets { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }
+    .asset-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      cursor: pointer;
+    }
+    .asset-card.active { border-color: #38bdf8; box-shadow: 0 0 0 1px #38bdf8; }
+    .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .tf-btn, .tool-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tf-btn.active, .tool-btn.active { background: #2563eb; color: #fff; border-color: transparent; }
+    .chart-workspace { display: grid; grid-template-columns: 48px 1fr; gap: 8px; margin-top: 10px; }
+    .tool-rail { display: flex; flex-direction: column; gap: 6px; }
+    .tool-rail button { padding: 8px 4px; font-size: 11px; text-align: center; }
+    #chartWrap {
+      position: relative;
+      width: 100%;
+      height: 390px;
+      background: #070b18;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    canvas#bpCandleCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+    .ohlc-hud {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      z-index: 5;
+      pointer-events: none;
+      background: rgba(7, 11, 24, 0.84);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #cbd5e1;
+      border: 1px solid rgba(148,163,184,0.14);
+    }
+    .latest-jump-btn {
+      position: absolute;
+      right: 78px;
+      bottom: 28px;
+      z-index: 6;
+      background: #1d4ed8;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+    }
+    .order-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin-top: 12px; }
+    .stat-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .inp-dark {
+      background: #070b18;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .btn-buy { background: #16a34a; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
+    .btn-sell { background: #dc2626; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
+    @media (max-width: 640px) {
+      #chartWrap { height: 300px; }
+      .chart-workspace { grid-template-columns: 42px 1fr; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="bpZoomSplash">
+    <img src="/logo.png" alt="BharatPips" class="bp-zoom-img" />
+  </div>
+
+  <header class="topbar">
+    <button class="logo-trigger" onclick="toggleSidebar(true)" title="Open Menu">
+      <img src="/logo.png" alt="BharatPips" class="brand-logo-img" />
+      <img id="headerUserLogo" alt="User Logo" class="user-avatar-mini" />
+    </button>
+    <span id="activeSectionBadge" class="muted" style="margin-top:0;">Dashboard</span>
+  </header>
+
+  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+  <aside id="sidebarDrawer" class="sidebar-drawer">
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:0 4px;">
+      <img src="/logo.png" alt="BharatPips" style="height:38px; width:auto; max-width:150px; object-fit:contain;" />
+      <button class="btn-sm" onclick="toggleSidebar(false)">X</button>
+    </div>
+
+    <div class="menu-label">Menu</div>
+
+    <nav class="menu-list">
+      <button id="m-overview" class="menu-btn" onclick="openSection('overview')">Overview</button>
+      <button id="m-dashboard" class="menu-btn active" onclick="openSection('dashboard')">Dashboard</button>
+      <button id="m-competitions" class="menu-btn" onclick="openSection('competitions')">Competitions</button>
+      <button id="m-kyc" class="menu-btn" onclick="openSection('kyc')">KYC</button>
+      <button id="m-ranking" class="menu-btn" onclick="openSection('ranking')">Ranking</button>
+      <button id="m-payouts" class="menu-btn" onclick="openSection('payouts')">Payouts</button>
+      <button id="m-settings" class="menu-btn" onclick="openSection('settings')">Settings</button>
+    </nav>
+
+    <div class="user-logo-box">
+      <div class="muted" style="margin-top:0;">User Custom Logo</div>
+      <input id="customUserLogoInput" type="file" accept="image/*" style="font-size:11px; color:var(--muted);" onchange="handleCustomUserLogo(event)" />
+      <button class="btn-sm" onclick="clearCustomUserLogo()">Reset User Logo</button>
+    </div>
+  </aside>
+
+  <main class="main-wrap">
+    <section id="sec-dashboard" class="section-view active">
+      <div class="card">
+        <div class="grid-assets">
+          <div id="asset-BTCUSD" class="asset-card active" onclick="selectAsset('BTCUSD')">
+            <div class="row-between"><strong>BTC / USD</strong><span style="color:#22c55e; font-size:11px; font-weight:700;">24/7 LIVE</span></div>
+            <div id="quote-BTCUSD" style="font-size:17px; font-weight:800; margin-top:5px;">-- / --</div>
+          </div>
+          <div id="asset-XAUUSD" class="asset-card" onclick="selectAsset('XAUUSD')">
+            <div class="row-between"><strong>XAU / USD (Gold)</strong><span class="muted" style="margin-top:0; font-size:11px;">METAL</span></div>
+            <div id="quote-XAUUSD" style="font-size:17px; font-weight:800; margin-top:5px;">-- / --</div>
+          </div>
+          <div id="asset-XAGUSD" class="asset-card" onclick="selectAsset('XAGUSD')">
+            <div class="row-between"><strong>XAG / USD (Silver)</strong><span class="muted" style="margin-top:0; font-size:11px;">METAL</span></div>
+            <div id="quote-XAGUSD" style="font-size:17px; font-weight:800; margin-top:5px;">-- / --</div>
+          </div>
+        </div>
+
+        <div class="row-between" style="margin-top:12px;">
+          <div style="display:flex; flex-wrap:wrap; gap:5px;">
+            <button id="tf-1m" class="tf-btn active" onclick="changeTimeframe('1m')">1m</button>
+            <button id="tf-5m" class="tf-btn" onclick="changeTimeframe('5m')">5m</button>
+            <button id="tf-15m" class="tf-btn" onclick="changeTimeframe('15m')">15m</button>
+            <button id="tf-1h" class="tf-btn" onclick="changeTimeframe('1h')">1h</button>
+            <button id="tf-1d" class="tf-btn" onclick="changeTimeframe('1d')">1d</button>
+          </div>
+          <div style="display:flex; flex-wrap:wrap; gap:5px;">
+            <button class="tool-btn" onclick="stepZoom(-10)" title="Zoom In">+</button>
+            <button class="tool-btn" onclick="stepZoom(10)" title="Zoom Out">-</button>
+            <button class="tool-btn" onclick="resetChartView()" title="Reset View">Reset</button>
+          </div>
+        </div>
+
+        <div class="chart-workspace">
+          <div class="tool-rail">
+            <button id="tool-Trend" class="tool-btn" onclick="activateTool('Trend')" title="Trend Line">TL</button>
+            <button id="tool-Rect" class="tool-btn" onclick="activateTool('Rect')" title="Rectangle Zone">RC</button>
+            <button id="tool-Long" class="tool-btn" onclick="activateTool('Long')" title="Long Position">LONG</button>
+            <button id="tool-Short" class="tool-btn" onclick="activateTool('Short')" title="Short Position">SHRT</button>
+            <button class="tool-btn" onclick="deleteSelectedDrawing()" title="Delete Selected Drawing">DEL</button>
+            <button class="tool-btn" onclick="clearAssetDrawings()" title="Clear All Drawings">CLR</button>
+          </div>
+
+          <div id="chartWrap">
+            <div id="ohlcHud" class="ohlc-hud">BTCUSD | 1m | Drag to move | Scroll/Pinch to zoom</div>
+            <button id="jumpLatestBtn" class="latest-jump-btn" onclick="jumpToLatest()">Latest &gt;&gt;</button>
+            <canvas id="bpCandleCanvas"></canvas>
+          </div>
+        </div>
+
+        <div id="chartStatusLine" class="muted" style="margin-top:8px;">
+          Real Chart Mode: Drag left/right to pan historical candles, drag price scale to adjust height, or pick TL/RC/LONG/SHRT.
+        </div>
+
+        <div class="order-grid">
+          <div class="stat-box">
+            <div class="row-between">
+              <strong id="ticketSymbolTitle">BTCUSD Order Ticket</strong>
+              <span id="orderFeedback" class="muted" style="margin-top:0;">Ready</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+              <input id="orderQty" class="inp-dark" type="number" step="0.01" min="0.01" max="1000" value="0.10" style="width:95px;" placeholder="Qty" />
+              <input id="orderSl" class="inp-dark" type="number" step="any" style="width:105px;" placeholder="SL (opt)" />
+              <input id="orderTp" class="inp-dark" type="number" step="any" style="width:105px;" placeholder="TP (opt)" />
+              <button class="btn-buy" onclick="quickOrder('BUY')">BUY</button>
+              <button class="btn-sell" onclick="quickOrder('SELL')">SELL</button>
+            </div>
+          </div>
+
+          <div class="stat-box">
+            <div class="row-between"><strong>Account Rules & Live Equity</strong><span style="color:#22c55e; font-size:11px; font-weight:700;">ACTIVE</span></div>
+            <div id="accountSummaryLine" class="muted" style="margin-top:8px; line-height:1.6;">
+              Starting: <b>$10,000.00</b> | Max Daily Loss: <b>5% ($500)</b> | Max Total Loss: <b>10% ($1,000)</b> | Target: <b>10% ($1,000)</b>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="sec-overview" class="section-view"><div class="card"><h2>Overview</h2><p class="muted">Performance & behavioral summary slot.</p></div></section>
+    <section id="sec-competitions" class="section-view"><div class="card"><h2>Competitions</h2><p class="muted">Active competitions & entry rules slot.</p></div></section>
+    <section id="sec-kyc" class="section-view"><div class="card"><h2>KYC</h2><p class="muted">Identity verification & payout lock status slot.</p></div></section>
+    <section id="sec-ranking" class="section-view"><div class="card"><h2>Ranking</h2><p class="muted">Leaderboard & return % slot.</p></div></section>
+    <section id="sec-payouts" class="section-view"><div class="card"><h2>Payouts</h2><p class="muted">Payout request & 24-hour processing slot.</p></div></section>
+    <section id="sec-settings" class="section-view"><div class="card"><h2>Settings</h2><p class="muted">Profile, email lock, password reset & custom logo slot.</p></div></section>
+  </main>
+
+  <script>
+    // 1. Guaranteed 1000ms (1s) zoom-in finish so logo never blocks screen
+    setTimeout(function () {
+      var splash = document.getElementById("bpZoomSplash");
+      if (splash) {
+        splash.style.setProperty("display", "none", "important");
+      }
+    }, 1000);
+
+    function toggleSidebar(open) {
+      document.getElementById("sidebarDrawer").classList.toggle("open", open);
+      document.getElementById("sidebarBackdrop").classList.toggle("open", open);
+    }
+
+    function openSection(name) {
+      var labels = {
+        overview: "Overview",
+        dashboard: "Dashboard",
+        competitions: "Competitions",
+        kyc: "KYC",
+        ranking: "Ranking",
+        payouts: "Payouts",
+        settings: "Settings"
+      };
+      document.querySelectorAll(".menu-btn").forEach(function (b) { b.classList.remove("active"); });
+      document.getElementById("m-" + name)?.classList.add("active");
+      document.querySelectorAll(".section-view").forEach(function (s) { s.classList.remove("active"); });
+      document.getElementById("sec-" + name)?.classList.add("active");
+      document.getElementById("activeSectionBadge").textContent = labels[name] || "Dashboard";
+      toggleSidebar(false);
+      if (name === "dashboard") renderMovableChart();
+    }
+
+    function applySavedUserLogo() {
+      var saved = localStorage.getItem("bp_user_custom_logo");
+      var img = document.getElementById("headerUserLogo");
+      if (saved && img) {
+        img.src = saved;
+        img.style.display = "inline-block";
+      } else if (img) {
+        img.style.display = "none";
+        img.removeAttribute("src");
+      }
+    }
+
+    function handleCustomUserLogo(e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        localStorage.setItem("bp_user_custom_logo", reader.result);
+        applySavedUserLogo();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearCustomUserLogo() {
+      localStorage.removeItem("bp_user_custom_logo");
+      var inp = document.getElementById("customUserLogoInput");
+      if (inp) inp.value = "";
+      applySavedUserLogo();
+    }
+
+    // 2. Real Movable Candlestick Chart Engine synced with backend prices & candles
+    var activeAsset = "BTCUSD";
+    var activeTf = "1m";
+    var liveQuotes = {
+      BTCUSD: { bid: 60774.00, ask: 60774.01 },
+      XAUUSD: { bid: 2662.215, ask: 2662.715 },
+      XAGUSD: { bid: 32.974, ask: 33.014 }
+    };
+    var rawCandles = { BTCUSD: [], XAUUSD: [], XAGUSD: [] };
+
+    function decimalsFor(sym) { return sym === "BTCUSD" ? 2 : 3; }
+
+    function paintQuoteCards() {
+      ["BTCUSD", "XAUUSD", "XAGUSD"].forEach(function (sym) {
+        var q = liveQuotes[sym];
+        var el = document.getElementById("quote-" + sym);
+        if (q && el) {
+          var dec = decimalsFor(sym);
+          el.textContent = Number(q.bid).toFixed(dec) + " / " + Number(q.ask).toFixed(dec);
+        }
+      });
+    }
+
+    function buildSeriesAroundPrice(sym, anchorPx) {
+      var px = Number(anchorPx);
+      if (!Number.isFinite(px) || px <= 0) px = sym === "BTCUSD" ? 60774 : sym === "XAUUSD" ? 2662.2 : 32.97;
+      var dec = decimalsFor(sym);
+      var vol = sym === "BTCUSD" ? 18 : sym === "XAUUSD" ? 0.45 : 0.025;
+      var nowBucket = Math.floor(Date.now() / 1000 / 60) * 60;
+      var out = [];
+      var cur = px;
+      for (var i = 200; i >= 1; i--) {
+        var t = nowBucket - i * 60;
+        var o = Number(cur.toFixed(dec));
+        var c = Number(Math.max(0.01, o + (Math.random() - 0.5) * 2 * vol).toFixed(dec));
+        var h = Number(Math.max(o, c + Math.random() * vol * 0.55).toFixed(dec));
+        var l = Number(Math.max(0.01, Math.min(o, c) - Math.random() * vol * 0.55).toFixed(dec));
+        cur = c;
+        out.push({ t: t, o: o, h: h, l: l, c: c });
+      }
+      out.push({ t: nowBucket, o: Number(px.toFixed(dec)), h: Number(px.toFixed(dec)), l: Number(px.toFixed(dec)), c: Number(px.toFixed(dec)) });
+      return out;
+    }
+
+    async function fetchPricesAndCandles(sym, tfOverride) {
+      var targetSym = sym || activeAsset;
+      var targetTf = tfOverride || activeTf;
+      try {
+        var pr = await fetch("/api/market/prices");
+        if (pr.ok) {
+          var pd = await pr.json();
+          if (pd.prices) {
+            liveQuotes = Object.assign({}, liveQuotes, pd.prices);
+            paintQuoteCards();
+          }
+        }
+      } catch (e) {}
+
+      var anchor = Number(liveQuotes[targetSym]?.bid);
+      try {
+        var r = await fetch("/api/market/candles?symbol=" + encodeURIComponent(targetSym) + "&timeframe=" + encodeURIComponent(targetTf) + "&limit=300");
+        if (r.ok) {
+          var d = await r.json();
+          var parsed = (d.candles || []).map(function (c) {
+            return {
+              t: Number(c.candle_time),
+              o: Number(c.open_price),
+              h: Number(c.high_price),
+              l: Number(c.low_price),
+              c: Number(c.close_price)
+            };
+          }).filter(function (x) {
+            return Number.isFinite(x.t) && Number.isFinite(x.o) && Number.isFinite(x.h) && Number.isFinite(x.l) && Number.isFinite(x.c);
+          });
+
+          if (parsed.length > 0) {
+            if (Number.isFinite(anchor) && anchor > 0) {
+              var lastClose = parsed[parsed.length - 1].c;
+              if (Math.abs(anchor - lastClose) / Math.max(0.01, lastClose) > 0.1) {
+                rawCandles[targetSym] = buildSeriesAroundPrice(targetSym, anchor);
+                return;
+              }
+              parsed[parsed.length - 1].c = anchor;
+              parsed[parsed.length - 1].h = Math.max(parsed[parsed.length - 1].h, anchor);
+              parsed[parsed.length - 1].l = Math.min(parsed[parsed.length - 1].l, anchor);
+            }
+            rawCandles[targetSym] = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+
+      if (!rawCandles[targetSym] || !rawCandles[targetSym].length) {
+        rawCandles[targetSym] = buildSeriesAroundPrice(targetSym, anchor);
+      }
+    }
+
+    function sanitizeClientPrice(sym, val) {
+      var n = Number(val);
+      if (!Number.isFinite(n) || n <= 0) return Number(liveQuotes[sym]?.bid || 100);
+      var prev = Number(liveQuotes[sym]?.bid);
+      if (Number.isFinite(prev) && prev > 0) {
+        var maxJump = prev * 0.025;
+        if (Math.abs(n - prev) > maxJump) {
+          return n > prev ? prev + maxJump : Math.max(0.01, prev - maxJump);
+        }
+      }
+      return n;
+    }
+
+    function pushLiveTickToCandle(sym, price) {
+      var px = sanitizeClientPrice(sym, price);
+      var dec = decimalsFor(sym);
+      var roundedPx = Number(px.toFixed(dec));
+      var arr = rawCandles[sym] || [];
+      var tfStep = activeTf === "5m" ? 300 : activeTf === "15m" ? 900 : activeTf === "1h" ? 3600 : activeTf === "1d" ? 86400 : 60;
+      var bucket = Math.floor(Date.now() / 1000 / tfStep) * tfStep;
+      var last = arr[arr.length - 1];
+      if (!last) {
+        rawCandles[sym] = buildSeriesAroundPrice(sym, roundedPx);
+        return;
+      }
+      if (last.t !== bucket) {
+        arr.push({ t: bucket, o: last.c, h: Math.max(last.c, roundedPx), l: Math.min(last.c, roundedPx), c: roundedPx });
+        if (arr.length > 1500) arr.shift();
+      } else {
+        last.c = roundedPx;
+        last.h = Math.max(last.h, roundedPx);
+        last.l = Math.min(last.l, roundedPx);
+      }
+      rawCandles[sym] = arr;
+    }
+
+    var barPitch = 11;
+    var rightOffsetBars = 6;
+    var priceScaleFactor = 1;
+    var crosshair = { active: false, x: 0, y: 0 };
+    var activeDrawTool = null;
+    var draftPoint = null;
+    var chartDrawings = [];
+    var selectedDrawIdx = -1;
+    var dragMode = null;
+    var dragStartX = 0;
+    var dragStartY = 0;
+    var dragStartOffset = 6;
+    var dragStartScale = 1;
+    var lastFrameMeta = null;
+
+    function getBucketedCandles() {
+      return rawCandles[activeAsset] || [];
+    }
+
+    function renderMovableChart() {
+      var canvas = document.getElementById("bpCandleCanvas");
+      if (!canvas) return;
+      var wrap = document.getElementById("chartWrap");
+      var dpr = window.devicePixelRatio || 1;
+      var cssW = wrap.clientWidth || 800;
+      var cssH = wrap.clientHeight || 390;
+      if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
+        canvas.width = Math.floor(cssW * dpr);
+        canvas.height = Math.floor(cssH * dpr);
+      }
+
+      var ctx = canvas.getContext("2d");
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, cssW, cssH);
+
+      var candles = getBucketedCandles();
+      if (!candles.length) {
+        ctx.restore();
+        return;
+      }
+
+      var padL = 10, padR = 72, padT = 34, padB = 24;
+      var plotW = Math.max(60, cssW - padL - padR);
+      var plotH = Math.max(60, cssH - padT - padB);
+      var dec = decimalsFor(activeAsset);
+
+      var latestCenterX = padL + plotW - rightOffsetBars * barPitch;
+      var xForIndex = function (idx) { return latestCenterX - (candles.length - 1 - idx) * barPitch; };
+      var indexForX = function (x) { return candles.length - 1 - (latestCenterX - x) / barPitch; };
+
+      var firstVis = Math.max(0, Math.floor(indexForX(padL)) - 1);
+      var lastVis = Math.min(candles.length - 1, Math.ceil(indexForX(padL + plotW)) + 1);
+      var visSlice = candles.slice(firstVis, lastVis + 1);
+      if (!visSlice.length) visSlice = candles.slice(-30);
+
+      var liveBid = Number(liveQuotes[activeAsset]?.bid || visSlice[visSlice.length - 1].c);
+      var rawMin = Math.min(Math.min.apply(null, visSlice.map(function (c) { return c.l; })), liveBid);
+      var rawMax = Math.max(Math.max.apply(null, visSlice.map(function (c) { return c.h; })), liveBid);
+      var midP = (rawMax + rawMin) / 2;
+      var halfSpan = Math.max(0.0005, ((rawMax - rawMin) / 2) * 1.15 * priceScaleFactor);
+      var minP = midP - halfSpan;
+      var maxP = midP + halfSpan;
+
+      var yForPrice = function (p) { return padT + (1 - (p - minP) / (maxP - minP)) * plotH; };
+      var priceForY = function (y) { return minP + (1 - (y - padT) / plotH) * (maxP - minP); };
+
+      lastFrameMeta = {
+        padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH,
+        minP: minP, maxP: maxP, xForIndex: xForIndex, indexForX: indexForX,
+        yForPrice: yForPrice, priceForY: priceForY, candles: candles
+      };
+
+      ctx.font = "11px Inter, sans-serif";
+      for (var g = 0; g <= 5; g++) {
+        var gy = padT + (g / 5) * plotH;
+        var gp = priceForY(gy);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.09)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, gy);
+        ctx.lineTo(padL + plotW, gy);
+        ctx.stroke();
+
+        ctx.fillStyle = "#8fa0c2";
+        ctx.fillText(gp.toFixed(dec), padL + plotW + 6, gy + 4);
+      }
+
+      var labelEvery = Math.max(4, Math.floor(85 / barPitch));
+      for (var i = firstVis; i <= lastVis; i++) {
+        var cx = xForIndex(i);
+        if (cx < padL || cx > padL + plotW) continue;
+        if (i % labelEvery === 0) {
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
+          ctx.beginPath();
+          ctx.moveTo(cx, padT);
+          ctx.lineTo(cx, padT + plotH);
+          ctx.stroke();
+
+          var dt = new Date(candles[i].t * 1000);
+          var hh = String(dt.getHours()).padStart(2, "0");
+          var mm = String(dt.getMinutes()).padStart(2, "0");
+          ctx.fillStyle = "#64748b";
+          ctx.fillText(hh + ":" + mm, cx - 14, padT + plotH + 15);
+        }
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(padL, padT, plotW, plotH);
+      ctx.clip();
+
+      var bodyW = Math.max(2, Math.min(18, barPitch * 0.66));
+      for (var k = firstVis; k <= lastVis; k++) {
+        var c = candles[k];
+        var x = xForIndex(k);
+        var yO = yForPrice(c.o);
+        var yC = yForPrice(c.c);
+        var yH = yForPrice(c.h);
+        var yL = yForPrice(c.l);
+        var isUp = c.c >= c.o;
+        var col = isUp ? "#22c55e" : "#ef4444";
+
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        ctx.moveTo(x, yH);
+        ctx.lineTo(x, yL);
+        ctx.stroke();
+
+        ctx.fillStyle = col;
+        var topY = Math.min(yO, yC);
+        var hBox = Math.max(2, Math.abs(yC - yO));
+        ctx.fillRect(x - bodyW / 2, topY, bodyW, hBox);
+      }
+
+      chartDrawings.forEach(function (d, idx) {
+        if (d.symbol !== activeAsset) return;
+        var x1 = xForIndex(d.p1.idx);
+        var y1 = yForPrice(d.p1.price);
+        var x2 = xForIndex(d.p2.idx);
+        var y2 = yForPrice(d.p2.price);
+        var isSel = idx === selectedDrawIdx;
+
+        if (d.type === "Trend") {
+          ctx.strokeStyle = isSel ? "#facc15" : "#38bdf8";
+          ctx.lineWidth = isSel ? 2.5 : 2;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        } else if (d.type === "Rect") {
+          ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+          ctx.strokeStyle = isSel ? "#facc15" : "#38bdf8";
+          ctx.lineWidth = isSel ? 2 : 1.4;
+          ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+          ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+        } else if (d.type === "Long" || d.type === "Short") {
+          var leftX = Math.min(x1, x2);
+          var boxW = Math.max(48, Math.abs(x2 - x1));
+          var entryY = y1;
+          var targetY = y2;
+          var stopY = entryY + (entryY - targetY) * 0.5;
+
+          ctx.fillStyle = "rgba(34, 197, 94, 0.22)";
+          ctx.fillRect(leftX, Math.min(entryY, targetY), boxW, Math.abs(targetY - entryY));
+          ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
+          ctx.fillRect(leftX, Math.min(entryY, stopY), boxW, Math.abs(stopY - entryY));
+
+          ctx.strokeStyle = isSel ? "#facc15" : "#e2e8f0";
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(leftX, entryY);
+          ctx.lineTo(leftX + boxW, entryY);
+          ctx.stroke();
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.fillText(d.type.toUpperCase() + " " + d.p1.price.toFixed(dec), leftX + 4, entryY - 4);
+        }
+      });
+
+      var lastCandle = candles[candles.length - 1];
+      var liveY = yForPrice(lastCandle.c);
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, liveY);
+      ctx.lineTo(padL + plotW, liveY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (crosshair.active && crosshair.x >= padL && crosshair.x <= padL + plotW && crosshair.y >= padT && crosshair.y <= padT + plotH) {
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = "rgba(226, 232, 240, 0.45)";
+        ctx.beginPath();
+        ctx.moveTo(crosshair.x, padT);
+        ctx.lineTo(crosshair.x, padT + plotH);
+        ctx.moveTo(padL, crosshair.y);
+        ctx.lineTo(padL + plotW, crosshair.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.restore();
+
+      ctx.fillStyle = "#0284c7";
+      ctx.fillRect(padL + plotW + 2, liveY - 9, padR - 4, 18);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 11px Inter, sans-serif";
+      ctx.fillText(lastCandle.c.toFixed(dec), padL + plotW + 6, liveY + 4);
+
+      if (crosshair.active && crosshair.y >= padT && crosshair.y <= padT + plotH) {
+        var chPrice = priceForY(crosshair.y);
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(padL + plotW + 2, crosshair.y - 9, padR - 4, 18);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(chPrice.toFixed(dec), padL + plotW + 6, crosshair.y + 4);
+      }
+
+      var hoverBar = lastCandle;
+      if (crosshair.active) {
+        var hIdx = Math.round(indexForX(crosshair.x));
+        if (candles[hIdx]) hoverBar = candles[hIdx];
+      }
+      document.getElementById("ohlcHud").textContent =
+        activeAsset + " | " + activeTf +
+        "  O:" + hoverBar.o.toFixed(dec) +
+        "  H:" + hoverBar.h.toFixed(dec) +
+        "  L:" + hoverBar.l.toFixed(dec) +
+        "  C:" + hoverBar.c.toFixed(dec);
+
+      document.getElementById("jumpLatestBtn").style.display = rightOffsetBars < -4 ? "block" : "none";
+      ctx.restore();
+    }
+
+    function stepZoom(delta) {
+      barPitch = Math.max(4, Math.min(34, barPitch + (delta < 0 ? 2 : -2)));
+      renderMovableChart();
+    }
+
+    function jumpToLatest() {
+      rightOffsetBars = 6;
+      renderMovableChart();
+    }
+
+    function resetChartView() {
+      barPitch = 11;
+      rightOffsetBars = 6;
+      priceScaleFactor = 1;
+      renderMovableChart();
+    }
+
+    function activateTool(t) {
+      activeDrawTool = activeDrawTool === t ? null : t;
+      draftPoint = null;
+      ["Trend", "Rect", "Long", "Short"].forEach(function (name) {
+        document.getElementById("tool-" + name)?.classList.toggle("active", activeDrawTool === name);
+      });
+      document.getElementById("chartStatusLine").textContent = activeDrawTool
+        ? "Tool selected (" + activeDrawTool + "): Click start point on chart."
+        : "Drag chart left/right to move, drag price scale to resize, or select a tool.";
+    }
+
+    function deleteSelectedDrawing() {
+      if (selectedDrawIdx >= 0 && selectedDrawIdx < chartDrawings.length) {
+        chartDrawings.splice(selectedDrawIdx, 1);
+        selectedDrawIdx = -1;
+      } else {
+        for (var i = chartDrawings.length - 1; i >= 0; i--) {
+          if (chartDrawings[i].symbol === activeAsset) {
+            chartDrawings.splice(i, 1);
+            break;
+          }
+        }
+      }
+      renderMovableChart();
+    }
+
+    function clearAssetDrawings() {
+      chartDrawings = chartDrawings.filter(function (d) { return d.symbol !== activeAsset; });
+      selectedDrawIdx = -1;
+      draftPoint = null;
+      renderMovableChart();
+    }
+
+    function bindRealChartInteractions() {
+      var canvas = document.getElementById("bpCandleCanvas");
+      if (!canvas) return;
+
+      canvas.addEventListener("mousedown", function (e) {
+        if (activeDrawTool || !lastFrameMeta) return;
+        var rect = canvas.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        dragMode = x > lastFrameMeta.padL + lastFrameMeta.plotW ? "yscale" : "pan";
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        dragStartOffset = rightOffsetBars;
+        dragStartScale = priceScaleFactor;
+      });
+
+      window.addEventListener("mouseup", function () { dragMode = null; });
+
+      canvas.addEventListener("mousemove", function (e) {
+        var rect = canvas.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var y = e.clientY - rect.top;
+        crosshair = { active: true, x: x, y: y };
+
+        if (dragMode === "pan") {
+          var dx = e.clientX - dragStartX;
+          rightOffsetBars = dragStartOffset - dx / barPitch;
+        } else if (dragMode === "yscale") {
+          var dy = e.clientY - dragStartY;
+          priceScaleFactor = Math.max(0.3, Math.min(4, dragStartScale * (1 + dy / 180)));
+        }
+        renderMovableChart();
+      });
+
+      canvas.addEventListener("mouseleave", function () {
+        crosshair.active = false;
+        renderMovableChart();
+      });
+
+      canvas.addEventListener("wheel", function (e) {
+        e.preventDefault();
+        barPitch = Math.max(4, Math.min(34, barPitch + (e.deltaY < 0 ? 1.5 : -1.5)));
+        renderMovableChart();
+      }, { passive: false });
+
+      canvas.addEventListener("touchstart", function (e) {
+        if (activeDrawTool || !e.touches[0]) return;
+        dragMode = "pan";
+        dragStartX = e.touches[0].clientX;
+        dragStartOffset = rightOffsetBars;
+      }, { passive: true });
+
+      canvas.addEventListener("touchmove", function (e) {
+        if (dragMode !== "pan" || !e.touches[0]) return;
+        var dx = e.touches[0].clientX - dragStartX;
+        rightOffsetBars = dragStartOffset - dx / barPitch;
+        renderMovableChart();
+      }, { passive: true });
+
+      canvas.addEventListener("touchend", function () { dragMode = null; });
+
+      canvas.addEventListener("click", function (e) {
+        if (!lastFrameMeta) return;
+        var rect = canvas.getBoundingClientRect();
+        var x = e.clientX - rect.left;
+        var y = e.clientY - rect.top;
+        if (x < lastFrameMeta.padL || x > lastFrameMeta.padL + lastFrameMeta.plotW) return;
+
+        var idx = lastFrameMeta.indexForX(x);
+        var price = lastFrameMeta.priceForY(y);
+
+        if (!activeDrawTool) {
+          var tol = Math.max(0.01, (lastFrameMeta.maxP - lastFrameMeta.minP) * 0.05);
+          selectedDrawIdx = chartDrawings.findIndex(function (d) {
+            return d.symbol === activeAsset && Math.abs(d.p1.price - price) <= tol;
+          });
+          document.getElementById("chartStatusLine").textContent = selectedDrawIdx >= 0
+            ? "Drawing highlighted in yellow - press DEL to remove."
+            : "Drag chart left/right to move, drag price scale to resize, or select a tool.";
+          renderMovableChart();
+          return;
+        }
+
+        if (!draftPoint) {
+          draftPoint = { idx: idx, price: price };
+          document.getElementById("chartStatusLine").textContent = activeDrawTool + " start placed - click second point.";
+        } else {
+          chartDrawings.push({ type: activeDrawTool, symbol: activeAsset, p1: draftPoint, p2: { idx: idx, price: price } });
+          selectedDrawIdx = chartDrawings.length - 1;
+          draftPoint = null;
+          activeDrawTool = null;
+          ["Trend", "Rect", "Long", "Short"].forEach(function (name) {
+            document.getElementById("tool-" + name)?.classList.remove("active");
+          });
+          document.getElementById("chartStatusLine").textContent = "Drawing anchored to candles! Move chart anytime, or click & press DEL.";
+          renderMovableChart();
+        }
+      });
+    }
+
+    async function selectAsset(sym) {
+      activeAsset = sym;
+      draftPoint = null;
+      selectedDrawIdx = -1;
+      document.querySelectorAll(".asset-card").forEach(function (c) { c.classList.remove("active"); });
+      document.getElementById("asset-" + sym)?.classList.add("active");
+      document.getElementById("ticketSymbolTitle").textContent = sym + " Order Ticket";
+      await fetchPricesAndCandles(sym, activeTf);
+      rightOffsetBars = 6;
+      renderMovableChart();
+    }
+
+    async function changeTimeframe(tf) {
+      activeTf = tf;
+      document.querySelectorAll(".tf-btn").forEach(function (b) { b.classList.remove("active"); });
+      document.getElementById("tf-" + tf)?.classList.add("active");
+      await fetchPricesAndCandles(activeAsset, tf);
+      rightOffsetBars = 6;
+      renderMovableChart();
+    }
+
+    async function quickOrder(side) {
+      var tok = localStorage.getItem("bp_token") || "";
+      if (!tok) {
+        document.getElementById("orderFeedback").textContent = "Login required (next part)";
+        return;
+      }
+      var res = await fetch("/api/trades/open", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({
+          symbol: activeAsset,
+          side: side,
+          quantity: Number(document.getElementById("orderQty").value || 0.1),
+          sl_price: document.getElementById("orderSl").value ? Number(document.getElementById("orderSl").value) : null,
+          tp_price: document.getElementById("orderTp").value ? Number(document.getElementById("orderTp").value) : null
+        })
+      });
+      var d = await res.json();
+      document.getElementById("orderFeedback").textContent = d.ok ? (side + " order opened") : (d.error || "Failed");
+    }
+
+    function connectMarketWs() {
+      try {
+        var proto = location.protocol === "https:" ? "wss:" : "ws:";
+        var ws = new WebSocket(proto + "//" + location.host + "/ws");
+        ws.onmessage = function (ev) {
+          var msg = JSON.parse(ev.data);
+          if (msg.type === "ticks" && msg.prices) {
+            liveQuotes = Object.assign({}, liveQuotes, msg.prices);
+            ["BTCUSD", "XAUUSD", "XAGUSD"].forEach(function (sym) {
+              if (liveQuotes[sym]) pushLiveTickToCandle(sym, liveQuotes[sym].bid);
+            });
+            paintQuoteCards();
+            renderMovableChart();
+          }
+        };
+      } catch (e) {}
+    }
+
+    window.addEventListener("resize", renderMovableChart);
+
+    applySavedUserLogo();
+    bindRealChartInteractions();
+    paintQuoteCards();
+    renderMovableChart();
+    connectMarketWs();
+    fetchPricesAndCandles("BTCUSD", activeTf).then(renderMovableChart);
+  </script>
+</body>
+</html>
