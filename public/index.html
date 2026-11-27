@@ -1,4 +1,4 @@
-ï»¿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
@@ -1037,5 +1037,117 @@
     connectMarketWs();
     fetchPricesAndCandles("BTCUSD", activeTf).then(renderMovableChart);
   </script>
+
+<!-- BharatPips Login & Real-Time OTP Verification Widget -->
+<div id="bpAuthDock" style="position:fixed;bottom:16px;right:16px;z-index:9999;background:#11151c;color:#f3f6fa;border:1px solid #2a3342;border-radius:12px;padding:12px 14px;width:320px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-family:system-ui,sans-serif;font-size:13px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <strong style="color:#38bdf8;">BharatPips Auth &amp; Live OTP</strong>
+    <button id="bpAuthToggle" type="button" style="background:#1e2633;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:11px;">Hide</button>
+  </div>
+  <div id="bpAuthBody">
+    <div id="bpAuthStatus" style="font-size:12px;color:#94a3b8;margin-bottom:8px;">Not signed in</div>
+    <input id="bpAuthEmail" type="email" placeholder="Email address" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
+    <input id="bpAuthPass" type="password" placeholder="Password (for Login)" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:8px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
+    <div style="display:flex;gap:6px;margin-bottom:8px;">
+      <button id="bpLoginBtn" type="button" style="flex:1;padding:7px;border-radius:7px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Login</button>
+      <button id="bpSendOtpBtn" type="button" style="flex:1;padding:7px;border-radius:7px;border:1px solid #38bdf8;background:transparent;color:#38bdf8;font-weight:600;cursor:pointer;">Send OTP</button>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <input id="bpOtpInput" type="text" maxlength="6" placeholder="6-digit OTP" style="flex:1;padding:7px 9px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
+      <button id="bpVerifyOtpBtn" type="button" style="padding:7px 12px;border-radius:7px;border:0;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;">Verify</button>
+    </div>
+    <div id="bpAuthMsg" style="margin-top:8px;font-size:12px;color:#fbbf24;word-break:break-word;"></div>
+  </div>
+</div>
+<script>
+(function () {
+  var token = localStorage.getItem("bp_token") || "";
+  var emailEl = document.getElementById("bpAuthEmail");
+  var passEl = document.getElementById("bpAuthPass");
+  var otpEl = document.getElementById("bpOtpInput");
+  var msgEl = document.getElementById("bpAuthMsg");
+  var statusEl = document.getElementById("bpAuthStatus");
+  var bodyEl = document.getElementById("bpAuthBody");
+  var toggleBtn = document.getElementById("bpAuthToggle");
+
+  function setMsg(txt, ok) {
+    msgEl.style.color = ok ? "#4ade80" : "#fbbf24";
+    msgEl.textContent = txt || "";
+  }
+  function setLoggedIn(user) {
+    if (user && user.email) {
+      statusEl.textContent = "Signed in: " + user.email + (user.email_verified ? " (Verified)" : "");
+      statusEl.style.color = "#4ade80";
+    } else if (token) {
+      statusEl.textContent = "Token active";
+      statusEl.style.color = "#38bdf8";
+    }
+  }
+  if (token) setLoggedIn(null);
+
+  toggleBtn.addEventListener("click", function () {
+    var hidden = bodyEl.style.display === "none";
+    bodyEl.style.display = hidden ? "block" : "none";
+    toggleBtn.textContent = hidden ? "Hide" : "Show";
+  });
+
+  document.getElementById("bpLoginBtn").addEventListener("click", async function () {
+    try {
+      var r = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailEl.value.trim(), password: passEl.value })
+      });
+      var d = await r.json();
+      if (!r.ok) return setMsg(d.error || "Login failed", false);
+      token = d.token || "";
+      if (token) localStorage.setItem("bp_token", token);
+      setLoggedIn(d.user);
+      setMsg("Login successful! Real-time event sent.", true);
+    } catch (e) { setMsg(e.message, false); }
+  });
+
+  document.getElementById("bpSendOtpBtn").addEventListener("click", async function () {
+    try {
+      var r = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailEl.value.trim(), purpose: "verify_email" })
+      });
+      var d = await r.json();
+      if (!r.ok) return setMsg(d.error || "Failed to send OTP", false);
+      if (d.dev_otp) otpEl.value = d.dev_otp;
+      setMsg(d.dev_otp ? ("OTP sent (Dev OTP: " + d.dev_otp + ")") : "OTP sent to email!", true);
+    } catch (e) { setMsg(e.message, false); }
+  });
+
+  document.getElementById("bpVerifyOtpBtn").addEventListener("click", async function () {
+    try {
+      var r = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailEl.value.trim(), otp: otpEl.value.trim(), purpose: "verify_email" })
+      });
+      var d = await r.json();
+      if (!r.ok) return setMsg(d.error || "OTP verification failed", false);
+      if (d.user) setLoggedIn(d.user);
+      setMsg("OTP verified in real time!", true);
+    } catch (e) { setMsg(e.message, false); }
+  });
+
+  try {
+    var proto = location.protocol === "https:" ? "wss:" : "ws:";
+    var liveWs = new WebSocket(proto + "//" + location.host + "/ws");
+    liveWs.onmessage = function (ev) {
+      try {
+        var msg = JSON.parse(ev.data);
+        if (msg && msg.type === "notification" && msg.notification) {
+          setMsg("Live Alert: " + (msg.notification.title || "Update") + " — " + (msg.notification.message || ""), true);
+        }
+      } catch (_e) {}
+    };
+  } catch (_e) {}
+})();
+</script>
 </body>
 </html>

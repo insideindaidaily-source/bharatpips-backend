@@ -679,11 +679,26 @@ app.post("/api/auth/verify-otp", async (req, res) => {
     }
 
     await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rec.id]);
+    let updatedUser = null;
     if (purpose === "verify_email") {
-      await pool.query("UPDATE users SET email_verified = TRUE WHERE email = $1", [email]);
+      const uUpd = await pool.query(
+        `UPDATE users SET email_verified = TRUE WHERE email = $1
+         RETURNING id, user_code, full_name, email, role, status, email_verified, kyc_verified, wallet_balance, account_balance`,
+        [email]
+      );
+      updatedUser = uUpd.rows[0] || null;
+      if (updatedUser) {
+        await createNotification({
+          userId: updatedUser.id,
+          title: "Email Verified",
+          message: "Your BharatPips email OTP has been verified in real time.",
+          type: "auth_otp",
+          meta: { email },
+        });
+      }
     }
 
-    return res.json({ ok: true, email, purpose, verified: true });
+    return res.json({ ok: true, email, purpose, verified: true, user: updatedUser });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -775,6 +790,22 @@ app.post("/api/auth/login", async (req, res) => {
       JWT_SECRET,
       { expiresIn: "7d" }
     );
+
+    await createNotification({
+      userId: user.id,
+      title: "New Login",
+      message: `Signed in to BharatPips (${user.email}).`,
+      type: "auth_login",
+      meta: { email: user.email },
+    });
+
+    await createNotification({
+      userId: user.id,
+      title: "New Login",
+      message: `Signed in to BharatPips (${user.email}).`,
+      type: "auth_login",
+      meta: { email: user.email },
+    });
 
     return res.json({
       ok: true,
