@@ -409,6 +409,13 @@
               <button class="btn-buy" onclick="quickOrder('BUY')">BUY</button>
               <button class="btn-sell" onclick="quickOrder('SELL')">SELL</button>
             </div>
+            <div style="margin-top:12px;">
+              <div class="row-between" style="margin-bottom:6px;">
+                <strong>Open Positions</strong>
+                <button type="button" class="tool-btn" onclick="loadOpenTrades()">Refresh</button>
+              </div>
+              <div id="openTradesList" class="muted" style="margin-top:0;">No open positions</div>
+            </div>
           </div>
 
           <div class="stat-box">
@@ -1395,6 +1402,70 @@
   }
 
   setInterval(syncGrowwAndXmChart, 1200);
+})();
+</script>
+<script>
+(function () {
+  window.loadOpenTrades = async function () {
+    var box = document.getElementById("openTradesList");
+    if (!box) return;
+    var tok = localStorage.getItem("bp_token") || "";
+    if (!tok) {
+      box.textContent = "Login to view open positions";
+      return;
+    }
+    try {
+      var r = await fetch("/api/trades", { headers: { Authorization: "Bearer " + tok } });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) {
+        box.textContent = d.error || "Unable to load trades";
+        return;
+      }
+      var list = (d.trades || []).filter(function (t) { return t.status === "open"; });
+      if (!list.length) {
+        box.textContent = "No open positions";
+        return;
+      }
+      box.innerHTML = list.map(function (t) {
+        var q = (typeof liveQuotes === "object" && liveQuotes[t.symbol]) ? liveQuotes[t.symbol] : null;
+        var mark = q ? (t.side === "BUY" ? Number(q.bid) : Number(q.ask)) : Number(t.entry_price);
+        var diff = t.side === "BUY" ? (mark - Number(t.entry_price)) : (Number(t.entry_price) - mark);
+        var pnl = (diff * Number(t.quantity)).toFixed(2);
+        var pnlColor = Number(pnl) >= 0 ? "#22c55e" : "#ef4444";
+        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;margin-top:6px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;font-size:12px;">' +
+          '<div><strong>' + t.symbol + '</strong> <span style="color:' + (t.side === "BUY" ? "#22c55e" : "#ef4444") + ';">' + t.side + '</span> x' + t.quantity +
+          ' @ ' + Number(t.entry_price).toFixed(2) + ' | <span style="color:' + pnlColor + ';font-weight:700;">PnL: ' + pnl + '</span></div>' +
+          '<button type="button" onclick="closeTrade(' + t.id + ')" style="padding:4px 9px;border-radius:6px;border:0;background:#dc2626;color:#fff;font-weight:600;cursor:pointer;">Close</button>' +
+          '</div>';
+      }).join("");
+    } catch (_) {}
+  };
+
+  window.closeTrade = async function (id) {
+    var tok = localStorage.getItem("bp_token") || "";
+    if (!tok) return;
+    try {
+      var r = await fetch("/api/trades/" + id + "/close", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + tok }
+      });
+      var d = await r.json().catch(function () { return {}; });
+      var fb = document.getElementById("orderFeedback");
+      if (fb) fb.textContent = d.ok ? ("Closed (" + id + ") PnL: " + (d.realized_pnl ?? d.pnl ?? "0.00")) : (d.error || "Close failed");
+      loadOpenTrades();
+    } catch (_) {}
+  };
+
+  var origQuick = window.quickOrder;
+  if (typeof origQuick === "function") {
+    window.quickOrder = async function (side) {
+      await origQuick(side);
+      setTimeout(loadOpenTrades, 250);
+    };
+  }
+
+  setInterval(loadOpenTrades, 3000);
+  loadOpenTrades();
 })();
 </script>
 </body>
