@@ -1180,14 +1180,41 @@ app.post("/api/payouts", authRequired, async (req, res) => {
       return res.status(403).json({ error: "KYC verification required before requesting payout" });
     }
 
-    const amountUsd = Number(req.body.amount_usd);
+    const acctRes = await pool.query(
+      `SELECT account_balance, starting_balance, kyc_status, status
+       FROM users WHERE id = $1`,
+      [req.user.id]
+    );
+    const accRow = acctRes.rows[0] || {};
+    const startBal = Number(accRow.starting_balance ?? 5000);
+    const curAcctBal = Number(accRow.account_balance ?? startBal);
+    const isPassedAccount =
+      accRow.kyc_status === "passed" ||
+      accRow.kyc_status === "funded" ||
+      accRow.kyc_status === "approved" ||
+      accRow.status === "funded" ||
+      accRow.status === "passed";
+
+    if (!isPassedAccount) {
+      return res.status(403).json({
+        error: "Payouts are allowed only from a passed/funded account (starting capital is locked)"
+      });
+    }
+
+    const withdrawableProfit = Math.max(0, +(curAcctBal - startBal).toFixed(2));
+    const amountUsd = Number(req.body.amount_usd ?? req.body.amount);
     const fullName = String(req.body.full_name || user.full_name || "").trim();
-    const upiId = String(req.body.upi_id || "").trim();
+    const upiId = String(req.body.upi_id || req.body.destination || "").trim();
     const phone = String(req.body.phone || user.phone || "").trim();
     const idempotencyKey = req.body.idempotency_key ? String(req.body.idempotency_key) : null;
 
     if (!Number.isFinite(amountUsd) || amountUsd <= 0 || !fullName || !upiId) {
-      return res.status(400).json({ error: "Amount, full name, and UPI ID are required" });
+      return res.status(400).json({ error: "Valid profit amount, full name, and UPI ID are required" });
+    }
+    if (amountUsd > withdrawableProfit) {
+      return res.status(400).json({
+        error: `Only profit above starting capital ($${startBal.toFixed(2)}) can be withdrawn. Available profit: $${withdrawableProfit.toFixed(2)}`
+      });
     }
 
     const ins = await pool.query(
@@ -1195,7 +1222,7 @@ app.post("/api/payouts", authRequired, async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
       [req.user.id, amountUsd, fullName, upiId, phone, idempotencyKey]
     );
-    res.status(201).json({ ok: true, payout: ins.rows[0] });
+    res.status(201).json({ ok: true, payout: ins.rows[0], withdrawable_profit: withdrawableProfit });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1431,16 +1458,170 @@ app.post("/api/admin/topups/:id/review", authRequired, adminRequired, async (req
 });
 
 app.post("/api/admin/payouts/:id/review", authRequired, adminRequired, async (req, res) => {
+  const client = await pool.connect();
   try {
     const id = Number(req.params.id);
-    const decision = req.body.decision === "approve" ? "approved" : "rejected";
+    const rawDec = String(req.body.decision || req.body.action || req.body.status || "").toLowerCase();
+    const decision = (rawDec === "approve" || rawDec === "approved") ? "approved" : "rejected";
     const remark = String(req.body.remark || "").trim();
 
-    await pool.query(
-      `UPDATE payout_requests SET status = $1, admin_remark = $2, processed_at = NOW() WHERE id = $3`,
+    if (!Number.isInteger(id) || id <= 0) {
+      client.release();
+      return res.status(400).json({ error: "Invalid payout ID" });
+    }
+
+    await client.query("BEGIN");
+    const pRes = await client.query("SELECT * FROM payout_requests WHERE id = $1 FOR UPDATE", [id]);
+    if (pRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Payout request not found" });
+    }
+    const pr = pRes.rows[0];
+    if (pr.status === "approved") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Payout already approved" });
+    }
+
+    await client.query(
+      `UPDATE payout_requests SET status = $1, admin_remark = $2, reviewed_at = NOW() WHERE id = $3`,
       [decision, remark, id]
     );
-    await logAdminAction(req.user.id, `PAYOUT_${decision.toUpperCase()}`, "payout_request", id, { remark });
+
+    if (decision === "approved") {
+      const amt = Number(pr.amount_usd || 0);
+      await client.query(
+        `UPDATE users
+         SET wallet_balance = wallet_balance + $1,
+             account_balance = GREATEST(starting_balance, account_balance - $1)
+         WHERE id = $2`,
+        [amt, pr.user_id]
+      );
+      const balRow = await client.query("SELECT wallet_balance FROM users WHERE id = $1", [pr.user_id]);
+      const afterWallet = Number(balRow.rows[0]?.wallet_balance || 0);
+      await client.query(
+        `INSERT INTO wallet_transactions (user_id, tx_type, amount_usd, balance_after_usd, note)
+         VALUES ($1, 'payout_approved', $2, $3, $4)`,
+        [pr.user_id, amt, afterWallet, `Payout #${id} approved`]
+      );
+      await client.query(
+        `INSERT INTO notifications (user_id, title, message)
+         VALUES ($1, $2, $3)`,
+        [pr.user_id, "Payout Approved", `Your payout of $${amt.toFixed(2)} has been approved and credited to your wallet.`]
+      );
+    }
+
+    await logAdminAction(req.user.id, `PAYOUT_${decision.toUpperCase()}`, "payout", id, { remark });
+    await client.query("COMMIT");
+    res.json({ ok: true, status: decision });
+  } catch (err) {
+    await client.query("ROLLBACK");
+    res.status(500).json({ error: err.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/admin/competitions/winner", authRequired, adminRequired, async (req, res) => {
+  try {
+    const rawUserRef = String(req.body.user_id_or_code || req.body.user_id || req.body.user_code || "").trim();
+    const compId = req.body.competition_id ? Number(req.body.competition_id) : null;
+    const rewardUsd = Math.max(0, Number(req.body.reward_usd || 0));
+
+    if (!rawUserRef) {
+      return res.status(400).json({ error: "User ID or BP code is required" });
+    }
+
+    const uRes = await pool.query(
+      "SELECT id, user_code, email FROM users WHERE UPPER(user_code) = UPPER($1) OR CAST(id AS TEXT) = $1 LIMIT 1",
+      [rawUserRef]
+    );
+    if (uRes.rows.length === 0) {
+      return res.status(404).json({ error: "Winner user not found" });
+    }
+    const winner = uRes.rows[0];
+
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS competition_winners (
+        id SERIAL PRIMARY KEY,
+        competition_id INTEGER,
+        user_id INTEGER NOT NULL,
+        reward_usd NUMERIC(12,2) DEFAULT 0,
+        upi_id TEXT,
+        payout_details TEXT,
+        status TEXT DEFAULT 'pending_details',
+        created_at TIMESTAMP DEFAULT NOW(),
+        claimed_at TIMESTAMP
+      )`
+    );
+
+    const ins = await pool.query(
+      `INSERT INTO competition_winners (competition_id, user_id, reward_usd, status)
+       VALUES ($1, $2, $3, 'pending_details') RETURNING *`,
+      [compId, winner.id, rewardUsd]
+    );
+
+    await pool.query(
+      `INSERT INTO notifications (user_id, title, message)
+       VALUES ($1, $2, $3)`,
+      [
+        winner.id,
+        "Challenge Winner Selected!",
+        `Congratulations ${winner.user_code || winner.email}! You have been selected as winner${rewardUsd > 0 ? " ($" + rewardUsd.toFixed(2) + ")" : ""}. Please submit your UPI ID & details to receive payout.`
+      ]
+    );
+
+    await logAdminAction(req.user.id, "SELECT_WINNER", "user", winner.id, { competition_id: compId, reward_usd: rewardUsd });
+    res.status(201).json({ ok: true, winner: ins.rows[0], user_code: winner.user_code });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/my/winner-claims", authRequired, async (req, res) => {
+  try {
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS competition_winners (
+        id SERIAL PRIMARY KEY,
+        competition_id INTEGER,
+        user_id INTEGER NOT NULL,
+        reward_usd NUMERIC(12,2) DEFAULT 0,
+        upi_id TEXT,
+        payout_details TEXT,
+        status TEXT DEFAULT 'pending_details',
+        created_at TIMESTAMP DEFAULT NOW(),
+        claimed_at TIMESTAMP
+      )`
+    );
+    const q = await pool.query(
+      "SELECT * FROM competition_winners WHERE user_id = $1 ORDER BY id DESC LIMIT 20",
+      [req.user.id]
+    );
+    res.json({ ok: true, claims: q.rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/my/winner-claims/:id/submit-upi", authRequired, async (req, res) => {
+  try {
+    const claimId = Number(req.params.id);
+    const upiId = String(req.body.upi_id || "").trim();
+    const details = String(req.body.payout_details || req.body.details || "").trim();
+    if (!Number.isInteger(claimId) || claimId <= 0 || !upiId) {
+      return res.status(400).json({ error: "Valid claim ID and UPI ID are required" });
+    }
+    const upd = await pool.query(
+      `UPDATE competition_winners
+       SET upi_id = $1, payout_details = $2, status = 'details_submitted', claimed_at = NOW()
+       WHERE id = $3 AND user_id = $4 RETURNING *`,
+      [upiId, details, claimId, req.user.id]
+    );
+    if (upd.rows.length === 0) return res.status(404).json({ error: "Winner claim not found" });
+    res.json({ ok: true, claim: upd.rows[0] });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
     res.json({ ok: true, status: decision });
   } catch (err) {
     res.status(500).json({ error: err.message });

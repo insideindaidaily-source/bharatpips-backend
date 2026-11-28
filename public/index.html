@@ -490,6 +490,18 @@
             </div>
           </div>
         </div>
+        <div class="stat-box" style="margin-top:14px;">
+          <strong>Challenge Winner Payout Claim (UPI & Details)</strong>
+          <div class="muted" style="margin-top:2px;">If you won a challenge, submit your UPI ID & payout details here after receiving notification.</div>
+          <div id="bpWinnerClaimsBox" style="margin-top:8px;">No winner claims yet.</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+            <input id="bpClaimId" class="inp-dark" type="number" placeholder="Winner Claim ID" style="width:130px;" />
+            <input id="bpClaimUpi" class="inp-dark" type="text" placeholder="Your UPI ID (e.g. name@upi)" style="flex:1;min-width:160px;" />
+            <input id="bpClaimDetails" class="inp-dark" type="text" placeholder="Account / Holder Details" style="flex:1;min-width:160px;" />
+            <button type="button" class="btn-buy" onclick="submitWinnerUpi()">Submit UPI</button>
+          </div>
+          <div id="bpClaimMsg" class="muted" style="margin-top:6px;"></div>
+        </div>
       </div>
     </section>
         <section id="sec-settings" class="section-view">
@@ -1796,6 +1808,14 @@
       </div>
     </div>
 
+    <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;margin-bottom:8px;">
+      <strong>Select Challenge Winner</strong>
+      <div style="display:flex;gap:6px;margin-top:6px;">
+        <input id="bpAdmWinnerRef" type="text" placeholder="User ID / BP Code" style="flex:1;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
+        <input id="bpAdmWinnerReward" type="number" step="0.01" placeholder="Reward $" style="width:86px;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
+        <button type="button" onclick="adminSelectWinner()" style="padding:6px 10px;border-radius:6px;border:0;background:#16a34a;color:#fff;font-weight:700;cursor:pointer;">Win</button>
+      </div>
+    </div>
     <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;">
       <strong>Send Notification</strong>
       <input id="bpAdmNotifTitle" type="text" placeholder="Title" style="width:100%;box-sizing:border-box;padding:6px;margin-top:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
@@ -1944,6 +1964,77 @@
 
   setInterval(updateGrowwStrip, 1000);
   setTimeout(updateGrowwStrip, 400);
+})();
+</script>
+<script>
+(function () {
+  var origLoadWallet = window.loadWalletData;
+  window.loadWalletData = async function () {
+    if (typeof origLoadWallet === "function") await origLoadWallet();
+    var tok = localStorage.getItem("bp_token") || "";
+    if (!tok) return;
+    try {
+      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.user) {
+        var startBal = Number(d.user.starting_balance ?? 5000);
+        var acctBal = Number(d.user.account_balance ?? startBal);
+        var profitOnly = Math.max(0, acctBal - startBal);
+        var wEl = document.getElementById("bpWalletBal");
+        var aEl = document.getElementById("bpAccountBal");
+        if (wEl) wEl.textContent = "$" + profitOnly.toFixed(2) + " (Profit)";
+        if (aEl) aEl.textContent = "$" + acctBal.toFixed(2) + " (Base $" + startBal.toFixed(0) + ")";
+      }
+      var cr = await fetch("/api/my/winner-claims", { headers: { Authorization: "Bearer " + tok } });
+      var cd = await cr.json().catch(function () { return {}; });
+      var cBox = document.getElementById("bpWinnerClaimsBox");
+      if (cBox && cr.ok) {
+        var claims = cd.claims || [];
+        cBox.innerHTML = claims.length ? claims.map(function (c) {
+          return '<div style="padding:6px 8px;margin-top:6px;border-radius:6px;background:#111827;border:1px solid #232c3d;font-size:12px;">' +
+            'Claim #' + c.id + ' | Reward: <strong>$' + Number(c.reward_usd || 0).toFixed(2) + '</strong> | Status: <strong>' + c.status + '</strong>' +
+            (c.upi_id ? ' | UPI: ' + c.upi_id : '') + '</div>';
+        }).join("") : '<div class="muted" style="margin-top:0;">No winner claims yet.</div>';
+      }
+    } catch (_) {}
+  };
+
+  window.submitWinnerUpi = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    var msg = document.getElementById("bpClaimMsg");
+    if (!tok) { if (msg) msg.textContent = "Please login first"; return; }
+    try {
+      var cid = Number(document.getElementById("bpClaimId").value || 0);
+      var upi = document.getElementById("bpClaimUpi").value.trim();
+      var det = document.getElementById("bpClaimDetails").value.trim();
+      var r = await fetch("/api/my/winner-claims/" + cid + "/submit-upi", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ upi_id: upi, payout_details: det })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (msg) msg.textContent = r.ok ? ("UPI submitted for Claim #" + cid) : (d.error || "Failed");
+      window.loadWalletData();
+    } catch (e) { if (msg) msg.textContent = e.message; }
+  };
+
+  window.adminSelectWinner = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    var ref = document.getElementById("bpAdmWinnerRef").value.trim();
+    var rew = Number(document.getElementById("bpAdmWinnerReward").value || 0);
+    try {
+      var r = await fetch("/api/admin/competitions/winner", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ user_id_or_code: ref, reward_usd: rew })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      var admMsg = document.getElementById("bpAdminMsg");
+      if (admMsg) admMsg.textContent = r.ok ? ("Winner set: " + (d.user_code || ref) + " (Notified)") : (d.error || "Failed");
+    } catch (_) {}
+  };
+
+  window.loadWalletData();
 })();
 </script>
 </body>
