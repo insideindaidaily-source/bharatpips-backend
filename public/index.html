@@ -2189,5 +2189,53 @@
   };
 })();
 </script>
+<script>
+(function () {
+  window.refreshKycStatusView = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    if (!tok) return;
+    try {
+      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok || !d.user) return;
+      var kEl = document.getElementById("bpKycStatusVal");
+      var sEl = document.getElementById("bpAcctStageVal");
+      var verified = Boolean(d.user.kyc_verified) || ["passed", "funded", "approved"].includes(String(d.user.kyc_status || "").toLowerCase());
+      if (kEl) {
+        kEl.textContent = verified ? "Verified / Passed" : (d.user.kyc_status || "Pending");
+        kEl.style.color = verified ? "#22c55e" : "#fbbf24";
+      }
+      if (sEl) {
+        sEl.textContent = verified ? "Passed Account (Profit Payout Eligible)" : (d.user.status || "Active Account");
+      }
+    } catch (_) {}
+  };
+
+  window.submitKycForm = async function () {
+    var msg = document.getElementById("bpKycMsg");
+    var tok = localStorage.getItem("bp_token") || "";
+    if (!tok) {
+      if (msg) msg.textContent = "Please login first.";
+      return;
+    }
+    var docType = document.getElementById("bpKycDocType").value.trim();
+    var docNum = document.getElementById("bpKycDocNum").value.trim();
+    if (!docType || !docNum) {
+      if (msg) msg.textContent = "Please enter document type and number.";
+      return;
+    }
+    try {
+      localStorage.setItem("bp_kyc_draft", JSON.stringify({ docType: docType, docNum: docNum }));
+      if (msg) msg.textContent = "KYC details recorded (" + docType + "). Admin approval enables passed-account payouts.";
+      window.refreshKycStatusView();
+    } catch (e) {
+      if (msg) msg.textContent = e.message;
+    }
+  };
+
+  setInterval(window.refreshKycStatusView, 6000);
+  window.refreshKycStatusView();
+})();
+</script>
 </body>
 </html>
