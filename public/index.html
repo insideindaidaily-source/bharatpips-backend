@@ -643,122 +643,68 @@
         </div>
       </div>
     </section>
-                    <section id="sec-settings" class="section-view">
-      <div class="pf-set-wrap">
-        <!-- Top Trader Identity Banner -->
-        <div class="pf-hero-card">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <div id="bpAvatarInitials" class="pf-avatar">BP</div>
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <h2 id="bpHeroName" style="margin:0;font-size:19px;font-weight:800;color:#f8fafc;">BharatPips Trader</h2>
-                <span id="bpUserStatusBadge" class="pf-badge-live">
-                  <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block;"></span>
-                  <span id="bpUserStatus">Logged Out</span>
-                </span>
-              </div>
-              <div id="bpUserEmail" style="font-size:12.5px;color:#94a3b8;margin-top:3px;">--</div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                <span class="pf-id-pill">
-                  <span>Trader ID:</span>
-                  <strong id="bpUserCode" style="color:#38bdf8;letter-spacing:0.4px;">--</strong>
-                  <button type="button" onclick="copyBpUserId()" style="padding:2px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:11px;font-weight:600;cursor:pointer;">Copy ID</button>
-                </span>
-                <span class="pf-id-pill">
-                  <span>Account Type:</span>
-                  <strong style="color:#fbbf24;">Prop Trader</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-
+                    
+  <section id="sec-settings" class="section-view">
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;border-radius:14px;background:linear-gradient(135deg,#0f172a 0%,#111827 60%,#0a1220 100%);border:1px solid #1e293b;">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div id="bpSetAvatar" style="width:52px;height:52px;border-radius:12px;background:#0284c7;color:#fff;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;">BP</div>
+        <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button id="bpShowAuthBtn" type="button" class="pf-btn-secondary">Login / Reset Password</button>
-            <button id="bpLogoutBtn" type="button" class="pf-btn-danger" style="display:none;">Sign Out</button>
+            <h2 id="bpSetTitleName" style="margin:0;font-size:18px;font-weight:800;color:#f8fafc;">BharatPips Trader</h2>
+            <span id="bpUserStatus" style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.35);">Logged Out</span>
+          </div>
+          <div id="bpUserEmail" style="font-size:12px;color:#94a3b8;margin-top:3px;">--</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <span style="padding:5px 10px;border-radius:8px;background:#090d16;border:1px solid #263244;font-size:12px;color:#cbd5e1;">
+              Trader ID: <strong id="bpUserCode" style="color:#38bdf8;">--</strong>
+            </span>
+            <button type="button" onclick="bpCopyTraderId()" style="padding:5px 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:11.5px;font-weight:600;cursor:pointer;">Copy ID</button>
           </div>
         </div>
-
-        <!-- Two Column Prop-Firm Settings -->
-        <div class="pf-grid-2">
-          <!-- Left: Personal Information -->
-          <div class="pf-panel">
-            <div class="pf-panel-title">
-              <span>Personal Information</span>
-              <span style="font-size:11px;color:#38bdf8;font-weight:600;">Trader Profile</span>
-            </div>
-            <div class="pf-panel-sub">Update your display details and default payout UPI ID.</div>
-
-            <div class="pf-field">
-              <label>Full Name</label>
-              <input id="bpSetNameInp" class="pf-input" type="text" placeholder="Enter your full name" />
-            </div>
-            <div class="pf-field">
-              <label>Registered Email (Verified)</label>
-              <input id="bpSetEmailReadonly" class="pf-input" type="text" readonly value="--" />
-            </div>
-            <div class="pf-field">
-              <label>Phone / WhatsApp Number</label>
-              <input id="bpSetPhoneInp" class="pf-input" type="text" placeholder="+91 XXXXX XXXXX" />
-            </div>
-            <div class="pf-field">
-              <label>Default Payout UPI ID</label>
-              <input id="bpSetDefaultUpi" class="pf-input" type="text" placeholder="yourname@upi" />
-            </div>
-
-            <button type="button" class="pf-btn-primary" onclick="saveProfilePreferences()">Save Profile Changes</button>
-          </div>
-
-          <!-- Right: Trading Terminal & Security -->
-          <div class="pf-panel">
-            <div class="pf-panel-title">
-              <span>Trading & Security Settings</span>
-              <span style="font-size:11px;color:#4ade80;font-weight:600;">Protected</span>
-            </div>
-            <div class="pf-panel-sub">Configure default chart pair, timeframe, and account security.</div>
-
-            <div class="pf-field">
-              <label>Default Market Instrument</label>
-              <select id="bpSetDefaultAsset" class="pf-input">
-                <option value="BTCUSD">BTC / USD (Crypto 24/7)</option>
-                <option value="XAUUSD">GOLD — XAU / USD</option>
-                <option value="XAGUSD">SILVER — XAG / USD</option>
-              </select>
-            </div>
-            <div class="pf-field">
-              <label>Default Chart Timeframe</label>
-              <select id="bpSetDefaultTf" class="pf-input">
-                <option value="1m">1 Minute (1m)</option>
-                <option value="5m">5 Minutes (5m)</option>
-                <option value="15m">15 Minutes (15m)</option>
-                <option value="1h">1 Hour (1h)</option>
-                <option value="1d">1 Day (1d)</option>
-              </select>
-            </div>
-
-            <div class="pf-sec-row">
-              <div>
-                <div style="font-weight:700;color:#f8fafc;">Email OTP Verification</div>
-                <div style="font-size:11.5px;color:#94a3b8;">Required for signup & password reset</div>
-              </div>
-              <span style="color:#4ade80;font-weight:700;font-size:12px;">ACTIVE</span>
-            </div>
-
-            <div class="pf-sec-row">
-              <div>
-                <div style="font-weight:700;color:#f8fafc;">Password & Access</div>
-                <div style="font-size:11.5px;color:#94a3b8;">Reset password anytime via email OTP</div>
-              </div>
-              <button type="button" class="pf-btn-secondary" onclick="document.getElementById('bpShowAuthBtn')?.click()">Change</button>
-            </div>
-
-            <button type="button" class="pf-btn-primary" onclick="saveTerminalPreferences()">Apply Terminal Settings</button>
-          </div>
-        </div>
-
-        <div id="bpSettingsMsg" style="font-size:12.5px;font-weight:600;min-height:18px;"></div>
       </div>
-    </section>
-  </main>
+
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button id="bpShowAuthBtn" type="button" style="padding:9px 14px;border-radius:9px;border:1px solid #334155;background:#131c2e;color:#f8fafc;font-size:12.5px;font-weight:600;cursor:pointer;">Login / Reset</button>
+        <button id="bpLogoutBtn" type="button" style="padding:9px 14px;border-radius:9px;border:0;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;display:none;">Logout</button>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;">
+      <div style="padding:16px;border-radius:12px;background:#0c111b;border:1px solid #1e293b;">
+        <div style="font-size:14px;font-weight:700;color:#f8fafc;margin-bottom:10px;">Profile & Payout Details</div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <input id="bpSetFullName" class="inp-dark" type="text" placeholder="Full Name" />
+          <input id="bpSetPhone" class="inp-dark" type="text" placeholder="Phone Number" />
+          <input id="bpSetUpi" class="inp-dark" type="text" placeholder="Default Payout UPI ID" />
+          <button type="button" class="btn-buy" onclick="bpSaveProfileSet()">Save Profile</button>
+        </div>
+      </div>
+
+      <div style="padding:16px;border-radius:12px;background:#0c111b;border:1px solid #1e293b;">
+        <div style="font-size:14px;font-weight:700;color:#f8fafc;margin-bottom:10px;">Terminal Preferences & Security</div>
+        <div style="display:flex;flex-direction:column;gap:9px;">
+          <select id="bpSetAsset" class="inp-dark">
+            <option value="BTCUSD">BTC / USD</option>
+            <option value="XAUUSD">GOLD (XAU / USD)</option>
+            <option value="XAGUSD">SILVER (XAG / USD)</option>
+          </select>
+          <select id="bpSetTf" class="inp-dark">
+            <option value="1m">1m</option>
+            <option value="5m">5m</option>
+            <option value="15m">15m</option>
+            <option value="1h">1h</option>
+            <option value="1d">1d</option>
+          </select>
+          <button type="button" class="tool-btn" onclick="bpSaveTerminalSet()">Apply Preferences</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="bpSetFeedback" style="font-size:12.5px;font-weight:600;color:#4ade80;"></div>
+  </div>
+</section>
+</main>
 
   <script>
     // 1. Guaranteed 1000ms (1s) zoom-in finish so logo never blocks screen
@@ -2528,67 +2474,71 @@
 </script>
 <script>
 (function () {
-  function setSetMsg(t, ok) {
-    var el = document.getElementById("bpSettingsMsg");
+  function showSetNote(msg, ok) {
+    var el = document.getElementById("bpSetFeedback");
     if (!el) return;
     el.style.color = ok === false ? "#f87171" : "#4ade80";
-    el.textContent = t || "";
+    el.textContent = msg || "";
   }
 
-  window.copyBpUserId = function () {
+  function initials(name) {
+    var w = String(name || "").trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return "BP";
+    return w.length === 1 ? w[0].slice(0, 2).toUpperCase() : (w[0][0] + w[w.length - 1][0]).toUpperCase();
+  }
+
+  window.bpCopyTraderId = function () {
     var code = (document.getElementById("bpUserCode") && document.getElementById("bpUserCode").textContent) || "";
-    if (!code || code === "--") {
-      setSetMsg("No User ID available yet.", false);
-      return;
-    }
+    if (!code || code === "--") return showSetNote("No Trader ID found yet.", false);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(code).catch(function () {});
     }
-    setSetMsg("Copied User ID: " + code, true);
+    showSetNote("Copied Trader ID: " + code, true);
   };
 
-  window.saveProfilePreferences = function () {
-    var n = (document.getElementById("bpSetNameInp") && document.getElementById("bpSetNameInp").value.trim()) || "";
-    var p = (document.getElementById("bpSetPhoneInp") && document.getElementById("bpSetPhoneInp").value.trim()) || "";
-    localStorage.setItem("bp_pref_profile", JSON.stringify({ name: n, phone: p }));
-    if (n && document.getElementById("bpUserName")) {
-      document.getElementById("bpUserName").textContent = n;
+  window.bpSaveProfileSet = function () {
+    var fullName = (document.getElementById("bpSetFullName") && document.getElementById("bpSetFullName").value.trim()) || "";
+    var phone = (document.getElementById("bpSetPhone") && document.getElementById("bpSetPhone").value.trim()) || "";
+    var upi = (document.getElementById("bpSetUpi") && document.getElementById("bpSetUpi").value.trim()) || "";
+    localStorage.setItem("bp_settings_profile", JSON.stringify({ fullName: fullName, phone: phone, upi: upi }));
+    if (fullName) {
+      var tEl = document.getElementById("bpSetTitleName");
+      var aEl = document.getElementById("bpSetAvatar");
+      if (tEl) tEl.textContent = fullName;
+      if (aEl) aEl.textContent = initials(fullName);
     }
-    setSetMsg("Profile details saved.", true);
+    if (upi && document.getElementById("bpPayUpi") && !document.getElementById("bpPayUpi").value) {
+      document.getElementById("bpPayUpi").value = upi;
+    }
+    showSetNote("Profile & default UPI saved.", true);
   };
 
-  window.saveTerminalPreferences = function () {
-    var sym = (document.getElementById("bpSetDefaultAsset") && document.getElementById("bpSetDefaultAsset").value) || "BTCUSD";
-    var tf = (document.getElementById("bpSetDefaultTf") && document.getElementById("bpSetDefaultTf").value) || "1m";
-    localStorage.setItem("bp_pref_terminal", JSON.stringify({ asset: sym, tf: tf }));
-    if (typeof selectAsset === "function") selectAsset(sym);
+  window.bpSaveTerminalSet = function () {
+    var asset = (document.getElementById("bpSetAsset") && document.getElementById("bpSetAsset").value) || "BTCUSD";
+    var tf = (document.getElementById("bpSetTf") && document.getElementById("bpSetTf").value) || "1m";
+    localStorage.setItem("bp_settings_terminal", JSON.stringify({ asset: asset, tf: tf }));
+    if (typeof selectAsset === "function") selectAsset(asset);
     if (typeof changeTimeframe === "function") changeTimeframe(tf);
-    setSetMsg("Saved terminal preferences (" + sym + " / " + tf + ").", true);
+    showSetNote("Saved preferences: " + asset + " (" + tf + ").", true);
   };
 
-  window.refreshSettingsPanel = async function () {
-    try {
-      var prof = JSON.parse(localStorage.getItem("bp_pref_profile") || "{}");
-      if (prof.name && document.getElementById("bpSetNameInp") && !document.getElementById("bpSetNameInp").value) {
-        document.getElementById("bpSetNameInp").value = prof.name;
-      }
-      if (prof.phone && document.getElementById("bpSetPhoneInp") && !document.getElementById("bpSetPhoneInp").value) {
-        document.getElementById("bpSetPhoneInp").value = prof.phone;
-      }
-      var term = JSON.parse(localStorage.getItem("bp_pref_terminal") || "{}");
-      if (term.asset && document.getElementById("bpSetDefaultAsset")) {
-        document.getElementById("bpSetDefaultAsset").value = term.asset;
-      }
-      if (term.tf && document.getElementById("bpSetDefaultTf")) {
-        document.getElementById("bpSetDefaultTf").value = term.tf;
-      }
-    } catch (_) {}
+  window.bpSyncSettingsUI = async function () {
+    var prof = {};
+    try { prof = JSON.parse(localStorage.getItem("bp_settings_profile") || "{}"); } catch (_) {}
+    if (prof.phone && document.getElementById("bpSetPhone") && !document.getElementById("bpSetPhone").value) {
+      document.getElementById("bpSetPhone").value = prof.phone;
+    }
+    if (prof.upi && document.getElementById("bpSetUpi") && !document.getElementById("bpSetUpi").value) {
+      document.getElementById("bpSetUpi").value = prof.upi;
+    }
 
     var tok = localStorage.getItem("bp_token") || "";
     var stEl = document.getElementById("bpUserStatus");
     var codeEl = document.getElementById("bpUserCode");
-    var nameEl = document.getElementById("bpUserName");
-    var mailEl = document.getElementById("bpUserEmail");
+    var emailEl = document.getElementById("bpUserEmail");
+    var titleEl = document.getElementById("bpSetTitleName");
+    var avEl = document.getElementById("bpSetAvatar");
+    var nameInp = document.getElementById("bpSetFullName");
     var loBtn = document.getElementById("bpLogoutBtn");
 
     if (!tok) {
@@ -2601,17 +2551,20 @@
       var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
       var d = await r.json().catch(function () { return {}; });
       if (r.ok && d.user) {
-        if (stEl) stEl.textContent = "Logged In";
+        var display = prof.fullName || d.user.full_name || d.user.name || "BharatPips Trader";
+        if (stEl) stEl.textContent = "Active";
         if (codeEl) codeEl.textContent = d.user.user_code || ("#" + d.user.id);
-        if (nameEl) nameEl.textContent = d.user.full_name || d.user.name || "--";
-        if (mailEl) mailEl.textContent = d.user.email || "--";
+        if (emailEl) emailEl.textContent = d.user.email || "--";
+        if (titleEl) titleEl.textContent = display;
+        if (avEl) avEl.textContent = initials(display);
+        if (nameInp && !nameInp.value) nameInp.value = display;
         if (loBtn) loBtn.style.display = "inline-block";
       }
     } catch (_) {}
   };
 
-  setInterval(window.refreshSettingsPanel, 6000);
-  window.refreshSettingsPanel();
+  setInterval(window.bpSyncSettingsUI, 6000);
+  window.bpSyncSettingsUI();
 })();
 </script>
 </body>
