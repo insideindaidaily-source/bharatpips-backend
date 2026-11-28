@@ -326,6 +326,70 @@
     to { transform: scale(3.2); opacity: 0; }
   }
 </style>
+<style>
+  .pf-set-wrap { display: flex; flex-direction: column; gap: 16px; }
+  .pf-hero-card {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 20px; border-radius: 14px;
+    background: linear-gradient(135deg, #0f172a 0%, #111827 55%, #0b1324 100%);
+    border: 1px solid #1e293b; box-shadow: 0 10px 28px rgba(0,0,0,0.35);
+  }
+  .pf-avatar {
+    width: 54px; height: 54px; border-radius: 14px;
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    color: #fff; font-weight: 800; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+    letter-spacing: 0.5px; box-shadow: 0 6px 16px rgba(2,132,199,0.35);
+  }
+  .pf-badge-live {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(34,197,94,0.14); color: #4ade80; border: 1px solid rgba(34,197,94,0.32);
+  }
+  .pf-id-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 10px;
+    background: #090d16; border: 1px solid #263244; font-size: 12.5px; color: #cbd5e1;
+  }
+  .pf-grid-2 {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px;
+  }
+  .pf-panel {
+    padding: 18px; border-radius: 14px; background: #0c111b; border: 1px solid #1e293b;
+  }
+  .pf-panel-title {
+    font-size: 14.5px; font-weight: 700; color: #f8fafc; margin-bottom: 4px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .pf-panel-sub { font-size: 12px; color: #94a3b8; margin-bottom: 14px; }
+  .pf-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .pf-field label { font-size: 11.5px; font-weight: 600; color: #94a3b8; letter-spacing: 0.2px; }
+  .pf-input {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 9px;
+    background: #070b12; border: 1px solid #263244; color: #f8fafc; font-size: 13px;
+    outline: none; transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .pf-input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,0.14); }
+  .pf-input[readonly] { color: #94a3b8; background: #090d16; cursor: not-allowed; }
+  .pf-btn-primary {
+    padding: 10px 16px; border-radius: 9px; border: 0;
+    background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
+    font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .pf-btn-secondary {
+    padding: 9px 14px; border-radius: 9px; border: 1px solid #334155;
+    background: #131c2e; color: #e2e8f0; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .pf-btn-danger {
+    padding: 9px 14px; border-radius: 9px; border: 1px solid rgba(239,68,68,0.4);
+    background: rgba(220,38,38,0.16); color: #fca5a5; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .pf-sec-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 11px 12px; border-radius: 10px; background: #070b12; border: 1px solid #1e293b;
+    margin-bottom: 10px; font-size: 12.5px;
+  }
+</style>
 </head>
 <body>
   <div id="bpZoomSplash">
@@ -579,64 +643,119 @@
         </div>
       </div>
     </section>
-                <section id="sec-settings" class="section-view">
-      <div class="card">
-        <div class="row-between">
-          <div>
-            <h2>Account & Settings</h2>
-            <p class="muted" id="settingsAuthHint">Manage your BharatPips profile, ID, trading preferences, and session.</p>
-          </div>
-          <button type="button" class="tool-btn" onclick="refreshSettingsPanel()">Refresh</button>
-        </div>
-
-        <div id="bpUserProfileBox" style="margin-top:12px;padding:12px;border-radius:10px;background:#0b0f17;border:1px solid #232c3d;">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
-            <div><strong>Status:</strong> <span id="bpUserStatus">Logged Out</span></div>
+                    <section id="sec-settings" class="section-view">
+      <div class="pf-set-wrap">
+        <!-- Top Trader Identity Banner -->
+        <div class="pf-hero-card">
+          <div style="display:flex;align-items:center;gap:14px;">
+            <div id="bpAvatarInitials" class="pf-avatar">BP</div>
             <div>
-              <strong>User ID:</strong> <span id="bpUserCode">--</span>
-              <button type="button" onclick="copyBpUserId()" style="margin-left:6px;padding:2px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:11px;cursor:pointer;">Copy</button>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h2 id="bpHeroName" style="margin:0;font-size:19px;font-weight:800;color:#f8fafc;">BharatPips Trader</h2>
+                <span id="bpUserStatusBadge" class="pf-badge-live">
+                  <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block;"></span>
+                  <span id="bpUserStatus">Logged Out</span>
+                </span>
+              </div>
+              <div id="bpUserEmail" style="font-size:12.5px;color:#94a3b8;margin-top:3px;">--</div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                <span class="pf-id-pill">
+                  <span>Trader ID:</span>
+                  <strong id="bpUserCode" style="color:#38bdf8;letter-spacing:0.4px;">--</strong>
+                  <button type="button" onclick="copyBpUserId()" style="padding:2px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:11px;font-weight:600;cursor:pointer;">Copy ID</button>
+                </span>
+                <span class="pf-id-pill">
+                  <span>Account Type:</span>
+                  <strong style="color:#fbbf24;">Prop Trader</strong>
+                </span>
+              </div>
             </div>
-            <div><strong>Name:</strong> <span id="bpUserName">--</span></div>
-            <div><strong>Email:</strong> <span id="bpUserEmail">--</span></div>
           </div>
 
-          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="bpLogoutBtn" type="button" style="padding:8px 14px;border-radius:8px;border:0;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;display:none;">Logout</button>
-            <button id="bpShowAuthBtn" type="button" style="padding:8px 14px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:600;cursor:pointer;">Open Login / Reset</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button id="bpShowAuthBtn" type="button" class="pf-btn-secondary">Login / Reset Password</button>
+            <button id="bpLogoutBtn" type="button" class="pf-btn-danger" style="display:none;">Sign Out</button>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:14px;">
-          <div class="stat-box">
-            <strong>Profile Details</strong>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-              <input id="bpSetNameInp" class="inp-dark" type="text" placeholder="Display Name" />
-              <input id="bpSetPhoneInp" class="inp-dark" type="text" placeholder="Phone Number" />
-              <button type="button" class="btn-buy" onclick="saveProfilePreferences()">Save Profile</button>
+        <!-- Two Column Prop-Firm Settings -->
+        <div class="pf-grid-2">
+          <!-- Left: Personal Information -->
+          <div class="pf-panel">
+            <div class="pf-panel-title">
+              <span>Personal Information</span>
+              <span style="font-size:11px;color:#38bdf8;font-weight:600;">Trader Profile</span>
             </div>
+            <div class="pf-panel-sub">Update your display details and default payout UPI ID.</div>
+
+            <div class="pf-field">
+              <label>Full Name</label>
+              <input id="bpSetNameInp" class="pf-input" type="text" placeholder="Enter your full name" />
+            </div>
+            <div class="pf-field">
+              <label>Registered Email (Verified)</label>
+              <input id="bpSetEmailReadonly" class="pf-input" type="text" readonly value="--" />
+            </div>
+            <div class="pf-field">
+              <label>Phone / WhatsApp Number</label>
+              <input id="bpSetPhoneInp" class="pf-input" type="text" placeholder="+91 XXXXX XXXXX" />
+            </div>
+            <div class="pf-field">
+              <label>Default Payout UPI ID</label>
+              <input id="bpSetDefaultUpi" class="pf-input" type="text" placeholder="yourname@upi" />
+            </div>
+
+            <button type="button" class="pf-btn-primary" onclick="saveProfilePreferences()">Save Profile Changes</button>
           </div>
 
-          <div class="stat-box">
-            <strong>Terminal & Notification Preferences</strong>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-              <select id="bpSetDefaultAsset" class="inp-dark">
-                <option value="BTCUSD">Default Pair: BTC / USD</option>
-                <option value="XAUUSD">Default Pair: GOLD (XAU/USD)</option>
-                <option value="XAGUSD">Default Pair: SILVER (XAG/USD)</option>
-              </select>
-              <select id="bpSetDefaultTf" class="inp-dark">
-                <option value="1m">Default Timeframe: 1m</option>
-                <option value="5m">Default Timeframe: 5m</option>
-                <option value="15m">Default Timeframe: 15m</option>
-                <option value="1h">Default Timeframe: 1h</option>
-                <option value="1d">Default Timeframe: 1d</option>
-              </select>
-              <button type="button" class="tool-btn" onclick="saveTerminalPreferences()">Save Preferences</button>
+          <!-- Right: Trading Terminal & Security -->
+          <div class="pf-panel">
+            <div class="pf-panel-title">
+              <span>Trading & Security Settings</span>
+              <span style="font-size:11px;color:#4ade80;font-weight:600;">Protected</span>
             </div>
+            <div class="pf-panel-sub">Configure default chart pair, timeframe, and account security.</div>
+
+            <div class="pf-field">
+              <label>Default Market Instrument</label>
+              <select id="bpSetDefaultAsset" class="pf-input">
+                <option value="BTCUSD">BTC / USD (Crypto 24/7)</option>
+                <option value="XAUUSD">GOLD — XAU / USD</option>
+                <option value="XAGUSD">SILVER — XAG / USD</option>
+              </select>
+            </div>
+            <div class="pf-field">
+              <label>Default Chart Timeframe</label>
+              <select id="bpSetDefaultTf" class="pf-input">
+                <option value="1m">1 Minute (1m)</option>
+                <option value="5m">5 Minutes (5m)</option>
+                <option value="15m">15 Minutes (15m)</option>
+                <option value="1h">1 Hour (1h)</option>
+                <option value="1d">1 Day (1d)</option>
+              </select>
+            </div>
+
+            <div class="pf-sec-row">
+              <div>
+                <div style="font-weight:700;color:#f8fafc;">Email OTP Verification</div>
+                <div style="font-size:11.5px;color:#94a3b8;">Required for signup & password reset</div>
+              </div>
+              <span style="color:#4ade80;font-weight:700;font-size:12px;">ACTIVE</span>
+            </div>
+
+            <div class="pf-sec-row">
+              <div>
+                <div style="font-weight:700;color:#f8fafc;">Password & Access</div>
+                <div style="font-size:11.5px;color:#94a3b8;">Reset password anytime via email OTP</div>
+              </div>
+              <button type="button" class="pf-btn-secondary" onclick="document.getElementById('bpShowAuthBtn')?.click()">Change</button>
+            </div>
+
+            <button type="button" class="pf-btn-primary" onclick="saveTerminalPreferences()">Apply Terminal Settings</button>
           </div>
         </div>
 
-        <div id="bpSettingsMsg" class="muted" style="margin-top:10px;"></div>
+        <div id="bpSettingsMsg" style="font-size:12.5px;font-weight:600;min-height:18px;"></div>
       </div>
     </section>
   </main>
