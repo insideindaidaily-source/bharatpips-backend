@@ -271,11 +271,14 @@
           <h3 style="margin-top:0;">UPI Topup & Coupon</h3>
           <div class="muted" style="margin-bottom:8px;">Active UPI: <strong id="activeUpi">--</strong></div>
           <div class="row">
-            <input id="topupUsd" type="number" placeholder="USD" style="width:90px;" />
-            <input id="couponCode" placeholder="Coupon" style="width:110px;" />
-            <button onclick="quoteTopup()">Quote INR</button>
+            <input id="topupUsd" type="number" min="1" step="any" placeholder="USD" style="width:95px;" oninput="renderTopupLivePreview()" />
+            <input id="couponCode" placeholder="Coupon" style="width:115px;" oninput="renderTopupLivePreview()" />
+            <button type="button" onclick="quoteTopup()">Quote INR</button>
             <input id="utrInput" placeholder="UTR Number" style="flex:1;" />
-            <button class="primary" onclick="submitTopup()">Submit</button>
+            <button type="button" class="primary" onclick="submitTopup()">Submit</button>
+          </div>
+          <div id="topupLivePreview" class="stat-box" style="margin-top:10px;font-size:12px;">
+            <span class="muted">Enter USD amount to preview estimated INR & coupon savings.</span>
           </div>
           <div id="topupMsg" class="msg"></div>
         </div>
@@ -825,7 +828,7 @@
     async function registerUser() {
       const res = await fetch('/api/auth/register', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ full_name: regName.value, email: authEmail.value, password: authPass.value })
+        body: JSON.stringify({ full_name: regName.value, email: authEmail.value, password: authPass.value, requested_user_id: regReqId?.value || undefined })
       });
       const d = await res.json();
       if (!res.ok) return (authMsg.textContent = d.error);
@@ -1122,6 +1125,35 @@
       const rows = await res.json();
       auditBody.innerHTML = (rows || []).map((a) => `
         <tr><td>${a.id}</td><td>${esc(a.action_type)}</td><td>${esc(a.target_table)} #${a.target_id}</td><td>${esc(new Date(a.created_at).toLocaleTimeString())}</td></tr>`).join('');
+    }
+
+    function renderTopupLivePreview(serverQuote = null) {
+      const box = document.getElementById('topupLivePreview');
+      if (!box) return;
+      const usdVal = Number(document.getElementById('topupUsd')?.value || 0);
+      const codeVal = String(document.getElementById('couponCode')?.value || '').trim().toUpperCase();
+
+      if (serverQuote && Number.isFinite(Number(serverQuote.final_inr_payable))) {
+        const baseInr = Number(serverQuote.base_inr ?? (usdVal * 85));
+        const discInr = Number(serverQuote.discount_inr ?? 0);
+        const finalInr = Number(serverQuote.final_inr_payable);
+        box.innerHTML = `Base: <strong>₹${baseInr.toFixed(2)}</strong> • Discount: <strong class="pos">-₹${discInr.toFixed(2)}</strong> • Payable: <strong class="pos">₹${finalInr.toFixed(2)}</strong>`;
+        return;
+      }
+
+      if (!Number.isFinite(usdVal) || usdVal <= 0) {
+        box.innerHTML = `<span class="muted">Enter USD amount to preview estimated INR & coupon savings.</span>`;
+        return;
+      }
+
+      const estRate = 85;
+      const estBaseInr = usdVal * estRate;
+      let estDiscInr = 0;
+      if (codeVal.endsWith('10')) estDiscInr = estBaseInr * 0.10;
+      else if (codeVal.endsWith('20')) estDiscInr = estBaseInr * 0.20;
+
+      const estFinalInr = Math.max(0, estBaseInr - estDiscInr);
+      box.innerHTML = `Est. Base (~₹${estRate}/$): <strong>₹${estBaseInr.toFixed(2)}</strong> • Est. Discount${codeVal ? ' (' + esc(codeVal) + ')' : ''}: <strong class="pos">-₹${estDiscInr.toFixed(2)}</strong> • Est. Payable: <strong class="pos">₹${estFinalInr.toFixed(2)}</strong>`;
     }
 
     const savedTd = localStorage.getItem('bp_td_key');
