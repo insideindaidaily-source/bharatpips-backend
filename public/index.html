@@ -1,2709 +1,1133 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="dark">
+﻿<!DOCTYPE html>
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BharatPips</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>BharatPips — Trading & Admin Command Deck</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
   <style>
     :root {
-      --bg: #050814;
-      --panel: #0c1224;
-      --panel-2: #121b33;
-      --text: #f3f6ff;
-      --muted: #8fa0c2;
-      --border: rgba(148, 163, 184, 0.16);
-      --accent: #2563eb;
-      --glow: rgba(59, 130, 246, 0.35);
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --bull: #00D09C;
+      --bear: #FF3B30;
+      --pill-bg: #f1f5f9;
+      --pill-active: #0f172a;
+      --pill-active-text: #ffffff;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); min-height: 100vh; }
-
-    /* 1s Slow Zoom-In Logo Overlay (0.95 -> 1.00) */
-    #bpZoomSplash {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: #000000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
+    body.dark-chart {
+      --bg: #0A0A0F;
+      --surface: #121218;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --pill-bg: rgba(255, 255, 255, 0.06);
+      --pill-active: #00D09C;
+      --pill-active-text: #06120e;
     }
-    .bp-zoom-img {
-      width: 310px;
-      max-width: 85vw;
-      height: auto;
-      object-fit: contain;
-      transform: scale(0.95);
-      animation: bpZoomStep 1s linear forwards;
-    }
-    @keyframes bpZoomStep {
-      from { transform: scale(0.95); }
-      to { transform: scale(1.00); }
-    }
-
-    /* Top Bar */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: rgba(8, 12, 26, 0.92);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .logo-trigger {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      background: transparent;
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 4px 8px;
-      cursor: pointer;
-    }
-    .logo-trigger:hover {
-      border-color: var(--border);
-      background: rgba(255, 255, 255, 0.03);
-    }
-    .brand-logo-img {
-      height: 46px;
-      width: auto;
-      max-width: 175px;
-      object-fit: contain;
-      display: block;
-    }
-    .user-avatar-mini {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      object-fit: cover;
-      border: 1px solid rgba(96, 165, 250, 0.5);
-      display: none;
-    }
-
-    /* Slide-out Sidebar Menu */
-    .sidebar-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(2, 6, 18, 0.65);
-      display: none;
-    }
-    .sidebar-backdrop.open { display: block; }
-
-    .sidebar-drawer {
-      position: fixed;
-      top: 0;
-      left: -290px;
-      width: 276px;
-      max-width: 85vw;
-      height: 100vh;
-      z-index: 70;
-      background: linear-gradient(180deg, #0b1024 0%, #060914 100%);
-      border-right: 1px solid var(--border);
-      padding: 18px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      transition: left 0.22s ease;
-    }
-    .sidebar-drawer.open { left: 0; }
-
-    .menu-label {
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 0 10px;
-      letter-spacing: 0.3px;
-    }
-    .menu-list { display: flex; flex-direction: column; gap: 6px; }
-    .menu-btn {
-      width: 100%;
-      background: transparent;
-      color: #cbd5e1;
-      border: none;
-      border-radius: 12px;
-      padding: 11px 14px;
-      text-align: left;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.16s ease;
-    }
-    .menu-btn:hover { background: rgba(255, 255, 255, 0.05); color: #ffffff; }
-    .menu-btn.active {
-      background: linear-gradient(90deg, #1d4ed8 0%, #2563eb 100%);
-      color: #ffffff;
-      box-shadow: 0 6px 20px var(--glow);
-    }
-
-    .user-logo-box {
-      margin-top: auto;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      display: grid;
-      gap: 8px;
-    }
-    .btn-sm {
-      background: var(--panel);
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--surface);
       color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
+      transition: background 0.25s ease, color 0.25s ease;
     }
-
-    .main-wrap {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 18px 16px 48px;
-      display: grid;
-      gap: 14px;
-    }
+    .shell { max-width: 1320px; margin: 0 auto; }
     .card {
-      background: var(--panel);
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 16px;
-    }
-    .muted { color: var(--muted); font-size: 13px; margin-top: 6px; }
-    .section-view { display: none; }
-    .section-view.active { display: block; }
-
-    .grid-assets { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; }
-    .asset-card {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 13px;
-      cursor: pointer;
-    }
-    .asset-card.active { border-color: #38bdf8; box-shadow: 0 0 0 1px #38bdf8; }
-    .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-    .tf-btn, .tool-btn {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .tf-btn.active, .tool-btn.active { background: #2563eb; color: #fff; border-color: transparent; }
-    .chart-workspace { display: grid; grid-template-columns: 48px 1fr; gap: 8px; margin-top: 10px; }
-    .tool-rail { display: flex; flex-direction: column; gap: 6px; }
-    .tool-rail button { padding: 8px 4px; font-size: 11px; text-align: center; }
-    #chartWrap {
-      position: relative;
-      width: 100%;
-      height: 390px;
-      background: #070b18;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-    }
-    canvas#bpCandleCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
-    .ohlc-hud {
-      position: absolute;
-      top: 8px;
-      left: 10px;
-      z-index: 5;
-      pointer-events: none;
-      background: rgba(7, 11, 24, 0.84);
-      padding: 4px 9px;
-      border-radius: 6px;
-      font-size: 11px;
-      color: #cbd5e1;
-      border: 1px solid rgba(148,163,184,0.14);
-    }
-    .latest-jump-btn {
-      position: absolute;
-      right: 78px;
-      bottom: 28px;
-      z-index: 6;
-      background: #1d4ed8;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 5px 9px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      display: none;
-    }
-    .order-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin-top: 12px; }
-    .stat-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-    .inp-dark {
-      background: #070b18;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 13px;
-      outline: none;
-    }
-    .btn-buy { background: #16a34a; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
-    .btn-sell { background: #dc2626; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer; }
-    @media (max-width: 640px) {
-      #chartWrap { height: 300px; }
-      .chart-workspace { grid-template-columns: 42px 1fr; gap: 6px; }
-    }
-      .groww-bar {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
+      padding: 15px;
       margin-bottom: 14px;
     }
-    .groww-pill {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 14px;
-      border-radius: 12px;
-      background: #111622;
-      border: 1px solid #232c3d;
+    .top-bar, .tf-bar, .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .top-bar { justify-content: space-between; margin-bottom: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .stat-val { font-size: 18px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .tab-btn, .tf-btn, button {
+      border: 1px solid var(--border);
+      background: var(--pill-bg);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
       cursor: pointer;
-      transition: border-color .15s ease, background .15s ease;
     }
-    .groww-pill:hover, .groww-pill.active {
-      border-color: #22c55e;
-      background: #131d2b;
+    .tab-btn.active { background: var(--pill-active); color: var(--pill-active-text); border-color: var(--pill-active); }
+    .tf-btn.active { background: rgba(0, 208, 156, 0.14); color: var(--bull); border-color: rgba(0, 208, 156, 0.45); }
+    button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+    button.buy { background: var(--bull); color: #06120e; border-color: var(--bull); }
+    button.sell { background: var(--bear); color: #fff; border-color: var(--bear); }
+    input, select {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12.5px;
     }
-    .groww-sym { font-weight: 800; font-size: 13px; color: #f8fafc; }
-    .groww-sub { font-size: 11px; color: #94a3b8; }
-    .groww-px { font-weight: 700; font-size: 13px; color: #e2e8f0; text-align: right; }
-    .groww-chg { font-size: 11px; font-weight: 700; color: #22c55e; text-align: right; }
-    @media (max-width: 720px) {
-      .groww-bar { grid-template-columns: 1fr; }
-    }
+    .current-price { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .delta-row { margin-top: 4px; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .pos { color: var(--bull); }
+    .neg { color: var(--bear); }
+    .flat { color: var(--muted); }
+    .chart-stage { position: relative; width: 100%; height: 410px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
+    #tvChart { width: 100%; height: 100%; }
+    .skeleton-overlay { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 18px; z-index: 4; }
+    .shimmer-bar { height: 16px; border-radius: 6px; background: linear-gradient(90deg, rgba(148,163,184,0.14), rgba(148,163,184,0.28), rgba(148,163,184,0.14)); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .error-banner { margin-top: 8px; padding: 9px 12px; border-radius: 8px; background: rgba(255,59,48,0.1); color: var(--bear); font-size: 12.5px; display: none; justify-content: space-between; align-items: center; }
+    .scroll-box { max-height: 210px; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; min-width: 540px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 7px 6px; text-align: left; }
+    tr.selectable:hover { background: rgba(0, 208, 156, 0.08); cursor: pointer; }
+    .msg { margin-top: 8px; font-size: 12.5px; color: #2563eb; white-space: pre-wrap; word-break: break-word; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .hidden { display: none !important; }
   </style>
-<style>
-  /* Smooth section transition & subtle interactive click/hover animations */
-  .section-view {
-    transition: opacity 0.24s ease, transform 0.24s ease;
-  }
-  .section-view.active {
-    animation: bpFadeSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  @keyframes bpFadeSlideIn {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  .card, .stat-box, .asset-card, .groww-pill {
-    transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-  }
-  .card:hover, .stat-box:hover, .asset-card:hover, .groww-pill:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
-  }
-  button, .menu-btn, .tf-btn, .tool-btn, .btn-buy, .btn-sell {
-    position: relative;
-    overflow: hidden;
-    transition: transform 0.12s ease, filter 0.15s ease, background-color 0.18s ease;
-  }
-  button:active, .menu-btn:active, .tf-btn:active, .tool-btn:active, .btn-buy:active, .btn-sell:active {
-    transform: scale(0.96);
-  }
-  .bp-ripple {
-    position: absolute;
-    border-radius: 50%;
-    transform: scale(0);
-    animation: bpRippleAnim 0.45s linear;
-    background: rgba(255, 255, 255, 0.28);
-    pointer-events: none;
-  }
-  @keyframes bpRippleAnim {
-    to { transform: scale(3.2); opacity: 0; }
-  }
-</style>
-<style>
-  .pf-set-wrap { display: flex; flex-direction: column; gap: 16px; }
-  .pf-hero-card {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
-    padding: 20px; border-radius: 14px;
-    background: linear-gradient(135deg, #0f172a 0%, #111827 55%, #0b1324 100%);
-    border: 1px solid #1e293b; box-shadow: 0 10px 28px rgba(0,0,0,0.35);
-  }
-  .pf-avatar {
-    width: 54px; height: 54px; border-radius: 14px;
-    background: linear-gradient(135deg, #0284c7, #2563eb);
-    color: #fff; font-weight: 800; font-size: 20px;
-    display: flex; align-items: center; justify-content: center;
-    letter-spacing: 0.5px; box-shadow: 0 6px 16px rgba(2,132,199,0.35);
-  }
-  .pf-badge-live {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
-    background: rgba(34,197,94,0.14); color: #4ade80; border: 1px solid rgba(34,197,94,0.32);
-  }
-  .pf-id-pill {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 6px 12px; border-radius: 10px;
-    background: #090d16; border: 1px solid #263244; font-size: 12.5px; color: #cbd5e1;
-  }
-  .pf-grid-2 {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px;
-  }
-  .pf-panel {
-    padding: 18px; border-radius: 14px; background: #0c111b; border: 1px solid #1e293b;
-  }
-  .pf-panel-title {
-    font-size: 14.5px; font-weight: 700; color: #f8fafc; margin-bottom: 4px;
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .pf-panel-sub { font-size: 12px; color: #94a3b8; margin-bottom: 14px; }
-  .pf-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
-  .pf-field label { font-size: 11.5px; font-weight: 600; color: #94a3b8; letter-spacing: 0.2px; }
-  .pf-input {
-    width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 9px;
-    background: #070b12; border: 1px solid #263244; color: #f8fafc; font-size: 13px;
-    outline: none; transition: border-color 0.18s ease, box-shadow 0.18s ease;
-  }
-  .pf-input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,0.14); }
-  .pf-input[readonly] { color: #94a3b8; background: #090d16; cursor: not-allowed; }
-  .pf-btn-primary {
-    padding: 10px 16px; border-radius: 9px; border: 0;
-    background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
-    font-size: 13px; font-weight: 700; cursor: pointer;
-  }
-  .pf-btn-secondary {
-    padding: 9px 14px; border-radius: 9px; border: 1px solid #334155;
-    background: #131c2e; color: #e2e8f0; font-size: 12.5px; font-weight: 600; cursor: pointer;
-  }
-  .pf-btn-danger {
-    padding: 9px 14px; border-radius: 9px; border: 1px solid rgba(239,68,68,0.4);
-    background: rgba(220,38,38,0.16); color: #fca5a5; font-size: 12.5px; font-weight: 700; cursor: pointer;
-  }
-  .pf-sec-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 11px 12px; border-radius: 10px; background: #070b12; border: 1px solid #1e293b;
-    margin-bottom: 10px; font-size: 12.5px;
-  }
-</style>
 </head>
 <body>
-  <div id="bpZoomSplash">
-    <img src="/logo.png" alt="BharatPips" class="bp-zoom-img" />
-  </div>
-
-  <header class="topbar">
-    <button class="logo-trigger" onclick="toggleSidebar(true)" title="Open Menu">
-      <img src="/logo.png" alt="BharatPips" class="brand-logo-img" />
-      <img id="headerUserLogo" alt="User Logo" class="user-avatar-mini" />
-    </button>
-    <span id="activeSectionBadge" class="muted" style="margin-top:0;">Dashboard</span>
-  </header>
-
-  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
-
-  <aside id="sidebarDrawer" class="sidebar-drawer">
-    <div style="display:flex; align-items:center; justify-content:space-between; padding:0 4px;">
-      <img src="/logo.png" alt="BharatPips" style="height:38px; width:auto; max-width:150px; object-fit:contain;" />
-      <button class="btn-sm" onclick="toggleSidebar(false)">X</button>
+  <div class="shell">
+    <!-- TOP HEADER -->
+    <div class="card">
+      <div class="top-bar">
+        <div>
+          <strong style="font-size:20px;">BharatPips</strong>
+          <span id="userInfo" class="muted" style="margin-left:10px;">Not logged in</span>
+        </div>
+        <div class="row">
+          <input id="twelveDataKey" type="password" placeholder="Twelve Data Key (optional)" onchange="saveTwelveKey(this.value)" />
+          <button class="tab-btn" onclick="toggleThemeMode()">🌗 Theme</button>
+          <button id="profileNavBtn" class="hidden" onclick="scrollToProfileCard()">👤 Profile</button>
+          <button id="logoutBtn" class="hidden" onclick="logout()">Logout</button>
+        </div>
+      </div>
     </div>
 
-    <div class="menu-label">Menu</div>
+    <!-- GROWW-STYLE 2000-CANDLE TRADINGVIEW CHART -->
+    <div class="card">
+      <div class="top-bar">
+        <div class="row">
+          <button id="asset-BTC" class="tab-btn active" onclick="selectAsset('BTC')">BTC</button>
+          <button id="asset-XAU" class="tab-btn" onclick="selectAsset('XAU')">Gold (XAU)</button>
+          <button id="asset-XAG" class="tab-btn" onclick="selectAsset('XAG')">Silver (XAG)</button>
+        </div>
+        <div id="statusMeta" class="muted">2000 candles • Zoom: 10–200 bars</div>
+      </div>
 
-    <nav class="menu-list">
-      <button id="m-overview" class="menu-btn" onclick="openSection('overview')">Overview</button>
-      <button id="m-dashboard" class="menu-btn active" onclick="openSection('dashboard')">Dashboard</button>
-      <button id="m-competitions" class="menu-btn" onclick="openSection('competitions')">Competitions</button>
-      <button id="m-kyc" class="menu-btn" onclick="openSection('kyc')">KYC</button>
-      <button id="m-ranking" class="menu-btn" onclick="openSection('ranking')">Ranking</button>
-      <button id="m-payouts" class="menu-btn" onclick="openSection('payouts')">Payouts</button>
-      <button id="m-settings" class="menu-btn" onclick="openSection('settings')">Settings</button>
-    </nav>
+      <div style="margin-bottom:10px;">
+        <div id="currentPriceEl" class="current-price">--</div>
+        <div id="priceDeltaEl" class="delta-row flat">Loading...</div>
+      </div>
 
-    <div class="user-logo-box">
-      <div class="muted" style="margin-top:0;">User Custom Logo</div>
-      <input id="customUserLogoInput" type="file" accept="image/*" style="font-size:11px; color:var(--muted);" onchange="handleCustomUserLogo(event)" />
-      <button class="btn-sm" onclick="clearCustomUserLogo()">Reset User Logo</button>
+      <div class="tf-bar">
+        <div class="row">
+          <button id="tf-1m" class="tf-btn active" onclick="selectTimeframe('1m')">1m</button>
+          <button id="tf-5m" class="tf-btn" onclick="selectTimeframe('5m')">5m</button>
+          <button id="tf-15m" class="tf-btn" onclick="selectTimeframe('15m')">15m</button>
+          <button id="tf-30m" class="tf-btn" onclick="selectTimeframe('30m')">30m</button>
+          <button id="tf-1h" class="tf-btn" onclick="selectTimeframe('1h')">1h</button>
+          <button id="tf-1d" class="tf-btn" onclick="selectTimeframe('1d')">1d</button>
+        </div>
+      </div>
+
+      <div class="chart-stage">
+        <div id="tvChart"></div>
+        <div id="loadingSkeleton" class="skeleton-overlay">
+          <div class="shimmer-bar" style="width:45%;"></div>
+          <div class="shimmer-bar" style="width:75%;"></div>
+          <div class="shimmer-bar" style="width:60%;"></div>
+        </div>
+      </div>
+      <div id="errorBanner" class="error-banner">
+        <span id="errorText">Chart error</span>
+        <button class="sell" onclick="loadSeries(true)">Retry</button>
+      </div>
     </div>
-  </aside>
 
-  <main class="main-wrap">
-    <section id="sec-dashboard" class="section-view active">
-    <div id="growwTickerBar" class="groww-bar">
-      <div id="gw-BTCUSD" class="groww-pill active" onclick="selectAsset('BTCUSD')">
-        <div><div class="groww-sym">BTC / USD</div><div class="groww-sub">CRYPTO</div></div>
-        <div><div id="gw-px-BTCUSD" class="groww-px">--</div><div id="gw-chg-BTCUSD" class="groww-chg">LIVE</div></div>
+    <!-- AUTH -->
+    <div id="authCard" class="card">
+      <h3 style="margin-top:0;">Login / Register</h3>
+      <div class="row">
+        <input id="regName" placeholder="Full Name" />
+        <input id="authEmail" type="email" placeholder="Email" />
+        <input id="authPass" type="password" placeholder="Password" />
+        <button class="primary" onclick="login()">Login</button>
+        <button onclick="registerUser()">Register</button>
       </div>
-      <div id="gw-XAUUSD" class="groww-pill" onclick="selectAsset('XAUUSD')">
-        <div><div class="groww-sym">GOLD (XAU/USD)</div><div class="groww-sub">COMMODITY</div></div>
-        <div><div id="gw-px-XAUUSD" class="groww-px">--</div><div id="gw-chg-XAUUSD" class="groww-chg">LIVE</div></div>
-      </div>
-      <div id="gw-XAGUSD" class="groww-pill" onclick="selectAsset('XAGUSD')">
-        <div><div class="groww-sym">SILVER (XAG/USD)</div><div class="groww-sub">COMMODITY</div></div>
-        <div><div id="gw-px-XAGUSD" class="groww-px">--</div><div id="gw-chg-XAGUSD" class="groww-chg">LIVE</div></div>
-      </div>
+      <div id="authMsg" class="msg"></div>
     </div>
-      <div class="card">
-        <div class="grid-assets">
-          <div id="asset-BTCUSD" class="asset-card active" onclick="selectAsset('BTCUSD')">
-            <div class="row-between"><strong>BTC / USD</strong><span style="color:#22c55e; font-size:11px; font-weight:700;">24/7 LIVE</span></div>
-            <div id="quote-BTCUSD" style="font-size:17px; font-weight:800; margin-top:5px;">-- / --</div>
+
+    <!-- USER TRADING & ACCOUNT -->
+    <div id="userArea" class="hidden">
+      <!-- PROFILE-ONLY ACCOUNT SETTINGS -->
+      <div id="profileSettingsCard" class="card">
+        <div class="top-bar" style="margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="width:4px;height:22px;border-radius:4px;background:#00D09C;display:inline-block;"></span>
+            <h3 style="margin:0;">Account Settings — Profile</h3>
           </div>
-          <div id="asset-XAUUSD" class="asset-card" onclick="selectAsset('XAUUSD')">
-            <div class="row-between"><strong>XAU / USD (Gold)</strong><span class="muted" style="margin-top:0; font-size:11px;">METAL</span></div>
-            <div id="quote-XAUUSD" style="font-size:17px; font-weight:800; margin-top:5px;">-- / --</div>
-          </div>
-          <div id="asset-XAGUSD" class="asset-card" onclick="selectAsset('XAGUSD')">
-            <div class="row-between"><strong>XAG / USD (Silver)</strong><span class="muted" style="margin-top:0; font-size:11px;">METAL</span></div>
-            <div id="quote-XAGUSD" style="font-size:17px; font-weight:800; margin-top:5px;">-- / --</div>
+          <div class="row">
+            <span class="muted">Trader ID: <strong id="profUserCode" class="pos">--</strong></span>
+            <button type="button" onclick="copyProfileUserId()">Copy ID</button>
           </div>
         </div>
 
-        <div class="row-between" style="margin-top:12px;">
-          <div style="display:flex; flex-wrap:wrap; gap:5px;">
-            <button id="tf-1m" class="tf-btn active" onclick="changeTimeframe('1m')">1m</button>
-            <button id="tf-5m" class="tf-btn" onclick="changeTimeframe('5m')">5m</button>
-            <button id="tf-15m" class="tf-btn" onclick="changeTimeframe('15m')">15m</button>
-            <button id="tf-1h" class="tf-btn" onclick="changeTimeframe('1h')">1h</button>
-            <button id="tf-1d" class="tf-btn" onclick="changeTimeframe('1d')">1d</button>
-          </div>
-          <div style="display:flex; flex-wrap:wrap; gap:5px;">
-            <button class="tool-btn" onclick="stepZoom(-10)" title="Zoom In">+</button>
-            <button class="tool-btn" onclick="stepZoom(10)" title="Zoom Out">-</button>
-            <button class="tool-btn" onclick="resetChartView()" title="Reset View">Reset</button>
-          </div>
-        </div>
-
-        <div class="chart-workspace">
-          <div class="tool-rail">
-            <button id="tool-Trend" class="tool-btn" onclick="activateTool('Trend')" title="Trend Line">TL</button>
-            <button id="tool-Rect" class="tool-btn" onclick="activateTool('Rect')" title="Rectangle Zone">RC</button>
-            <button id="tool-Long" class="tool-btn" onclick="activateTool('Long')" title="Long Position">LONG</button>
-            <button id="tool-Short" class="tool-btn" onclick="activateTool('Short')" title="Short Position">SHRT</button>
-            <button class="tool-btn" onclick="deleteSelectedDrawing()" title="Delete Selected Drawing">DEL</button>
-            <button class="tool-btn" onclick="clearAssetDrawings()" title="Clear All Drawings">CLR</button>
-          </div>
-
-          <div id="chartWrap">
-            <div id="ohlcHud" class="ohlc-hud">BTCUSD | 1m | Drag to move | Scroll/Pinch to zoom</div>
-            <button id="jumpLatestBtn" class="latest-jump-btn" onclick="jumpToLatest()">Latest &gt;&gt;</button>
-            <canvas id="bpCandleCanvas"></canvas>
-          </div>
-        </div>
-
-        <div id="chartStatusLine" class="muted" style="margin-top:8px;">
-          Real Chart Mode: Drag left/right to pan historical candles, drag price scale to adjust height, or pick TL/RC/LONG/SHRT.
-        </div>
-
-        <div class="order-grid">
-          <div class="stat-box">
-            <div class="row-between">
-              <strong id="ticketSymbolTitle">BTCUSD Order Ticket</strong>
-              <span id="orderFeedback" class="muted" style="margin-top:0;">Ready</span>
-            </div>
-            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
-              <input id="orderQty" class="inp-dark" type="number" step="0.01" min="0.01" max="1000" value="0.10" style="width:95px;" placeholder="Qty" />
-              <input id="orderSl" class="inp-dark" type="number" step="any" style="width:105px;" placeholder="SL (opt)" />
-              <input id="orderTp" class="inp-dark" type="number" step="any" style="width:105px;" placeholder="TP (opt)" />
-              <button class="btn-buy" onclick="quickOrder('BUY')">BUY</button>
-              <button class="btn-sell" onclick="quickOrder('SELL')">SELL</button>
-            </div>
-            <div style="margin-top:12px;">
-              <div class="row-between" style="margin-bottom:6px;">
-                <strong>Open Positions</strong>
-                <button type="button" class="tool-btn" onclick="loadOpenTrades()">Refresh</button>
-              </div>
-              <div id="openTradesList" class="muted" style="margin-top:0;">No open positions</div>
-            </div>
-          </div>
-
-          <div class="stat-box">
-            <div class="row-between"><strong>Account Rules & Live Equity</strong><span style="color:#22c55e; font-size:11px; font-weight:700;">ACTIVE</span></div>
-            <div id="accountSummaryLine" class="muted" style="margin-top:8px; line-height:1.6;">
-              Starting: <b>$10,000.00</b> | Max Daily Loss: <b>5% ($500)</b> | Max Total Loss: <b>10% ($1,000)</b> | Target: <b>10% ($1,000)</b>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-        <section id="sec-overview" class="section-view">
-      <div class="card">
-        <div class="row-between">
+        <div class="stat-box" style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
+          <div id="profAvatarBadge" style="width:52px;height:52px;border-radius:50%;background:var(--pill-bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex-shrink:0;">BP</div>
           <div>
-            <h2>Account Overview</h2>
-            <p class="muted">Live summary of your BharatPips account, profit, trades & quick actions.</p>
-          </div>
-          <button type="button" class="tool-btn" onclick="refreshOverviewCard()">Refresh</button>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-top:12px;">
-          <div class="stat-box">
-            <div class="muted" style="margin-top:0;">Trader ID</div>
-            <div id="ovUserCode" style="font-size:16px;font-weight:800;margin-top:4px;color:#38bdf8;">--</div>
-          </div>
-          <div class="stat-box">
-            <div class="muted" style="margin-top:0;">Account Balance</div>
-            <div id="ovAcctBal" style="font-size:16px;font-weight:800;margin-top:4px;"><section id="sec-overview" class="section-view"><div class="card"><h2>Overview</h2><p class="muted">Performance & behavioral summary slot.</p></div></section>.00</div>
-          </div>
-          <div class="stat-box">
-            <div class="muted" style="margin-top:0;">Withdrawable Profit</div>
-            <div id="ovProfitBal" style="font-size:16px;font-weight:800;margin-top:4px;color:#22c55e;"><section id="sec-overview" class="section-view"><div class="card"><h2>Overview</h2><p class="muted">Performance & behavioral summary slot.</p></div></section>.00</div>
-          </div>
-          <div class="stat-box">
-            <div class="muted" style="margin-top:0;">Open Trades</div>
-            <div id="ovOpenTrades" style="font-size:16px;font-weight:800;margin-top:4px;color:#fbbf24;">0</div>
+            <div id="profHeroName" style="font-size:15px;font-weight:700;">BharatPips Trader</div>
+            <div class="muted">Profile Photo &bull; Supports JPG, PNG</div>
           </div>
         </div>
 
-        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
-          <button type="button" class="btn-buy" onclick="openSection('dashboard')">Open Trading Terminal</button>
-          <button type="button" class="tool-btn" onclick="openSection('competitions')">Join Competitions</button>
-          <button type="button" class="tool-btn" onclick="openSection('kyc')">Check KYC</button>
-          <button type="button" class="tool-btn" onclick="openSection('payouts')">Wallet & Payouts</button>
+        <div class="stat-box" style="margin-bottom:12px;border-color:rgba(0,208,156,0.35);">
+          <span class="pos" style="font-size:12px;font-weight:700;">Name and email are locked after verification for security reasons.</span>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <div class="muted" style="margin-bottom:5px;font-weight:700;">FULL NAME (VERIFIED / LOCKED)</div>
+            <input id="profFullNameLocked" type="text" readonly value="--" style="width:100%;opacity:0.75;cursor:not-allowed;" />
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:5px;font-weight:700;">EMAIL ADDRESS (LOCKED)</div>
+            <input id="profEmailLocked" type="text" readonly value="--" style="width:100%;opacity:0.75;cursor:not-allowed;" />
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:5px;font-weight:700;">DISPLAY NAME</div>
+            <input id="profDisplayName" type="text" placeholder="How you want to be called" style="width:100%;" />
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:5px;font-weight:700;">PHONE NUMBER</div>
+            <input id="profPhone" type="text" placeholder="+91 98765 43210" style="width:100%;" />
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:5px;font-weight:700;">COUNTRY</div>
+            <input id="profCountry" type="text" value="IN" placeholder="IN" style="width:100%;" />
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:5px;font-weight:700;">PINCODE / ZIP CODE</div>
+            <input id="profPincode" type="text" placeholder="380001" style="width:100%;" />
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <div class="muted" style="margin-bottom:5px;font-weight:700;">ADDRESS</div>
+          <input id="profAddress" type="text" placeholder="Your full address" style="width:100%;" />
+        </div>
+
+        <div class="top-bar" style="margin-bottom:0;">
+          <div id="profMsg" class="msg" style="margin:0;"></div>
+          <button type="button" class="primary" onclick="saveProfileSettings()">Save Changes</button>
         </div>
       </div>
-    </section>
-        <section id="sec-competitions" class="section-view">
-      <div class="card">
-        <div class="row-between">
-          <h2>Competitions</h2>
-          <button type="button" class="tool-btn" onclick="loadCompetitionsAndRank()">Refresh</button>
-        </div>
-        <p class="muted">Join active trading competitions and track live standings.</p>
-        <div id="bpCompetitionsList" style="margin-top:12px;">Loading competitions...</div>
-      </div>
-    </section>
-    <section id="sec-kyc" class="section-view"><div class="card"><h2>KYC</h2><p class="muted">Identity verification & payout lock status slot.</p></div></section>
-        <section id="sec-ranking" class="section-view">
-      <div class="card">
-        <h2>Leaderboard & Ranking</h2>
-        <p class="muted">Top traders ranked by return / PnL.</p>
-        <div id="bpLeaderboardBox" style="margin-top:12px;">Select or load a competition to view ranking.</div>
-      </div>
-    </section>
-        <section id="sec-payouts" class="section-view">
-      <div class="card">
-        <h2>Wallet, Top-up & Payouts</h2>
-        <p class="muted">View live balances, submit UPI top-up with UTR, or request payout.</p>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px;">
-          <div class="stat-box">
-            <div class="muted" style="margin-top:0;">Wallet Balance</div>
-            <div id="bpWalletBal" style="font-size:18px;font-weight:800;margin-top:4px;">$0.00</div>
-          </div>
-          <div class="stat-box">
-            <div class="muted" style="margin-top:0;">Account Balance</div>
-            <div id="bpAccountBal" style="font-size:18px;font-weight:800;margin-top:4px;">$0.00</div>
-          </div>
-          <div class="stat-box">
-            <div class="muted" style="margin-top:0;">Deposit UPI ID</div>
-            <div id="bpDepositUpi" style="font-size:13px;font-weight:700;margin-top:6px;color:#38bdf8;">--</div>
-          </div>
+      <div class="card">
+        <div class="top-bar">
+          <h3 style="margin:0;">Account & Trades</h3>
+          <select id="accountSelect" onchange="renderAccountSummary()"></select>
+          <button class="sell" onclick="deleteOwnAccount()">Delete My Account</button>
+        </div>
+        <div class="grid-4" style="margin-bottom:12px;">
+          <div class="stat-box"><div class="muted">Balance</div><div id="accBal" class="stat-val">--</div></div>
+          <div class="stat-box"><div class="muted">Equity</div><div id="accEq" class="stat-val">--</div></div>
+          <div class="stat-box"><div class="muted">Target %</div><div id="accTarget" class="stat-val pos">--</div></div>
+          <div class="stat-box"><div class="muted">Max DD %</div><div id="accDd" class="stat-val neg">--</div></div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px;">
-          <div class="stat-box">
-            <strong>Submit Top-up Request</strong>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-              <input id="bpTopupUsd" class="inp-dark" type="number" step="0.01" min="1" placeholder="Amount (USD)" />
-              <input id="bpTopupCoupon" class="inp-dark" type="text" placeholder="Coupon Code (optional)" />
-              <input id="bpTopupUtr" class="inp-dark" type="text" placeholder="UTR / Ref Number" />
-              <button type="button" class="btn-buy" onclick="submitTopupReq()">Submit Top-up</button>
-              <div id="bpTopupMsg" class="muted" style="margin-top:0;"></div>
+        <div class="row">
+          <select id="tradeSymbol">
+            <option value="BTCUSD">BTCUSD</option>
+            <option value="XAUUSD">XAUUSD</option>
+            <option value="XAGUSD">XAGUSD</option>
+          </select>
+          <input id="lotSize" type="number" step="0.01" min="0.01" value="0.10" style="width:85px;" />
+          <input id="slInput" type="number" step="any" placeholder="SL" style="width:95px;" />
+          <input id="tpInput" type="number" step="any" placeholder="TP" style="width:95px;" />
+          <button class="buy" onclick="openTrade('BUY')">BUY</button>
+          <button class="sell" onclick="openTrade('SELL')">SELL</button>
+        </div>
+        <div id="tradeMsg" class="msg"></div>
+
+        <div class="scroll-box">
+          <table>
+            <thead><tr><th>ID</th><th>Pair</th><th>Side</th><th>Lots</th><th>Entry</th><th>SL/TP</th><th>Status</th><th>PnL</th><th>Action</th></tr></thead>
+            <tbody id="tradesBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="margin-top:0;">UPI Topup & Coupon</h3>
+          <div class="muted" style="margin-bottom:8px;">Active UPI: <strong id="activeUpi">--</strong></div>
+          <div class="row">
+            <input id="topupUsd" type="number" placeholder="USD" style="width:90px;" />
+            <input id="couponCode" placeholder="Coupon" style="width:110px;" />
+            <button onclick="quoteTopup()">Quote INR</button>
+            <input id="utrInput" placeholder="UTR Number" style="flex:1;" />
+            <button class="primary" onclick="submitTopup()">Submit</button>
+          </div>
+          <div id="topupMsg" class="msg"></div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Competitions</h3>
+          <div class="row">
+            <select id="compSelect" onchange="loadLeaderboard()"></select>
+            <input id="compPasscode" placeholder="Passcode" style="width:110px;" />
+            <button class="primary" onclick="joinCompetition()">Join</button>
+          </div>
+          <div id="compMsg" class="msg"></div>
+          <div class="scroll-box">
+            <table>
+              <thead><tr><th>#</th><th>User</th><th>Bal</th><th>Eq</th><th>PnL</th><th>Return %</th></tr></thead>
+              <tbody id="lbBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADMIN CONTROL CENTER (STRICTLY FOR AUTHORIZED ADMIN LOGIN) -->
+      <div id="adminPanel" class="hidden">
+        <div class="card">
+          <div class="top-bar">
+            <h3 style="margin:0;">Admin Control Center</h3>
+            <button class="primary" onclick="refreshAdminAll()">Sync All</button>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <h4>Users, Cash In/Out, Suspend & Delete (Frees Email + Reuses ID)</h4>
+              <div class="row">
+                <input id="userSearch" placeholder="Code / ID / Email / Name" style="flex:1;" />
+                <button onclick="searchUsers()">Search</button>
+                <button onclick="searchUsers('')">All</button>
+              </div>
+              <div class="scroll-box" style="margin-bottom:8px;">
+                <table>
+                  <thead><tr><th>ID</th><th>Code</th><th>Name</th><th>Email</th><th>Wallet</th><th>Status</th><th>W/L</th></tr></thead>
+                  <tbody id="adminUsersBody"></tbody>
+                </table>
+              </div>
+              <div class="row">
+                <input id="admUserId" type="number" placeholder="User ID" style="width:85px;" />
+                <input id="admWalAmt" type="number" step="0.01" placeholder="USD Amt" style="width:95px;" />
+                <input id="admWalNote" placeholder="Note" style="flex:1;" />
+                <button class="buy" onclick="adjustWallet('deposit')">Cash In</button>
+                <button class="sell" onclick="adjustWallet('withdraw')">Cash Out</button>
+              </div>
+              <div class="row">
+                <button onclick="setUserStatus('active')">Activate User</button>
+                <button onclick="setUserStatus('suspended')">Suspend User</button>
+                <button class="sell" onclick="deleteSelectedUser()">Delete User (Purge Data & Free ID)</button>
+              </div>
+            </div>
+
+            <div>
+              <h4>Account Control, UPI Switch & Competition</h4>
+              <div class="row">
+                <input id="admAccId" type="number" placeholder="Account ID" style="width:95px;" />
+                <button onclick="controlAccount('reset')">Reset Account</button>
+                <button onclick="controlAccount('status','passed')">Mark Passed</button>
+                <button class="sell" onclick="controlAccount('status','breached')">Mark Breached</button>
+                <button onclick="inspectUserTrades()">Inspect Trades</button>
+              </div>
+              <div class="row">
+                <input id="adminUpi" placeholder="New UPI ID" style="flex:1;" />
+                <input id="adminFee" type="number" step="0.1" placeholder="Fee %" style="width:75px;" />
+                <button class="primary" onclick="updateSettings()">Save UPI/Fee</button>
+              </div>
+              <div class="row">
+                <input id="cmpTitle" placeholder="Competition Title" style="flex:1;" />
+                <input id="cmpStart" type="datetime-local" />
+                <input id="cmpEnd" type="datetime-local" />
+                <input id="cmpBal" type="number" value="1000" style="width:85px;" />
+                <button class="primary" onclick="createCompetition()">Create Comp</button>
+              </div>
+              <div class="row">
+                <input id="rewardUserId" type="number" placeholder="Winner User ID" style="width:110px;" />
+                <input id="rewardUsd" type="number" step="0.01" placeholder="Prize USD" style="width:100px;" />
+                <button class="buy" onclick="rewardWinner()">Credit Prize</button>
+                <button class="sell" onclick="setCompStatus('ended')">End Comp</button>
+              </div>
             </div>
           </div>
 
-          <div class="stat-box">
-            <strong>Request Payout</strong>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-              <input id="bpPayoutAmount" class="inp-dark" type="number" step="0.01" min="1" placeholder="Payout Amount" />
-              <input id="bpPayoutMethod" class="inp-dark" type="text" placeholder="Method (UPI / Bank)" />
-              <input id="bpPayoutDest" class="inp-dark" type="text" placeholder="UPI ID or Account Details" />
-              <button type="button" class="btn-sell" onclick="submitPayoutReq()">Request Payout</button>
-              <div id="bpPayoutMsg" class="muted" style="margin-top:0;"></div>
+          <div id="adminMsg" class="msg"></div>
+
+          <div class="grid-2" style="margin-top:10px;">
+            <div>
+              <h4>Coupons (Create / Expire / Delete)</h4>
+              <div class="row">
+                <input id="cpCode" placeholder="CODE20" style="width:95px;" />
+                <select id="cpType"><option value="percent">%</option><option value="flat_inr">INR</option></select>
+                <input id="cpVal" type="number" step="0.1" placeholder="Val" style="width:70px;" />
+                <input id="cpUntil" type="datetime-local" />
+                <button onclick="createCoupon()">Add Coupon</button>
+              </div>
+              <div class="scroll-box">
+                <table>
+                  <thead><tr><th>Code</th><th>Disc</th><th>State</th><th>Left</th><th>Uses</th><th>Action</th></tr></thead>
+                  <tbody id="couponsBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div>
+              <h4>Topups Review & Audit Logs</h4>
+              <div class="row">
+                <select id="topupFilter" onchange="loadAdminTopups()">
+                  <option value="">All Topups</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <input id="rejectReason" placeholder="Reject reason" style="flex:1;" />
+              </div>
+              <div class="scroll-box" style="margin-bottom:8px;">
+                <table>
+                  <thead><tr><th>ID</th><th>User</th><th>USD</th><th>UTR</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody id="topupsBody"></tbody>
+                </table>
+              </div>
+              <div class="scroll-box">
+                <table>
+                  <thead><tr><th>ID</th><th>Action</th><th>Target</th><th>Time</th></tr></thead>
+                  <tbody id="auditBody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
-        <div class="stat-box" style="margin-top:14px;">
-          <strong>Challenge Winner Payout Claim (UPI & Details)</strong>
-          <div class="muted" style="margin-top:2px;">If you won a challenge, submit your UPI ID & payout details here after receiving notification.</div>
-          <div id="bpWinnerClaimsBox" style="margin-top:8px;">No winner claims yet.</div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
-            <input id="bpClaimId" class="inp-dark" type="number" placeholder="Winner Claim ID" style="width:130px;" />
-            <input id="bpClaimUpi" class="inp-dark" type="text" placeholder="Your UPI ID (e.g. name@upi)" style="flex:1;min-width:160px;" />
-            <input id="bpClaimDetails" class="inp-dark" type="text" placeholder="Account / Holder Details" style="flex:1;min-width:160px;" />
-            <button type="button" class="btn-buy" onclick="submitWinnerUpi()">Submit UPI</button>
-          </div>
-          <div id="bpClaimMsg" class="muted" style="margin-top:6px;"></div>
-        </div>
       </div>
-    </section>
-                    
-  
-
-
-
-<section id="sec-settings" class="section-view">
-  <div class="card" style="max-width:960px;">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <span style="width:4px;height:22px;border-radius:4px;background:#38bdf8;display:inline-block;"></span>
-        <h2 style="margin:0;">Account Settings</h2>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
-        <span class="muted" style="margin:0;">Status: <strong id="bpUserStatus" style="color:#4ade80;">Logged Out</strong></span>
-        <span class="muted" style="margin:0;">Trader ID: <strong id="bpUserCode" style="color:#38bdf8;">--</strong></span>
-        <button type="button" class="tool-btn" onclick="bpCopyTraderId()">Copy ID</button>
-        <button id="bpShowAuthBtn" type="button" class="tool-btn">Login / Reset</button>
-        <button id="bpLogoutBtn" type="button" style="padding:6px 12px;border-radius:8px;border:0;background:#dc2626;color:#fff;font-weight:700;font-size:12px;cursor:pointer;display:none;">Logout</button>
-      </div>
-    </div>
-
-    <div style="padding-bottom:10px;border-bottom:1px solid #1e293b;margin-bottom:14px;">
-      <div style="font-size:15px;font-weight:700;color:#f8fafc;">Personal Information</div>
-      <div class="muted" style="margin-top:2px;">Manage your profile details</div>
-    </div>
-
-    <!-- Avatar & Trader Summary -->
-    <div class="stat-box" style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
-      <div id="bpSetAvatar" style="width:54px;height:54px;border-radius:50%;background:#131c2e;border:1px solid #334155;color:#38bdf8;font-weight:800;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">BP</div>
-      <div>
-        <div id="bpSetHeroName" style="font-size:15px;font-weight:700;color:#f8fafc;">BharatPips Trader</div>
-        <div id="bpUserEmail" class="muted" style="margin-top:2px;">--</div>
-        <div class="muted" style="margin-top:2px;">Profile Photo &bull; Supports JPG, PNG</div>
-      </div>
-    </div>
-
-    <!-- Locked Notice -->
-    <div style="padding:10px 12px;border-radius:10px;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);color:#7dd3fc;font-size:12px;font-weight:600;margin-bottom:14px;">
-      Name and email are locked after verification for security reasons.
-    </div>
-
-    <!-- Profile Fields -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">
-      <div>
-        <label class="muted" style="display:block;margin-top:0;margin-bottom:5px;font-size:11px;font-weight:700;">FULL NAME (VERIFIED)</label>
-        <input id="bpSetFullNameLocked" class="inp-dark" type="text" readonly value="--" style="opacity:0.72;cursor:not-allowed;" />
-      </div>
-
-      <div>
-        <label class="muted" style="display:block;margin-top:0;margin-bottom:5px;font-size:11px;font-weight:700;">EMAIL ADDRESS (LOCKED)</label>
-        <input id="bpUserEmailLocked" class="inp-dark" type="text" readonly value="--" style="opacity:0.72;cursor:not-allowed;" />
-      </div>
-
-      <div>
-        <label class="muted" style="display:block;margin-top:0;margin-bottom:5px;font-size:11px;font-weight:700;">DISPLAY NAME</label>
-        <input id="bpSetDisplayName" class="inp-dark" type="text" placeholder="How you want to be called" />
-      </div>
-
-      <div>
-        <label class="muted" style="display:block;margin-top:0;margin-bottom:5px;font-size:11px;font-weight:700;">PHONE NUMBER</label>
-        <input id="bpSetPhone" class="inp-dark" type="text" placeholder="+91 98765 43210" />
-      </div>
-
-      <div>
-        <label class="muted" style="display:block;margin-top:0;margin-bottom:5px;font-size:11px;font-weight:700;">COUNTRY</label>
-        <input id="bpSetCountry" class="inp-dark" type="text" value="IN" placeholder="IN" />
-      </div>
-
-      <div>
-        <label class="muted" style="display:block;margin-top:0;margin-bottom:5px;font-size:11px;font-weight:700;">PINCODE / ZIP CODE</label>
-        <input id="bpSetPincode" class="inp-dark" type="text" placeholder="380001" />
-      </div>
-    </div>
-
-    <div style="margin-top:12px;">
-      <label class="muted" style="display:block;margin-top:0;margin-bottom:5px;font-size:11px;font-weight:700;">ADDRESS</label>
-      <input id="bpSetAddress" class="inp-dark" type="text" placeholder="Your full address" />
-    </div>
-
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-top:14px;">
-      <div id="bpSetStatusMsg" style="font-size:12.5px;font-weight:600;color:#4ade80;"></div>
-      <button type="button" class="btn-buy" onclick="bpSaveProfileDetails()">Save Changes</button>
     </div>
   </div>
-</section>
-</main>
 
   <script>
-    // 1. Guaranteed 1000ms (1s) zoom-in finish so logo never blocks screen
-    setTimeout(function () {
-      var splash = document.getElementById("bpZoomSplash");
-      if (splash) {
-        splash.style.setProperty("display", "none", "important");
-      }
-    }, 1000);
+    const TARGET_CANDLES = 2000;
+    const MIN_ZOOM_BARS = 10;
+    const MAX_ZOOM_BARS = 200;
+    const TF_TO_MS = { '1m': 60000, '5m': 300000, '15m': 900000, '30m': 1800000, '1h': 3600000, '1d': 86400000 };
+    const TF_TO_TWELVE = { '1m': '1min', '5m': '5min', '15m': '15min', '30m': '30min', '1h': '1h', '1d': '1day' };
 
-    function toggleSidebar(open) {
-      document.getElementById("sidebarDrawer").classList.toggle("open", open);
-      document.getElementById("sidebarBackdrop").classList.toggle("open", open);
+    let activeAsset = 'BTC';
+    let activeTf = '1m';
+    let candles = [];
+    let prevDayCloseMap = { BTC: null, XAU: null, XAG: null };
+    let unifiedLivePrice = { BTC: null, XAU: null, XAG: null };
+    let isLoading = false, isFetchingOlder = false, clampingZoom = false;
+    let chart, candleSeries, btcWs = null, metalPollTimer = null;
+
+    function calculateChangeVsPrevClose(currentPrice, previousDayClose) {
+      const cur = Number(currentPrice);
+      const prev = Number(previousDayClose);
+      if (!Number.isFinite(cur) || !Number.isFinite(prev) || prev === 0) return { diff: 0, percent: 0, valid: false };
+      const diff = cur - prev;
+      return { diff, percent: (diff / prev) * 100, valid: true };
     }
 
-    function openSection(name) {
-      var labels = {
-        overview: "Overview",
-        dashboard: "Dashboard",
-        competitions: "Competitions",
-        kyc: "KYC",
-        ranking: "Ranking",
-        payouts: "Payouts",
-        settings: "Settings"
-      };
-      document.querySelectorAll(".menu-btn").forEach(function (b) { b.classList.remove("active"); });
-      document.getElementById("m-" + name)?.classList.add("active");
-      document.querySelectorAll(".section-view").forEach(function (s) { s.classList.remove("active"); });
-      document.getElementById("sec-" + name)?.classList.add("active");
-      document.getElementById("activeSectionBadge").textContent = labels[name] || "Dashboard";
-      toggleSidebar(false);
-      if (name === "dashboard") renderMovableChart();
-      if (name === "settings" && typeof window.bpSyncSettingsUI === "function") window.bpSyncSettingsUI();
-    }
-
-    function applySavedUserLogo() {
-      var saved = localStorage.getItem("bp_user_custom_logo");
-      var img = document.getElementById("headerUserLogo");
-      if (saved && img) {
-        img.src = saved;
-        img.style.display = "inline-block";
-      } else if (img) {
-        img.style.display = "none";
-        img.removeAttribute("src");
-      }
-    }
-
-    function handleCustomUserLogo(e) {
-      var file = e.target.files && e.target.files[0];
-      if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        localStorage.setItem("bp_user_custom_logo", reader.result);
-        applySavedUserLogo();
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function clearCustomUserLogo() {
-      localStorage.removeItem("bp_user_custom_logo");
-      var inp = document.getElementById("customUserLogoInput");
-      if (inp) inp.value = "";
-      applySavedUserLogo();
-    }
-
-    // 2. Real Movable Candlestick Chart Engine synced with backend prices & candles
-    var activeAsset = "BTCUSD";
-    var activeTf = "1m";
-    var liveQuotes = {
-      BTCUSD: { bid: 60774.00, ask: 60774.01 },
-      XAUUSD: { bid: 2662.215, ask: 2662.715 },
-      XAGUSD: { bid: 32.974, ask: 33.014 }
-    };
-    var rawCandles = { BTCUSD: [], XAUUSD: [], XAGUSD: [] };
-
-    function decimalsFor(sym) { return sym === "BTCUSD" ? 2 : 3; }
-
-    function paintQuoteCards() {
-      ["BTCUSD", "XAUUSD", "XAGUSD"].forEach(function (sym) {
-        var q = liveQuotes[sym];
-        var el = document.getElementById("quote-" + sym);
-        if (q && el) {
-          var dec = decimalsFor(sym);
-          el.textContent = Number(q.bid).toFixed(dec) + " / " + Number(q.ask).toFixed(dec);
-        }
+    function formatPrice(val, asset) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return '--';
+      return n.toLocaleString('en-US', {
+        minimumFractionDigits: asset === 'XAG' ? 3 : 2,
+        maximumFractionDigits: asset === 'XAG' ? 3 : 2
       });
     }
 
-    function buildSeriesAroundPrice(sym, anchorPx) {
-      var px = Number(anchorPx);
-      if (!Number.isFinite(px) || px <= 0) px = sym === "BTCUSD" ? 60774 : sym === "XAUUSD" ? 2662.2 : 32.97;
-      var dec = decimalsFor(sym);
-      var vol = sym === "BTCUSD" ? 18 : sym === "XAUUSD" ? 0.45 : 0.025;
-      var nowBucket = Math.floor(Date.now() / 1000 / 60) * 60;
-      var out = [];
-      var cur = px;
-      for (var i = 200; i >= 1; i--) {
-        var t = nowBucket - i * 60;
-        var o = Number(cur.toFixed(dec));
-        var c = Number(Math.max(0.01, o + (Math.random() - 0.5) * 2 * vol).toFixed(dec));
-        var h = Number(Math.max(o, c + Math.random() * vol * 0.55).toFixed(dec));
-        var l = Number(Math.max(0.01, Math.min(o, c) - Math.random() * vol * 0.55).toFixed(dec));
-        cur = c;
-        out.push({ t: t, o: o, h: h, l: l, c: c });
+    function renderPriceHeader() {
+      const pEl = document.getElementById('currentPriceEl');
+      const dEl = document.getElementById('priceDeltaEl');
+      if (!candles.length) {
+        pEl.textContent = '--';
+        dEl.className = 'delta-row flat';
+        dEl.textContent = 'No candle data';
+        return;
       }
-      out.push({ t: nowBucket, o: Number(px.toFixed(dec)), h: Number(px.toFixed(dec)), l: Number(px.toFixed(dec)), c: Number(px.toFixed(dec)) });
+      const cur = Number(unifiedLivePrice[activeAsset] ?? candles[candles.length - 1].close);
+      pEl.textContent = formatPrice(cur, activeAsset);
+
+      const refClose = activeTf === '1d' && candles.length >= 2 ? Number(candles[candles.length - 2].close) : prevDayCloseMap[activeAsset];
+      const { diff, percent, valid } = calculateChangeVsPrevClose(cur, refClose);
+      if (!valid) {
+        dEl.className = 'delta-row flat';
+        dEl.textContent = 'Awaiting previous close';
+        return;
+      }
+      const sign = diff > 0 ? '+' : diff < 0 ? '-' : '';
+      dEl.className = `delta-row ${diff > 0 ? 'pos' : diff < 0 ? 'neg' : 'flat'}`;
+      dEl.textContent = `${sign}${formatPrice(Math.abs(diff), activeAsset)} (${sign}${Math.abs(percent).toFixed(2)}%)`;
+    }
+
+    function getTwelveKey() {
+      return (document.getElementById('twelveDataKey')?.value || localStorage.getItem('bp_td_key') || '').trim();
+    }
+
+    function saveTwelveKey(val) {
+      localStorage.setItem('bp_td_key', String(val || '').trim());
+      if (activeAsset !== 'BTC') loadSeries(true);
+    }
+
+    async function fetchLiveMetalQuote(asset) {
+      const symCode = asset === 'XAU' ? 'XAUUSD' : 'XAGUSD';
+      const apiKey = getTwelveKey();
+      if (apiKey) {
+        const tdSym = asset === 'XAU' ? 'XAU/USD' : 'XAG/USD';
+        const res = await fetch(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(tdSym)}&apikey=${encodeURIComponent(apiKey)}`);
+        if (res.ok) {
+          const d = await res.json();
+          if (Number.isFinite(Number(d.price)) && Number(d.price) > 0) return Number(d.price);
+        }
+      }
+      const bqRes = await fetch(`https://biquote.io/api/latest?symbols=${symCode}`);
+      if (bqRes.ok) {
+        const d = await bqRes.json();
+        const item = Array.isArray(d) ? d[0] : Array.isArray(d?.items) ? d.items[0] : d?.[symCode] || d;
+        const p = Number(item?.bid ?? item?.price ?? item?.lastPrice ?? item?.mid);
+        if (Number.isFinite(p) && p > 0) return p;
+      }
+      return unifiedLivePrice[asset] ?? (asset === 'XAU' ? 2685.0 : 31.5);
+    }
+
+    async function fetchPreviousDayClose(asset) {
+      if (asset === 'BTC') {
+        const res = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=2');
+        if (res.ok) {
+          const rows = await res.json();
+          if (Array.isArray(rows) && rows.length >= 2) return Number(rows[rows.length - 2][4]);
+        }
+        return null;
+      }
+      const apiKey = getTwelveKey();
+      if (apiKey) {
+        const tdSym = asset === 'XAU' ? 'XAU/USD' : 'XAG/USD';
+        const res = await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(tdSym)}&interval=1day&outputsize=2&apikey=${encodeURIComponent(apiKey)}`);
+        if (res.ok) {
+          const d = await res.json();
+          if (Array.isArray(d.values) && d.values.length >= 2) return Number(d.values[1].close);
+        }
+      }
+      return null;
+    }
+
+    async function fetchBinance2000(tf, endTimeMs = null) {
+      const u1 = new URL('https://api.binance.com/api/v3/klines');
+      u1.searchParams.set('symbol', 'BTCUSDT');
+      u1.searchParams.set('interval', tf);
+      u1.searchParams.set('limit', '1000');
+      if (endTimeMs) u1.searchParams.set('endTime', String(endTimeMs));
+      const r1 = await fetch(u1.toString());
+      if (!r1.ok) throw new Error(`Binance HTTP ${r1.status}`);
+      const d1 = await r1.json();
+      if (!Array.isArray(d1) || !d1.length) throw new Error('Empty Binance response');
+
+      const u2 = new URL('https://api.binance.com/api/v3/klines');
+      u2.searchParams.set('symbol', 'BTCUSDT');
+      u2.searchParams.set('interval', tf);
+      u2.searchParams.set('limit', '1000');
+      u2.searchParams.set('endTime', String(Number(d1[0][0]) - 1));
+      const r2 = await fetch(u2.toString());
+      const d2 = r2.ok ? await r2.json() : [];
+
+      const out = [...(Array.isArray(d2) ? d2 : []), ...d1]
+        .map((k) => ({ time: Math.floor(Number(k[0]) / 1000), open: Number(k[1]), high: Number(k[2]), low: Number(k[3]), close: Number(k[4]) }))
+        .filter((c) => Number.isFinite(c.time) && Number.isFinite(c.close))
+        .slice(-TARGET_CANDLES);
+
+      if (out.length) unifiedLivePrice.BTC = out[out.length - 1].close;
       return out;
     }
 
-    async function fetchPricesAndCandles(sym, tfOverride) {
-      var targetSym = sym || activeAsset;
-      var targetTf = tfOverride || activeTf;
-      try {
-        var pr = await fetch("/api/market/prices");
-        if (pr.ok) {
-          var pd = await pr.json();
-          if (pd.prices) {
-            liveQuotes = Object.assign({}, liveQuotes, pd.prices);
-            paintQuoteCards();
-          }
-        }
-      } catch (e) {}
-
-      var anchor = Number(liveQuotes[targetSym]?.bid);
-      try {
-        var r = await fetch("/api/market/candles?symbol=" + encodeURIComponent(targetSym) + "&timeframe=" + encodeURIComponent(targetTf) + "&limit=300");
-        if (r.ok) {
-          var d = await r.json();
-          var parsed = (d.candles || []).map(function (c) {
-            return {
-              t: Number(c.candle_time),
-              o: Number(c.open_price),
-              h: Number(c.high_price),
-              l: Number(c.low_price),
-              c: Number(c.close_price)
-            };
-          }).filter(function (x) {
-            return Number.isFinite(x.t) && Number.isFinite(x.o) && Number.isFinite(x.h) && Number.isFinite(x.l) && Number.isFinite(x.c);
-          });
-
-          if (parsed.length > 0) {
-            if (Number.isFinite(anchor) && anchor > 0) {
-              var lastClose = parsed[parsed.length - 1].c;
-              if (Math.abs(anchor - lastClose) / Math.max(0.01, lastClose) > 0.1) {
-                rawCandles[targetSym] = buildSeriesAroundPrice(targetSym, anchor);
-                return;
-              }
-              parsed[parsed.length - 1].c = anchor;
-              parsed[parsed.length - 1].h = Math.max(parsed[parsed.length - 1].h, anchor);
-              parsed[parsed.length - 1].l = Math.min(parsed[parsed.length - 1].l, anchor);
-            }
-            rawCandles[targetSym] = parsed;
-            return;
-          }
-        }
-      } catch (e) {}
-
-      if (!rawCandles[targetSym] || !rawCandles[targetSym].length) {
-        rawCandles[targetSym] = buildSeriesAroundPrice(targetSym, anchor);
-      }
-    }
-
-    function sanitizeClientPrice(sym, val) {
-      var n = Number(val);
-      if (!Number.isFinite(n) || n <= 0) return Number(liveQuotes[sym]?.bid || 100);
-      var prev = Number(liveQuotes[sym]?.bid);
-      if (Number.isFinite(prev) && prev > 0) {
-        var maxJump = prev * 0.025;
-        if (Math.abs(n - prev) > maxJump) {
-          return n > prev ? prev + maxJump : Math.max(0.01, prev - maxJump);
-        }
-      }
-      return n;
-    }
-
-    function pushLiveTickToCandle(sym, price) {
-      var px = sanitizeClientPrice(sym, price);
-      var dec = decimalsFor(sym);
-      var roundedPx = Number(px.toFixed(dec));
-      var arr = rawCandles[sym] || [];
-      var tfStep = activeTf === "5m" ? 300 : activeTf === "15m" ? 900 : activeTf === "1h" ? 3600 : activeTf === "1d" ? 86400 : 60;
-      var bucket = Math.floor(Date.now() / 1000 / tfStep) * tfStep;
-      var last = arr[arr.length - 1];
-      if (!last) {
-        rawCandles[sym] = buildSeriesAroundPrice(sym, roundedPx);
-        return;
-      }
-      if (last.t !== bucket) {
-        arr.push({ t: bucket, o: last.c, h: Math.max(last.c, roundedPx), l: Math.min(last.c, roundedPx), c: roundedPx });
-        if (arr.length > 1500) arr.shift();
-      } else {
-        last.c = roundedPx;
-        last.h = Math.max(last.h, roundedPx);
-        last.l = Math.min(last.l, roundedPx);
-      }
-      rawCandles[sym] = arr;
-    }
-
-    var barPitch = 11;
-    var rightOffsetBars = 6;
-    var priceScaleFactor = 1;
-    var crosshair = { active: false, x: 0, y: 0 };
-    var activeDrawTool = null;
-    var draftPoint = null;
-    var chartDrawings = [];
-    var selectedDrawIdx = -1;
-    var dragMode = null;
-    var dragStartX = 0;
-    var dragStartY = 0;
-    var dragStartOffset = 6;
-    var dragStartScale = 1;
-    var lastFrameMeta = null;
-
-    function getBucketedCandles() {
-      return rawCandles[activeAsset] || [];
-    }
-
-    function renderMovableChart() {
-      var canvas = document.getElementById("bpCandleCanvas");
-      if (!canvas) return;
-      var wrap = document.getElementById("chartWrap");
-      var dpr = window.devicePixelRatio || 1;
-      var cssW = wrap.clientWidth || 800;
-      var cssH = wrap.clientHeight || 390;
-      if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
-        canvas.width = Math.floor(cssW * dpr);
-        canvas.height = Math.floor(cssH * dpr);
-      }
-
-      var ctx = canvas.getContext("2d");
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, cssW, cssH);
-
-      var candles = getBucketedCandles();
-      if (!candles.length) {
-        ctx.restore();
-        return;
-      }
-
-      var padL = 10, padR = 72, padT = 34, padB = 24;
-      var plotW = Math.max(60, cssW - padL - padR);
-      var plotH = Math.max(60, cssH - padT - padB);
-      var dec = decimalsFor(activeAsset);
-
-      var latestCenterX = padL + plotW - rightOffsetBars * barPitch;
-      var xForIndex = function (idx) { return latestCenterX - (candles.length - 1 - idx) * barPitch; };
-      var indexForX = function (x) { return candles.length - 1 - (latestCenterX - x) / barPitch; };
-
-      var firstVis = Math.max(0, Math.floor(indexForX(padL)) - 1);
-      var lastVis = Math.min(candles.length - 1, Math.ceil(indexForX(padL + plotW)) + 1);
-      var visSlice = candles.slice(firstVis, lastVis + 1);
-      if (!visSlice.length) visSlice = candles.slice(-30);
-
-      var liveBid = Number(liveQuotes[activeAsset]?.bid || visSlice[visSlice.length - 1].c);
-      var rawMin = Math.min(Math.min.apply(null, visSlice.map(function (c) { return c.l; })), liveBid);
-      var rawMax = Math.max(Math.max.apply(null, visSlice.map(function (c) { return c.h; })), liveBid);
-      var midP = (rawMax + rawMin) / 2;
-      var halfSpan = Math.max(0.0005, ((rawMax - rawMin) / 2) * 1.15 * priceScaleFactor);
-      var minP = midP - halfSpan;
-      var maxP = midP + halfSpan;
-
-      var yForPrice = function (p) { return padT + (1 - (p - minP) / (maxP - minP)) * plotH; };
-      var priceForY = function (y) { return minP + (1 - (y - padT) / plotH) * (maxP - minP); };
-
-      lastFrameMeta = {
-        padL: padL, padR: padR, padT: padT, padB: padB, plotW: plotW, plotH: plotH,
-        minP: minP, maxP: maxP, xForIndex: xForIndex, indexForX: indexForX,
-        yForPrice: yForPrice, priceForY: priceForY, candles: candles
-      };
-
-      ctx.font = "11px Inter, sans-serif";
-      for (var g = 0; g <= 5; g++) {
-        var gy = padT + (g / 5) * plotH;
-        var gp = priceForY(gy);
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.09)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(padL, gy);
-        ctx.lineTo(padL + plotW, gy);
-        ctx.stroke();
-
-        ctx.fillStyle = "#8fa0c2";
-        ctx.fillText(gp.toFixed(dec), padL + plotW + 6, gy + 4);
-      }
-
-      var labelEvery = Math.max(4, Math.floor(85 / barPitch));
-      for (var i = firstVis; i <= lastVis; i++) {
-        var cx = xForIndex(i);
-        if (cx < padL || cx > padL + plotW) continue;
-        if (i % labelEvery === 0) {
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.06)";
-          ctx.beginPath();
-          ctx.moveTo(cx, padT);
-          ctx.lineTo(cx, padT + plotH);
-          ctx.stroke();
-
-          var dt = new Date(candles[i].t * 1000);
-          var hh = String(dt.getHours()).padStart(2, "0");
-          var mm = String(dt.getMinutes()).padStart(2, "0");
-          ctx.fillStyle = "#64748b";
-          ctx.fillText(hh + ":" + mm, cx - 14, padT + plotH + 15);
-        }
-      }
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(padL, padT, plotW, plotH);
-      ctx.clip();
-
-      var bodyW = Math.max(2, Math.min(18, barPitch * 0.66));
-      for (var k = firstVis; k <= lastVis; k++) {
-        var c = candles[k];
-        var x = xForIndex(k);
-        var yO = yForPrice(c.o);
-        var yC = yForPrice(c.c);
-        var yH = yForPrice(c.h);
-        var yL = yForPrice(c.l);
-        var isUp = c.c >= c.o;
-        var col = isUp ? "#22c55e" : "#ef4444";
-
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        ctx.moveTo(x, yH);
-        ctx.lineTo(x, yL);
-        ctx.stroke();
-
-        ctx.fillStyle = col;
-        var topY = Math.min(yO, yC);
-        var hBox = Math.max(2, Math.abs(yC - yO));
-        ctx.fillRect(x - bodyW / 2, topY, bodyW, hBox);
-      }
-      // XM-style live Bid price horizontal line & right-axis badge
-      if (Number.isFinite(liveBid) && liveBid >= minP && liveBid <= maxP) {
-        var ly = yForPrice(liveBid);
-        ctx.save();
-        ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = "#38bdf8";
-        ctx.lineWidth = 1.15;
-        ctx.beginPath();
-        ctx.moveTo(padL, ly);
-        ctx.lineTo(padL + plotW, ly);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        ctx.fillStyle = "#0284c7";
-        ctx.fillRect(padL + plotW + 2, ly - 9, padR - 4, 18);
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 10.5px Inter, sans-serif";
-        ctx.fillText(liveBid.toFixed(dec), padL + plotW + 6, ly + 3.5);
-        ctx.restore();
-      }
-
-      chartDrawings.forEach(function (d, idx) {
-        if (d.symbol !== activeAsset) return;
-        var x1 = xForIndex(d.p1.idx);
-        var y1 = yForPrice(d.p1.price);
-        var x2 = xForIndex(d.p2.idx);
-        var y2 = yForPrice(d.p2.price);
-        var isSel = idx === selectedDrawIdx;
-
-        if (d.type === "Trend") {
-          ctx.strokeStyle = isSel ? "#facc15" : "#38bdf8";
-          ctx.lineWidth = isSel ? 2.5 : 2;
-          ctx.beginPath();
-          ctx.moveTo(x1, y1);
-          ctx.lineTo(x2, y2);
-          ctx.stroke();
-        } else if (d.type === "Rect") {
-          ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
-          ctx.strokeStyle = isSel ? "#facc15" : "#38bdf8";
-          ctx.lineWidth = isSel ? 2 : 1.4;
-          ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
-          ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
-        } else if (d.type === "Long" || d.type === "Short") {
-          var leftX = Math.min(x1, x2);
-          var boxW = Math.max(48, Math.abs(x2 - x1));
-          var entryY = y1;
-          var targetY = y2;
-          var stopY = entryY + (entryY - targetY) * 0.5;
-
-          ctx.fillStyle = "rgba(34, 197, 94, 0.22)";
-          ctx.fillRect(leftX, Math.min(entryY, targetY), boxW, Math.abs(targetY - entryY));
-          ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
-          ctx.fillRect(leftX, Math.min(entryY, stopY), boxW, Math.abs(stopY - entryY));
-
-          ctx.strokeStyle = isSel ? "#facc15" : "#e2e8f0";
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(leftX, entryY);
-          ctx.lineTo(leftX + boxW, entryY);
-          ctx.stroke();
-
-          ctx.fillStyle = "#f8fafc";
-          ctx.fillText(d.type.toUpperCase() + " " + d.p1.price.toFixed(dec), leftX + 4, entryY - 4);
-        }
-      });
-
-      var lastCandle = candles[candles.length - 1];
-      var liveY = yForPrice(lastCandle.c);
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = "#38bdf8";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(padL, liveY);
-      ctx.lineTo(padL + plotW, liveY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      if (crosshair.active && crosshair.x >= padL && crosshair.x <= padL + plotW && crosshair.y >= padT && crosshair.y <= padT + plotH) {
-        ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = "rgba(226, 232, 240, 0.45)";
-        ctx.beginPath();
-        ctx.moveTo(crosshair.x, padT);
-        ctx.lineTo(crosshair.x, padT + plotH);
-        ctx.moveTo(padL, crosshair.y);
-        ctx.lineTo(padL + plotW, crosshair.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-
-      ctx.restore();
-
-      ctx.fillStyle = "#0284c7";
-      ctx.fillRect(padL + plotW + 2, liveY - 9, padR - 4, 18);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 11px Inter, sans-serif";
-      ctx.fillText(lastCandle.c.toFixed(dec), padL + plotW + 6, liveY + 4);
-
-      if (crosshair.active && crosshair.y >= padT && crosshair.y <= padT + plotH) {
-        var chPrice = priceForY(crosshair.y);
-        ctx.fillStyle = "#334155";
-        ctx.fillRect(padL + plotW + 2, crosshair.y - 9, padR - 4, 18);
-        ctx.fillStyle = "#f8fafc";
-        ctx.fillText(chPrice.toFixed(dec), padL + plotW + 6, crosshair.y + 4);
-      }
-
-      var hoverBar = lastCandle;
-      if (crosshair.active) {
-        var hIdx = Math.round(indexForX(crosshair.x));
-        if (candles[hIdx]) hoverBar = candles[hIdx];
-      }
-      document.getElementById("ohlcHud").textContent =
-        activeAsset + " | " + activeTf +
-        "  O:" + hoverBar.o.toFixed(dec) +
-        "  H:" + hoverBar.h.toFixed(dec) +
-        "  L:" + hoverBar.l.toFixed(dec) +
-        "  C:" + hoverBar.c.toFixed(dec);
-
-      document.getElementById("jumpLatestBtn").style.display = rightOffsetBars < -4 ? "block" : "none";
-      ctx.restore();
-    }
-
-    function stepZoom(delta) {
-      barPitch = Math.max(2, Math.min(38, +(barPitch + (delta < 0 ? 2 : -2)).toFixed(2)));
-      renderMovableChart();
-    }
-
-    function jumpToLatest() {
-      rightOffsetBars = 6;
-      renderMovableChart();
-    }
-
-    function resetChartView() {
-      barPitch = 11;
-      rightOffsetBars = 6;
-      priceScaleFactor = 1;
-      renderMovableChart();
-    }
-
-    function activateTool(t) {
-      activeDrawTool = activeDrawTool === t ? null : t;
-      draftPoint = null;
-      ["Trend", "Rect", "Long", "Short"].forEach(function (name) {
-        document.getElementById("tool-" + name)?.classList.toggle("active", activeDrawTool === name);
-      });
-      document.getElementById("chartStatusLine").textContent = activeDrawTool
-        ? "Tool selected (" + activeDrawTool + "): Click start point on chart."
-        : "Drag chart left/right to move, drag price scale to resize, or select a tool.";
-    }
-
-    function deleteSelectedDrawing() {
-      if (selectedDrawIdx >= 0 && selectedDrawIdx < chartDrawings.length) {
-        chartDrawings.splice(selectedDrawIdx, 1);
-        selectedDrawIdx = -1;
-      } else {
-        for (var i = chartDrawings.length - 1; i >= 0; i--) {
-          if (chartDrawings[i].symbol === activeAsset) {
-            chartDrawings.splice(i, 1);
-            break;
+    async function fetchMetal2000(asset, tf, endSec = null) {
+      const apiKey = getTwelveKey();
+      if (apiKey) {
+        const tdSym = asset === 'XAU' ? 'XAU/USD' : 'XAG/USD';
+        const url = new URL('https://api.twelvedata.com/time_series');
+        url.searchParams.set('symbol', tdSym);
+        url.searchParams.set('interval', TF_TO_TWELVE[tf] || '1min');
+        url.searchParams.set('outputsize', String(TARGET_CANDLES));
+        url.searchParams.set('apikey', apiKey);
+        if (endSec) url.searchParams.set('end_date', new Date(endSec * 1000).toISOString().slice(0, 19).replace('T', ' '));
+        const res = await fetch(url.toString());
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.values) && data.values.length) {
+            const parsed = data.values.slice().reverse().map((row) => ({
+              time: Math.floor(new Date(row.datetime.replace(' ', 'T') + 'Z').getTime() / 1000),
+              open: Number(row.open), high: Number(row.high), low: Number(row.low), close: Number(row.close)
+            })).filter((c) => Number.isFinite(c.time) && Number.isFinite(c.close)).slice(-TARGET_CANDLES);
+            if (parsed.length) unifiedLivePrice[asset] = parsed[parsed.length - 1].close;
+            return parsed;
           }
         }
       }
-      renderMovableChart();
+
+      const liveAnchor = await fetchLiveMetalQuote(asset).catch(() => (asset === 'XAU' ? 2685.0 : 31.5));
+      unifiedLivePrice[asset] = liveAnchor;
+      const stepSec = Math.floor((TF_TO_MS[tf] || 60000) / 1000);
+      const endBucket = (endSec || Math.floor(Date.now() / 1000)) - ((endSec || Math.floor(Date.now() / 1000)) % stepSec);
+      const decimals = asset === 'XAG' ? 3 : 2;
+      const swing = (asset === 'XAU' ? 1.2 : 0.035) * Math.sqrt(stepSec / 60);
+      const out = [];
+      let prevClose = Number(liveAnchor);
+      for (let i = TARGET_CANDLES - 1; i >= 0; i--) {
+        const t = endBucket - i * stepSec;
+        const close = i === 0 ? Number(liveAnchor) : Number(Math.max(0.01, Number(liveAnchor) + (Math.sin(i * 0.14) * 0.4 + (Math.random() - 0.5) * 0.45) * swing).toFixed(decimals));
+        const open = i === TARGET_CANDLES - 1 ? close : prevClose;
+        const high = Number((Math.max(open, close) + Math.random() * swing * 0.3).toFixed(decimals));
+        const low = Number((Math.max(0.01, Math.min(open, close) - Math.random() * swing * 0.3)).toFixed(decimals));
+        out.push({ time: t, open, high, low, close });
+        prevClose = close;
+      }
+      return out;
     }
 
-    function clearAssetDrawings() {
-      chartDrawings = chartDrawings.filter(function (d) { return d.symbol !== activeAsset; });
-      selectedDrawIdx = -1;
-      draftPoint = null;
-      renderMovableChart();
-    }
-
-    function bindRealChartInteractions() {
-      var canvas = document.getElementById("bpCandleCanvas");
-      if (!canvas) return;
-
-      canvas.addEventListener("mousedown", function (e) {
-        if (activeDrawTool || !lastFrameMeta) return;
-        var rect = canvas.getBoundingClientRect();
-        var x = e.clientX - rect.left;
-        dragMode = x > lastFrameMeta.padL + lastFrameMeta.plotW ? "yscale" : "pan";
-        dragStartX = e.clientX;
-        dragStartY = e.clientY;
-        dragStartOffset = rightOffsetBars;
-        dragStartScale = priceScaleFactor;
+    function initChart() {
+      const el = document.getElementById('tvChart');
+      const isDark = document.body.classList.contains('dark-chart');
+      chart = LightweightCharts.createChart(el, {
+        width: el.clientWidth,
+        height: el.clientHeight,
+        layout: { background: { color: isDark ? '#0A0A0F' : '#ffffff' }, textColor: isDark ? '#94a3b8' : '#475569' },
+        grid: { vertLines: { color: isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9' }, horzLines: { color: isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9' } },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+        timeScale: { timeVisible: true, secondsVisible: activeTf === '1m', rightOffset: 8, barSpacing: 8, minBarSpacing: 3 },
+        handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
+        handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true }
       });
-
-      window.addEventListener("mouseup", function () { dragMode = null; });
-
-      canvas.addEventListener("mousemove", function (e) {
-        var rect = canvas.getBoundingClientRect();
-        var x = e.clientX - rect.left;
-        var y = e.clientY - rect.top;
-        crosshair = { active: true, x: x, y: y };
-
-        if (dragMode === "pan") {
-          var dx = e.clientX - dragStartX;
-          rightOffsetBars = Math.max(-260, Math.min(25, dragStartOffset - dx / Math.max(2, barPitch)));
-        } else if (dragMode === "yscale") {
-          var dy = e.clientY - dragStartY;
-          priceScaleFactor = Math.max(0.25, Math.min(5, dragStartScale * (1 + dy / 180)));
-        }
-        renderMovableChart();
+      candleSeries = chart.addCandlestickSeries({
+        upColor: '#00D09C', downColor: '#FF3B30', borderVisible: false, wickUpColor: '#00D09C', wickDownColor: '#FF3B30'
       });
-
-      canvas.addEventListener("mouseleave", function () {
-        crosshair.active = false;
-        renderMovableChart();
-      });
-
-      canvas.addEventListener("wheel", function (e) {
-        e.preventDefault();
-        barPitch = Math.max(2, Math.min(38, +(barPitch + (e.deltaY < 0 ? 1.6 : -1.6)).toFixed(2)));
-        renderMovableChart();
-      }, { passive: false });
-
-      canvas.addEventListener("touchstart", function (e) {
-        if (activeDrawTool || !e.touches[0]) return;
-        dragMode = "pan";
-        dragStartX = e.touches[0].clientX;
-        dragStartOffset = rightOffsetBars;
-      }, { passive: true });
-
-      canvas.addEventListener("touchmove", function (e) {
-        if (dragMode !== "pan" || !e.touches[0]) return;
-        var dx = e.touches[0].clientX - dragStartX;
-        rightOffsetBars = Math.max(-260, Math.min(25, dragStartOffset - dx / Math.max(2, barPitch)));
-        renderMovableChart();
-      }, { passive: true });
-
-      canvas.addEventListener("touchend", function () { dragMode = null; });
-
-      canvas.addEventListener("click", function (e) {
-        if (!lastFrameMeta) return;
-        var rect = canvas.getBoundingClientRect();
-        var x = e.clientX - rect.left;
-        var y = e.clientY - rect.top;
-        if (x < lastFrameMeta.padL || x > lastFrameMeta.padL + lastFrameMeta.plotW) return;
-
-        var idx = lastFrameMeta.indexForX(x);
-        var price = lastFrameMeta.priceForY(y);
-
-        if (!activeDrawTool) {
-          var tol = Math.max(0.01, (lastFrameMeta.maxP - lastFrameMeta.minP) * 0.05);
-          selectedDrawIdx = chartDrawings.findIndex(function (d) {
-            return d.symbol === activeAsset && Math.abs(d.p1.price - price) <= tol;
-          });
-          document.getElementById("chartStatusLine").textContent = selectedDrawIdx >= 0
-            ? "Drawing highlighted in yellow - press DEL to remove."
-            : "Drag chart left/right to move, drag price scale to resize, or select a tool.";
-          renderMovableChart();
+      chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (!range || clampingZoom) return;
+        const span = range.to - range.from;
+        if (span < MIN_ZOOM_BARS || span > MAX_ZOOM_BARS) {
+          const targetSpan = Math.min(MAX_ZOOM_BARS, Math.max(MIN_ZOOM_BARS, span));
+          const mid = (range.from + range.to) / 2;
+          clampingZoom = true;
+          chart.timeScale().setVisibleLogicalRange({ from: mid - targetSpan / 2, to: mid + targetSpan / 2 });
+          clampingZoom = false;
           return;
         }
-
-        if (!draftPoint) {
-          draftPoint = { idx: idx, price: price };
-          document.getElementById("chartStatusLine").textContent = activeDrawTool + " start placed - click second point.";
-        } else {
-          chartDrawings.push({ type: activeDrawTool, symbol: activeAsset, p1: draftPoint, p2: { idx: idx, price: price } });
-          selectedDrawIdx = chartDrawings.length - 1;
-          draftPoint = null;
-          activeDrawTool = null;
-          ["Trend", "Rect", "Long", "Short"].forEach(function (name) {
-            document.getElementById("tool-" + name)?.classList.remove("active");
-          });
-          document.getElementById("chartStatusLine").textContent = "Drawing anchored to candles! Move chart anytime, or click & press DEL.";
-          renderMovableChart();
-        }
+        if (range.from < 8 && !isFetchingOlder && candles.length) loadOlderCandles();
       });
+      window.addEventListener('resize', () => { if (chart && el) chart.applyOptions({ width: el.clientWidth, height: el.clientHeight }); });
     }
 
-    async function selectAsset(sym) {
-      activeAsset = sym;
-      draftPoint = null;
-      selectedDrawIdx = -1;
-      document.querySelectorAll(".asset-card").forEach(function (c) { c.classList.remove("active"); });
-      document.getElementById("asset-" + sym)?.classList.add("active");
-      document.getElementById("ticketSymbolTitle").textContent = sym + " Order Ticket";
-      await fetchPricesAndCandles(sym, activeTf);
-      rightOffsetBars = 6;
-      renderMovableChart();
-    }
-
-    async function changeTimeframe(tf) {
-      activeTf = tf;
-      document.querySelectorAll(".tf-btn").forEach(function (b) { b.classList.remove("active"); });
-      document.getElementById("tf-" + tf)?.classList.add("active");
-      await fetchPricesAndCandles(activeAsset, tf);
-      rightOffsetBars = 6;
-      renderMovableChart();
-    }
-
-    async function quickOrder(side) {
-      var tok = localStorage.getItem("bp_token") || "";
-      if (!tok) {
-        document.getElementById("orderFeedback").textContent = "Login required (next part)";
-        return;
-      }
-      var res = await fetch("/api/trades/open", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({
-          symbol: activeAsset,
-          side: side,
-          quantity: Number(document.getElementById("orderQty").value || 0.1),
-          sl_price: document.getElementById("orderSl").value ? Number(document.getElementById("orderSl").value) : null,
-          tp_price: document.getElementById("orderTp").value ? Number(document.getElementById("orderTp").value) : null
-        })
-      });
-      var d = await res.json();
-      document.getElementById("orderFeedback").textContent = d.ok ? (side + " order opened") : (d.error || "Failed");
-    }
-
-    function connectMarketWs() {
+    async function loadOlderCandles() {
+      isFetchingOlder = true;
       try {
-        var proto = location.protocol === "https:" ? "wss:" : "ws:";
-        var ws = new WebSocket(proto + "//" + location.host + "/ws");
-        ws.onmessage = function (ev) {
-          var msg = JSON.parse(ev.data);
-          if (msg.type === "ticks" && msg.prices) {
-            liveQuotes = Object.assign({}, liveQuotes, msg.prices);
-            ["BTCUSD", "XAUUSD", "XAGUSD"].forEach(function (sym) {
-              if (liveQuotes[sym]) pushLiveTickToCandle(sym, liveQuotes[sym].bid);
-            });
-            paintQuoteCards();
-            renderMovableChart();
-          }
+        const oldestSec = candles[0].time;
+        const older = activeAsset === 'BTC' ? await fetchBinance2000(activeTf, (oldestSec - 1) * 1000) : await fetchMetal2000(activeAsset, activeTf, oldestSec - 1);
+        const existing = new Set(candles.map((c) => c.time));
+        const fresh = older.filter((c) => !existing.has(c.time) && c.time < oldestSec);
+        if (fresh.length) {
+          candles = [...fresh, ...candles];
+          candleSeries.setData(candles);
+        }
+      } catch (_) {}
+      finally { isFetchingOlder = false; }
+    }
+
+    function stopLiveStreams() {
+      if (btcWs) { try { btcWs.close(); } catch (_) {} btcWs = null; }
+      if (metalPollTimer) { clearInterval(metalPollTimer); metalPollTimer = null; }
+    }
+
+    function startLiveStreams() {
+      stopLiveStreams();
+      if (activeAsset === 'BTC') {
+        btcWs = new WebSocket(`wss://stream.binance.com:9443/ws/btcusdt@kline_${activeTf}`);
+        btcWs.onmessage = (ev) => {
+          const k = JSON.parse(ev.data)?.k;
+          if (!k) return;
+          unifiedLivePrice.BTC = Number(k.c);
+          const bar = { time: Math.floor(Number(k.t) / 1000), open: Number(k.o), high: Number(k.h), low: Number(k.l), close: Number(k.c) };
+          const idx = candles.findIndex((c) => c.time === bar.time);
+          if (idx >= 0) candles[idx] = bar;
+          else { candles.push(bar); if (candles.length > TARGET_CANDLES) candles.shift(); }
+          candleSeries.update(bar);
+          renderPriceHeader();
         };
-      } catch (e) {}
+      } else {
+        metalPollTimer = setInterval(async () => {
+          try {
+            const p = await fetchLiveMetalQuote(activeAsset);
+            if (!Number.isFinite(p) || !candles.length) return;
+            unifiedLivePrice[activeAsset] = p;
+            const stepSec = Math.floor((TF_TO_MS[activeTf] || 60000) / 1000);
+            const bucket = Math.floor(Date.now() / 1000) - (Math.floor(Date.now() / 1000) % stepSec);
+            const last = candles[candles.length - 1];
+            if (bucket > last.time) {
+              const nextBar = { time: bucket, open: last.close, high: Math.max(last.close, p), low: Math.min(last.close, p), close: p };
+              candles.push(nextBar);
+              if (candles.length > TARGET_CANDLES) candles.shift();
+              candleSeries.update(nextBar);
+            } else {
+              last.high = Math.max(last.high, p);
+              last.low = Math.min(last.low, p);
+              last.close = p;
+              candleSeries.update(last);
+            }
+            renderPriceHeader();
+          } catch (_) {}
+        }, 2000);
+      }
     }
 
-    window.addEventListener("resize", renderMovableChart);
+    function toggleThemeMode() {
+      document.body.classList.toggle('dark-chart');
+      const isDark = document.body.classList.contains('dark-chart');
+      if (chart) {
+        chart.applyOptions({
+          layout: { background: { color: isDark ? '#0A0A0F' : '#ffffff' }, textColor: isDark ? '#94a3b8' : '#475569' },
+          grid: { vertLines: { color: isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9' }, horzLines: { color: isDark ? 'rgba(255,255,255,0.05)' : '#f1f5f9' } }
+        });
+      }
+    }
 
-    applySavedUserLogo();
-    bindRealChartInteractions();
-    paintQuoteCards();
-    renderMovableChart();
-    connectMarketWs();
-    fetchPricesAndCandles("BTCUSD", activeTf).then(renderMovableChart);
+    function selectAsset(asset) {
+      activeAsset = asset;
+      ['BTC', 'XAU', 'XAG'].forEach((id) => document.getElementById('asset-' + id).classList.toggle('active', id === asset));
+      loadSeries(true);
+    }
+
+    function selectTimeframe(tf) {
+      activeTf = tf;
+      Object.keys(TF_TO_MS).forEach((k) => document.getElementById('tf-' + k).classList.toggle('active', k === tf));
+      if (chart) chart.applyOptions({ timeScale: { secondsVisible: tf === '1m' } });
+      loadSeries(true);
+    }
+
+    async function loadSeries(showSkeleton = true) {
+      if (isLoading) return;
+      isLoading = true;
+      const skel = document.getElementById('loadingSkeleton');
+      const err = document.getElementById('errorBanner');
+      err.style.display = 'none';
+      if (showSkeleton) skel.classList.remove('hidden');
+
+      try {
+        if (!chart) initChart();
+        candleSeries.applyOptions({
+          priceFormat: { type: 'price', precision: activeAsset === 'XAG' ? 3 : 2, minMove: activeAsset === 'XAG' ? 0.001 : 0.01 }
+        });
+        const [data, prevClose] = await Promise.all([
+          activeAsset === 'BTC' ? fetchBinance2000(activeTf) : fetchMetal2000(activeAsset, activeTf),
+          fetchPreviousDayClose(activeAsset).catch(() => null)
+        ]);
+        candles = data;
+        prevDayCloseMap[activeAsset] = prevClose ?? (candles[0]?.open ?? null);
+        candleSeries.setData(candles);
+        const vis = Math.min(60, Math.max(MIN_ZOOM_BARS, candles.length));
+        clampingZoom = true;
+        chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - vis), to: candles.length + 5 });
+        clampingZoom = false;
+        renderPriceHeader();
+        document.getElementById('statusMeta').textContent = `${candles.length} candles (${activeAsset} • ${activeTf}) • Zoom: 10–200`;
+        startLiveStreams();
+      } catch (e) {
+        document.getElementById('errorText').textContent = e.message || 'Feed error';
+        err.style.display = 'flex';
+      } finally {
+        isLoading = false;
+        skel.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // PROFILE SETTINGS LOGIC
+    // =========================================================================
+    function scrollToProfileCard() {
+      document.getElementById('profileSettingsCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function getNameInitials(name) {
+      const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return 'BP';
+      return parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function copyProfileUserId() {
+      const code = document.getElementById('profUserCode')?.textContent || '';
+      if (!code || code === '--') return;
+      navigator.clipboard?.writeText(code).catch(() => {});
+      const el = document.getElementById('profMsg');
+      if (el) el.textContent = `Copied Trader ID: ${code}`;
+    }
+
+    function saveProfileSettings() {
+      const uid = currentUser?.id || 'guest';
+      const data = {
+        displayName: document.getElementById('profDisplayName')?.value.trim() || '',
+        phone: document.getElementById('profPhone')?.value.trim() || '',
+        country: document.getElementById('profCountry')?.value.trim() || 'IN',
+        pincode: document.getElementById('profPincode')?.value.trim() || '',
+        address: document.getElementById('profAddress')?.value.trim() || ''
+      };
+      localStorage.setItem(`bp_profile_${uid}`, JSON.stringify(data));
+      syncProfileSettingsUI();
+      const el = document.getElementById('profMsg');
+      if (el) el.textContent = 'Profile details saved.';
+    }
+
+    function syncProfileSettingsUI() {
+      if (!currentUser) return;
+      const uid = currentUser.id || 'guest';
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(`bp_profile_${uid}`) || '{}'); } catch (_) {}
+
+      const realName = currentUser.full_name || 'BharatPips Trader';
+      const showName = saved.displayName || realName;
+
+      if (document.getElementById('profUserCode')) document.getElementById('profUserCode').textContent = currentUser.user_code || `#${currentUser.id}`;
+      if (document.getElementById('profFullNameLocked')) document.getElementById('profFullNameLocked').value = realName;
+      if (document.getElementById('profEmailLocked')) document.getElementById('profEmailLocked').value = currentUser.email || '--';
+      if (document.getElementById('profHeroName')) document.getElementById('profHeroName').textContent = showName;
+      if (document.getElementById('profAvatarBadge')) document.getElementById('profAvatarBadge').textContent = getNameInitials(showName);
+
+      if (saved.displayName && document.getElementById('profDisplayName') && !document.getElementById('profDisplayName').value) {
+        document.getElementById('profDisplayName').value = saved.displayName;
+      }
+      if (saved.phone && document.getElementById('profPhone') && !document.getElementById('profPhone').value) {
+        document.getElementById('profPhone').value = saved.phone;
+      }
+      if (saved.country && document.getElementById('profCountry')) {
+        document.getElementById('profCountry').value = saved.country;
+      }
+      if (saved.pincode && document.getElementById('profPincode') && !document.getElementById('profPincode').value) {
+        document.getElementById('profPincode').value = saved.pincode;
+      }
+      if (saved.address && document.getElementById('profAddress') && !document.getElementById('profAddress').value) {
+        document.getElementById('profAddress').value = saved.address;
+      }
+    }
+
+    // =========================================================================
+    // AUTH, TRADING & ADMIN PANEL LOGIC
+    // =========================================================================
+    let token = localStorage.getItem('bp_token') || '';
+    let currentUser = null, userAccounts = [], userTrades = [];
+
+    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function hdr() { return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }; }
+
+    async function registerUser() {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ full_name: regName.value, email: authEmail.value, password: authPass.value })
+      });
+      const d = await res.json();
+      if (!res.ok) return (authMsg.textContent = d.error);
+      token = d.token; localStorage.setItem('bp_token', token);
+      await loadMe();
+    }
+
+    async function login() {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: authEmail.value, password: authPass.value })
+      });
+      const d = await res.json();
+      if (!res.ok) return (authMsg.textContent = d.error);
+      token = d.token; localStorage.setItem('bp_token', token);
+      await loadMe();
+    }
+
+    function logout() {
+      token = ''; currentUser = null; localStorage.removeItem('bp_token');
+      userArea.classList.add('hidden'); adminPanel.classList.add('hidden'); logoutBtn.classList.add('hidden'); profileNavBtn.classList.add('hidden');
+      authCard.classList.remove('hidden'); userInfo.textContent = 'Not logged in';
+    }
+
+    async function deleteOwnAccount() {
+      if (!confirm('Delete your account and all trading/topup data permanently?')) return;
+      const res = await fetch('/api/me', { method: 'DELETE', headers: hdr() });
+      const d = await res.json();
+      if (res.ok) { logout(); authMsg.textContent = 'Account deleted. You can re-register with this email.'; }
+      else alert(d.error);
+    }
+
+    async function loadMe() {
+      if (!token) return;
+      const res = await fetch('/api/me', { headers: hdr() });
+      if (!res.ok) return logout();
+      const d = await res.json();
+      currentUser = d.user; userAccounts = d.accounts || []; userTrades = d.trades || [];
+      if (d.settings?.upi_id) { activeUpi.textContent = d.settings.upi_id; adminUpi.value = d.settings.upi_id; }
+
+      authCard.classList.add('hidden'); userArea.classList.remove('hidden'); logoutBtn.classList.remove('hidden'); profileNavBtn.classList.remove('hidden');
+      userInfo.textContent = `ID #${currentUser.id} (${currentUser.user_code}) • ${currentUser.full_name} • Wallet $${currentUser.wallet_usd}`;
+      accountSelect.innerHTML = userAccounts.map((a) => `<option value="${a.id}">#${a.id} (${a.account_type}) $${a.current_balance} [${a.status}]</option>`).join('');
+      renderAccountSummary();
+      renderTrades();
+      syncProfileSettingsUI();
+      await loadCompetitions();
+
+      if (currentUser.role === 'admin') {
+        adminPanel.classList.remove('hidden');
+        await refreshAdminAll();
+      } else {
+        adminPanel.classList.add('hidden');
+      }
+    }
+
+    function renderAccountSummary() {
+      const acc = userAccounts.find((a) => Number(a.id) === Number(accountSelect.value)) || userAccounts[0];
+      if (!acc) return;
+      accBal.textContent = `$${Number(acc.current_balance).toFixed(2)}`;
+      accEq.textContent = `$${Number(acc.equity).toFixed(2)}`;
+      accTarget.textContent = `${acc.profit_target_percent}%`;
+      accDd.textContent = `${acc.max_drawdown_percent}%`;
+    }
+
+    function renderTrades() {
+      tradesBody.innerHTML = userTrades.map((t) => `
+        <tr>
+          <td>${t.id}</td><td>${esc(t.symbol)}</td><td>${esc(t.side)}</td><td>${t.lot_size}</td>
+          <td>${t.entry_price}</td><td>${t.stop_loss ?? '-'} / ${t.take_profit ?? '-'}</td>
+          <td>${esc(t.status)}</td><td>${t.pnl ?? '-'}</td>
+          <td>${t.status === 'open' ? `<button onclick="closeTrade(${t.id})">Close</button>` : '-'}</td>
+        </tr>`).join('');
+    }
+
+    async function openTrade(side) {
+      const res = await fetch('/api/trades/open', {
+        method: 'POST', headers: hdr(),
+        body: JSON.stringify({
+          account_id: Number(accountSelect.value), symbol: tradeSymbol.value, side,
+          lot_size: Number(lotSize.value), stop_loss: slInput.value || null, take_profit: tpInput.value || null
+        })
+      });
+      const d = await res.json();
+      tradeMsg.textContent = res.ok ? `Opened #${d.trade.id}` : d.error;
+      if (res.ok) await loadMe();
+    }
+
+    async function closeTrade(id) {
+      const res = await fetch(`/api/trades/${id}/close`, { method: 'POST', headers: hdr() });
+      const d = await res.json();
+      tradeMsg.textContent = res.ok ? `Closed #${id} PnL $${d.pnl}` : d.error;
+      if (res.ok) await loadMe();
+    }
+
+    async function quoteTopup() {
+      const res = await fetch('/api/topup/quote', {
+        method: 'POST', headers: hdr(),
+        body: JSON.stringify({ base_usd: Number(topupUsd.value) || undefined, coupon_code: couponCode.value || undefined })
+      });
+      const d = await res.json();
+      topupMsg.textContent = res.ok ? `UPI: ${d.upi_id} | Payable: ₹${d.final_inr_payable} (Discount ₹${d.discount_inr})` : d.error;
+    }
+
+    async function submitTopup() {
+      const res = await fetch('/api/topup/submit', {
+        method: 'POST', headers: hdr(),
+        body: JSON.stringify({ base_usd: Number(topupUsd.value) || undefined, coupon_code: couponCode.value || undefined, utr_number: utrInput.value })
+      });
+      const d = await res.json();
+      topupMsg.textContent = res.ok ? `Topup #${d.topup.id} submitted` : d.error;
+      if (res.ok && currentUser?.role === 'admin') await loadAdminTopups();
+    }
+
+    async function loadCompetitions() {
+      const res = await fetch('/api/competitions');
+      const list = await res.json();
+      compSelect.innerHTML = (list || []).map((c) => `<option value="${c.id}">#${c.id} ${esc(c.title)} [${c.status}]</option>`).join('');
+      if (list?.length) await loadLeaderboard();
+    }
+
+    async function joinCompetition() {
+      const res = await fetch(`/api/competitions/${compSelect.value}/join`, {
+        method: 'POST', headers: hdr(), body: JSON.stringify({ passcode: compPasscode.value || undefined })
+      });
+      const d = await res.json();
+      compMsg.textContent = res.ok ? 'Joined!' : d.error;
+      if (res.ok) await loadMe();
+    }
+
+    async function loadLeaderboard() {
+      if (!compSelect.value) return;
+      const res = await fetch(`/api/competitions/${compSelect.value}/leaderboard`);
+      const rows = await res.json();
+      lbBody.innerHTML = (rows || []).map((r, i) => `
+        <tr><td>#${i+1}</td><td>${esc(r.full_name || r.user_code)}</td><td>${r.current_balance}</td><td>${r.equity}</td><td>${r.net_pnl}</td><td>${r.return_percent}%</td></tr>`).join('');
+    }
+
+    async function refreshAdminAll() {
+      await Promise.all([searchUsers(), loadAdminCoupons(), loadAdminTopups(), loadAuditLogs()]);
+    }
+
+    async function searchUsers(explicitQ) {
+      const q = explicitQ !== undefined ? explicitQ : userSearch.value;
+      if (explicitQ === '') userSearch.value = '';
+      const res = await fetch(`/api/admin/users?q=${encodeURIComponent(q)}`, { headers: hdr() });
+      if (!res.ok) return;
+      const users = await res.json();
+      adminUsersBody.innerHTML = (users || []).map((u) => `
+        <tr class="selectable" onclick="admUserId.value=${u.id}">
+          <td>${u.id}</td><td>#${esc(u.user_code)}</td><td>${esc(u.full_name)}</td><td>${esc(u.email)}</td>
+          <td>$${u.wallet_usd}</td><td>${esc(u.status)}</td><td>${u.win_trades}W/${u.loss_trades}L</td>
+        </tr>`).join('');
+    }
+
+    async function adjustWallet(type) {
+      const res = await fetch(`/api/admin/users/${Number(admUserId.value)}/wallet`, {
+        method: 'POST', headers: hdr(),
+        body: JSON.stringify({ type, amount_usd: Number(admWalAmt.value), note: admWalNote.value })
+      });
+      const d = await res.json();
+      adminMsg.textContent = res.ok ? `Wallet updated: $${d.wallet_usd}` : d.error;
+      if (res.ok) { await searchUsers(); await loadMe(); }
+    }
+
+    async function setUserStatus(status) {
+      const res = await fetch(`/api/admin/users/${Number(admUserId.value)}/status`, {
+        method: 'PATCH', headers: hdr(), body: JSON.stringify({ status })
+      });
+      const d = await res.json();
+      adminMsg.textContent = res.ok ? `User #${d.id} is now ${d.status}` : d.error;
+      if (res.ok) await searchUsers();
+    }
+
+    async function deleteSelectedUser() {
+      const id = Number(admUserId.value);
+      if (!id || !confirm(`Delete User #${id} and purge all their records so ID & email can be reused?`)) return;
+      const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE', headers: hdr() });
+      const d = await res.json();
+      adminMsg.textContent = res.ok ? `Purged User #${id} (${d.email}) — ID & email free now` : d.error;
+      if (res.ok) await refreshAdminAll();
+    }
+
+    async function controlAccount(action, status) {
+      const res = await fetch(`/api/admin/accounts/${Number(admAccId.value)}/control`, {
+        method: 'POST', headers: hdr(), body: JSON.stringify({ action, status })
+      });
+      const d = await res.json();
+      adminMsg.textContent = res.ok ? `Account #${d.id} -> ${d.status} (Bal $${d.current_balance})` : d.error;
+    }
+
+    async function inspectUserTrades() {
+      const res = await fetch(`/api/admin/users/${Number(admUserId.value)}/trades`, { headers: hdr() });
+      const rows = await res.json();
+      adminMsg.textContent = res.ok ? `Trades for User #${admUserId.value}: ${JSON.stringify(rows.slice(0, 5))}` : rows.error;
+    }
+
+    async function updateSettings() {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PATCH', headers: hdr(),
+        body: JSON.stringify({ upi_id: adminUpi.value || undefined, platform_fee_percent: adminFee.value ? Number(adminFee.value) : undefined })
+      });
+      const d = await res.json();
+      if (res.ok) { activeUpi.textContent = d.upi_id; adminMsg.textContent = 'Settings updated'; }
+      else adminMsg.textContent = d.error;
+    }
+
+    async function createCompetition() {
+      const res = await fetch('/api/admin/competitions', {
+        method: 'POST', headers: hdr(),
+        body: JSON.stringify({ title: cmpTitle.value, starts_at: cmpStart.value, ends_at: cmpEnd.value, starting_balance: Number(cmpBal.value || 1000) })
+      });
+      const d = await res.json();
+      adminMsg.textContent = res.ok ? `Created Competition #${d.id}` : d.error;
+      if (res.ok) await loadCompetitions();
+    }
+
+    async function setCompStatus(status) {
+      const res = await fetch(`/api/admin/competitions/${compSelect.value}/status`, {
+        method: 'PATCH', headers: hdr(), body: JSON.stringify({ status })
+      });
+      const d = await res.json();
+      adminMsg.textContent = res.ok ? `Competition status: ${d.status}` : d.error;
+      if (res.ok) await loadCompetitions();
+    }
+
+    async function rewardWinner() {
+      const res = await fetch(`/api/admin/competitions/${compSelect.value}/reward`, {
+        method: 'POST', headers: hdr(),
+        body: JSON.stringify({ user_id: Number(rewardUserId.value), prize_usd: Number(rewardUsd.value) })
+      });
+      const d = await res.json();
+      adminMsg.textContent = res.ok ? `Credited $${d.prize_usd} to User #${d.user_id}` : d.error;
+      if (res.ok) await searchUsers();
+    }
+
+    async function createCoupon() {
+      const res = await fetch('/api/admin/coupons', {
+        method: 'POST', headers: hdr(),
+        body: JSON.stringify({ code: cpCode.value, discount_type: cpType.value, discount_value: Number(cpVal.value), valid_until: cpUntil.value })
+      });
+      const d = await res.json();
+      adminMsg.textContent = res.ok ? `Created coupon ${d.code}` : d.error;
+      if (res.ok) await loadAdminCoupons();
+    }
+
+    async function loadAdminCoupons() {
+      const res = await fetch('/api/admin/coupons', { headers: hdr() });
+      if (!res.ok) return;
+      const list = await res.json();
+      couponsBody.innerHTML = (list || []).map((c) => `
+        <tr>
+          <td>${esc(c.code)}</td><td>${c.discount_type === 'percent' ? c.discount_value + '%' : '₹' + c.discount_value}</td>
+          <td>${esc(c.live_state)}</td><td>${Math.max(0, Math.floor((c.remaining_seconds || 0) / 60))}m</td>
+          <td>${c.used_count}</td>
+          <td>
+            <button onclick="expireCoupon(${c.id})">Expire</button>
+            <button class="sell" onclick="deleteCoupon(${c.id})">Del</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    async function expireCoupon(id) {
+      await fetch(`/api/admin/coupons/${id}/expire`, { method: 'POST', headers: hdr() });
+      await loadAdminCoupons();
+    }
+
+    async function deleteCoupon(id) {
+      await fetch(`/api/admin/coupons/${id}`, { method: 'DELETE', headers: hdr() });
+      await loadAdminCoupons();
+    }
+
+    async function loadAdminTopups() {
+      const res = await fetch(`/api/admin/topups?status=${encodeURIComponent(topupFilter.value)}`, { headers: hdr() });
+      if (!res.ok) return;
+      const rows = await res.json();
+      topupsBody.innerHTML = (rows || []).map((t) => `
+        <tr>
+          <td>${t.id}</td><td>#${esc(t.user_code)}</td><td>$${t.base_usd}</td><td>${esc(t.utr_number)}</td><td>${esc(t.status)}</td>
+          <td>${t.status === 'pending' ? `<button onclick="reviewTopup(${t.id},'approve')">Approve</button> <button class="sell" onclick="reviewTopup(${t.id},'reject')">Reject</button>` : '-'}</td>
+        </tr>`).join('');
+    }
+
+    async function reviewTopup(id, action) {
+      await fetch(`/api/admin/topups/${id}/review`, {
+        method: 'POST', headers: hdr(), body: JSON.stringify({ action, reason: rejectReason.value || undefined })
+      });
+      await Promise.all([loadAdminTopups(), searchUsers(), loadAuditLogs()]);
+    }
+
+    async function loadAuditLogs() {
+      const res = await fetch('/api/admin/audit-logs', { headers: hdr() });
+      if (!res.ok) return;
+      const rows = await res.json();
+      auditBody.innerHTML = (rows || []).map((a) => `
+        <tr><td>${a.id}</td><td>${esc(a.action_type)}</td><td>${esc(a.target_table)} #${a.target_id}</td><td>${esc(new Date(a.created_at).toLocaleTimeString())}</td></tr>`).join('');
+    }
+
+    const savedTd = localStorage.getItem('bp_td_key');
+    if (savedTd) twelveDataKey.value = savedTd;
+    loadSeries(true);
+    loadMe();
   </script>
-
-<!-- BharatPips Login & Real-Time OTP Verification Widget -->
-<div id="bpAuthDock" style="position:fixed;bottom:16px;right:16px;z-index:9999;background:#11151c;color:#f3f6fa;border:1px solid #2a3342;border-radius:12px;padding:12px 14px;width:340px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-family:system-ui,sans-serif;font-size:13px;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-    <strong style="color:#38bdf8;">BharatPips Auth</strong>
-    <button id="bpAuthToggle" type="button" style="background:#1e2633;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:11px;">Hide</button>
-  </div>
-  <div id="bpAuthBody">
-    <div style="display:flex;gap:6px;margin-bottom:8px;">
-      <button id="bpTabLogin" type="button" style="flex:1;padding:6px;border-radius:7px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;font-size:12px;">Login</button>
-      <button id="bpTabSignup" type="button" style="flex:1;padding:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#cbd5e1;font-weight:600;cursor:pointer;font-size:12px;">New User (OTP)</button>
-      <button id="bpTabForgot" type="button" style="flex:1;padding:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#cbd5e1;font-weight:600;cursor:pointer;font-size:12px;">Forgot</button>
-    </div>
-
-    <div id="bpLoginPanel">
-      <input id="bpLoginEmail" type="email" placeholder="Email" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-      <input id="bpLoginPass" type="password" placeholder="Password" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:8px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-      <button id="bpLoginBtn" type="button" style="width:100%;padding:8px;border-radius:7px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Login</button>
-    </div>
-
-    <div id="bpSignupPanel" style="display:none;">
-      <input id="bpRegName" type="text" placeholder="Full Name" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-      <input id="bpRegEmail" type="email" placeholder="Email" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-      <input id="bpRegPass" type="password" placeholder="Password (min 6 chars)" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-      <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <input id="bpRegOtp" type="text" placeholder="6-digit OTP" style="flex:1;box-sizing:border-box;padding:7px 9px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-        <button id="bpSendOtpBtn" type="button" style="padding:7px 10px;border-radius:7px;border:0;background:#0ea5e9;color:#fff;font-weight:600;cursor:pointer;white-space:nowrap;">Send OTP</button>
-      </div>
-      <button id="bpCreateIdBtn" type="button" style="width:100%;padding:8px;border-radius:7px;border:0;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;">Verify OTP & Create ID</button>
-    </div>
-
-    <div id="bpForgotPanel" style="display:none;">
-      <input id="bpForgotEmail" type="email" placeholder="Registered Email" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-      <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <input id="bpForgotOtp" type="text" placeholder="6-digit Reset OTP" style="flex:1;box-sizing:border-box;padding:7px 9px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-        <button id="bpForgotSendBtn" type="button" style="padding:7px 10px;border-radius:7px;border:0;background:#0ea5e9;color:#fff;font-weight:600;cursor:pointer;white-space:nowrap;">Send OTP</button>
-      </div>
-      <input id="bpForgotNewPass" type="password" placeholder="New Password (min 6 chars)" style="width:100%;box-sizing:border-box;padding:7px 9px;margin-bottom:6px;border-radius:7px;border:1px solid #334155;background:#0b0e14;color:#fff;" />
-      <button id="bpForgotResetBtn" type="button" style="width:100%;padding:8px;border-radius:7px;border:0;background:#f59e0b;color:#0b0e14;font-weight:700;cursor:pointer;">Reset Password</button>
-    </div>
-
-    <div id="bpAuthMsg" style="margin-top:8px;font-size:12px;min-height:16px;color:#93c5fd;"></div>
-  </div>
-</div>
-
-<script>
-(function () {
-  var dock = document.getElementById("bpAuthDock");
-  var authBody = document.getElementById("bpAuthBody");
-  var toggleBtn = document.getElementById("bpAuthToggle");
-  var tabLogin = document.getElementById("bpTabLogin");
-  var tabSignup = document.getElementById("bpTabSignup");
-  var tabForgot = document.getElementById("bpTabForgot");
-  var loginPanel = document.getElementById("bpLoginPanel");
-  var signupPanel = document.getElementById("bpSignupPanel");
-  var forgotPanel = document.getElementById("bpForgotPanel");
-  var msgEl = document.getElementById("bpAuthMsg");
-  var logoutBtn = document.getElementById("bpLogoutBtn");
-  var showAuthBtn = document.getElementById("bpShowAuthBtn");
-
-  function setMsg(txt, ok) {
-    msgEl.style.color = ok ? "#4ade80" : "#f87171";
-    msgEl.textContent = txt || "";
-  }
-
-  function setTab(mode) {
-    loginPanel.style.display = mode === "login" ? "block" : "none";
-    signupPanel.style.display = mode === "signup" ? "block" : "none";
-    forgotPanel.style.display = mode === "forgot" ? "block" : "none";
-
-    [tabLogin, tabSignup, tabForgot].forEach(function (b) {
-      b.style.background = "#0b0e14";
-      b.style.color = "#cbd5e1";
-      b.style.border = "1px solid #334155";
-    });
-    if (mode === "login") {
-      tabLogin.style.background = "#2563eb";
-      tabLogin.style.color = "#fff";
-      tabLogin.style.border = "0";
-    } else if (mode === "signup") {
-      tabSignup.style.background = "#16a34a";
-      tabSignup.style.color = "#fff";
-      tabSignup.style.border = "0";
-    } else {
-      tabForgot.style.background = "#d97706";
-      tabForgot.style.color = "#fff";
-      tabForgot.style.border = "0";
-    }
-    setMsg("", true);
-  }
-
-  async function refreshSessionUi() {
-    var tok = localStorage.getItem("bp_token") || "";
-    var stEl = document.getElementById("bpUserStatus");
-    var codeEl = document.getElementById("bpUserCode");
-    var nameEl = document.getElementById("bpUserName");
-    var mailEl = document.getElementById("bpUserEmail");
-
-    if (!tok) {
-      if (dock) dock.style.display = "block";
-      if (logoutBtn) logoutBtn.style.display = "none";
-      if (stEl) stEl.textContent = "Logged Out";
-      if (codeEl) codeEl.textContent = "--";
-      if (nameEl) nameEl.textContent = "--";
-      if (mailEl) mailEl.textContent = "--";
-      return;
-    }
-
-    try {
-      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
-      var d = await r.json().catch(function () { return {}; });
-      if (r.ok && d.user) {
-        if (dock) dock.style.display = "none";
-        if (logoutBtn) logoutBtn.style.display = "inline-block";
-        if (stEl) stEl.textContent = "Logged In";
-        if (codeEl) codeEl.textContent = d.user.user_code || "--";
-        if (nameEl) nameEl.textContent = d.user.full_name || "--";
-        if (mailEl) mailEl.textContent = d.user.email || "--";
-      } else {
-        localStorage.removeItem("bp_token");
-        if (dock) dock.style.display = "block";
-        if (logoutBtn) logoutBtn.style.display = "none";
-      }
-    } catch (_) {}
-  }
-
-  tabLogin.addEventListener("click", function () { setTab("login"); });
-  tabSignup.addEventListener("click", function () { setTab("signup"); });
-  tabForgot.addEventListener("click", function () { setTab("forgot"); });
-
-  toggleBtn.addEventListener("click", function () {
-    var hidden = authBody.style.display === "none";
-    authBody.style.display = hidden ? "block" : "none";
-    toggleBtn.textContent = hidden ? "Hide" : "Show";
-  });
-
-  if (showAuthBtn) {
-    showAuthBtn.addEventListener("click", function () {
-      if (dock) dock.style.display = "block";
-      authBody.style.display = "block";
-      toggleBtn.textContent = "Hide";
-    });
-  }
-
-  if (logoutBtn) {
-    logoutBtn.addEventListener("click", function () {
-      localStorage.removeItem("bp_token");
-      if (typeof token !== "undefined") token = "";
-      refreshSessionUi();
-      setMsg("Logged out", true);
-    });
-  }
-
-  document.getElementById("bpLoginBtn").addEventListener("click", async function () {
-    try {
-      var r = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: document.getElementById("bpLoginEmail").value.trim(),
-          password: document.getElementById("bpLoginPass").value
-        })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      if (!r.ok) return setMsg(d.error || "Login failed", false);
-      if (d.token) {
-        localStorage.setItem("bp_token", d.token);
-        if (typeof token !== "undefined") token = d.token;
-      }
-      await refreshSessionUi();
-      setMsg("Logged in (" + ((d.user && d.user.user_code) || "Active") + ")", true);
-    } catch (e) {
-      setMsg(e.message || "Network error", false);
-    }
-  });
-
-  document.getElementById("bpSendOtpBtn").addEventListener("click", async function () {
-    try {
-      var email = document.getElementById("bpRegEmail").value.trim();
-      if (!email) return setMsg("Enter email first", false);
-      var r = await fetch("/api/auth/send-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email, purpose: "verify_email" })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      if (!r.ok) return setMsg(d.error || "Failed to send OTP", false);
-      setMsg(d.message || "OTP sent via Supabase", true);
-    } catch (e) {
-      setMsg(e.message || "Network error", false);
-    }
-  });
-
-  document.getElementById("bpCreateIdBtn").addEventListener("click", async function () {
-    try {
-      var r = await fetch("/api/auth/register-verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          full_name: document.getElementById("bpRegName").value.trim(),
-          email: document.getElementById("bpRegEmail").value.trim(),
-          password: document.getElementById("bpRegPass").value,
-          otp: document.getElementById("bpRegOtp").value.trim()
-        })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      if (!r.ok) return setMsg(d.error || "Registration failed", false);
-      if (d.token) {
-        localStorage.setItem("bp_token", d.token);
-        if (typeof token !== "undefined") token = d.token;
-      }
-      await refreshSessionUi();
-      setMsg("ID Created: " + ((d.user && d.user.user_code) || "Success"), true);
-    } catch (e) {
-      setMsg(e.message || "Network error", false);
-    }
-  });
-
-  document.getElementById("bpForgotSendBtn").addEventListener("click", async function () {
-    try {
-      var email = document.getElementById("bpForgotEmail").value.trim();
-      if (!email) return setMsg("Enter registered email", false);
-      var r = await fetch("/api/auth/send-otp", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email, purpose: "reset_password" })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      if (!r.ok) return setMsg(d.error || "Failed to send reset OTP", false);
-      setMsg(d.message || "Reset OTP sent", true);
-    } catch (e) {
-      setMsg(e.message || "Network error", false);
-    }
-  });
-
-  document.getElementById("bpForgotResetBtn").addEventListener("click", async function () {
-    try {
-      var r = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: document.getElementById("bpForgotEmail").value.trim(),
-          otp: document.getElementById("bpForgotOtp").value.trim(),
-          new_password: document.getElementById("bpForgotNewPass").value
-        })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      if (!r.ok) return setMsg(d.error || "Password reset failed", false);
-      setMsg("Password updated! Please login.", true);
-      setTab("login");
-    } catch (e) {
-      setMsg(e.message || "Network error", false);
-    }
-  });
-
-  refreshSessionUi();
-})();
-</script>
-<script>
-(function () {
-  function syncGrowwAndXmChart() {
-    if (typeof liveQuotes === "object") {
-      ["BTCUSD", "XAUUSD", "XAGUSD"].forEach(function (sym) {
-        var q = liveQuotes[sym];
-        var pxEl = document.getElementById("gw-px-" + sym);
-        var pillEl = document.getElementById("gw-" + sym);
-        if (pxEl && q && Number.isFinite(Number(q.bid))) {
-          pxEl.textContent = Number(q.bid).toFixed(sym === "BTCUSD" ? 2 : 3);
-        }
-        if (pillEl && typeof activeAsset === "string") {
-          if (sym === activeAsset) pillEl.classList.add("active");
-          else pillEl.classList.remove("active");
-        }
-      });
-    }
-  }
-
-  var origPaint = window.paintQuoteCards;
-  if (typeof origPaint === "function") {
-    window.paintQuoteCards = function () {
-      origPaint();
-      syncGrowwAndXmChart();
-    };
-  }
-
-  var origRender = window.renderMovableChart;
-  if (typeof origRender === "function") {
-    window.renderMovableChart = function () {
-      syncGrowwAndXmChart();
-      var canvas = document.getElementById("bpCandleCanvas");
-      var wrap = document.getElementById("chartWrap");
-      if (canvas && wrap) {
-        canvas.style.background = "#0b0f17";
-        wrap.style.background = "#0b0f17";
-        wrap.style.borderRadius = "10px";
-      }
-      origRender();
-    };
-  }
-
-  setInterval(syncGrowwAndXmChart, 1200);
-})();
-</script>
-<script>
-(function () {
-  window.loadOpenTrades = async function () {
-    var box = document.getElementById("openTradesList");
-    if (!box) return;
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!tok) {
-      box.textContent = "Login to view open positions";
-      return;
-    }
-    try {
-      var r = await fetch("/api/trades", { headers: { Authorization: "Bearer " + tok } });
-      var d = await r.json().catch(function () { return {}; });
-      if (!r.ok) {
-        box.textContent = d.error || "Unable to load trades";
-        return;
-      }
-      var list = (d.trades || []).filter(function (t) { return t.status === "open"; });
-      if (!list.length) {
-        box.textContent = "No open positions";
-        return;
-      }
-      box.innerHTML = list.map(function (t) {
-        var q = (typeof liveQuotes === "object" && liveQuotes[t.symbol]) ? liveQuotes[t.symbol] : null;
-        var mark = q ? (t.side === "BUY" ? Number(q.bid) : Number(q.ask)) : Number(t.entry_price);
-        var diff = t.side === "BUY" ? (mark - Number(t.entry_price)) : (Number(t.entry_price) - mark);
-        var pnl = (diff * Number(t.quantity)).toFixed(2);
-        var pnlColor = Number(pnl) >= 0 ? "#22c55e" : "#ef4444";
-        return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;margin-top:6px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;font-size:12px;">' +
-          '<div><strong>' + t.symbol + '</strong> <span style="color:' + (t.side === "BUY" ? "#22c55e" : "#ef4444") + ';">' + t.side + '</span> x' + t.quantity +
-          ' @ ' + Number(t.entry_price).toFixed(2) + ' | <span style="color:' + pnlColor + ';font-weight:700;">PnL: ' + pnl + '</span></div>' +
-          '<button type="button" onclick="closeTrade(' + t.id + ')" style="padding:4px 9px;border-radius:6px;border:0;background:#dc2626;color:#fff;font-weight:600;cursor:pointer;">Close</button>' +
-          '</div>';
-      }).join("");
-    } catch (_) {}
-  };
-
-  window.closeTrade = async function (id) {
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!tok) return;
-    try {
-      var r = await fetch("/api/trades/" + id + "/close", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + tok }
-      });
-      var d = await r.json().catch(function () { return {}; });
-      var fb = document.getElementById("orderFeedback");
-      if (fb) fb.textContent = d.ok ? ("Closed (" + id + ") PnL: " + (d.realized_pnl ?? d.pnl ?? "0.00")) : (d.error || "Close failed");
-      loadOpenTrades();
-    } catch (_) {}
-  };
-
-  var origQuick = window.quickOrder;
-  if (typeof origQuick === "function") {
-    window.quickOrder = async function (side) {
-      await origQuick(side);
-      setTimeout(loadOpenTrades, 250);
-    };
-  }
-
-  setInterval(loadOpenTrades, 3000);
-  loadOpenTrades();
-})();
-</script>
-<script>
-(function () {
-  window.loadWalletData = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    try {
-      var cfgR = await fetch("/api/config/public");
-      var cfgD = await cfgR.json().catch(function () { return {}; });
-      var upiEl = document.getElementById("bpDepositUpi");
-      if (upiEl && cfgD.settings && cfgD.settings.upi_id) {
-        upiEl.textContent = cfgD.settings.upi_id;
-      }
-    } catch (_) {}
-
-    if (!tok) return;
-    try {
-      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
-      var d = await r.json().catch(function () { return {}; });
-      if (r.ok && d.user) {
-        var wEl = document.getElementById("bpWalletBal");
-        var aEl = document.getElementById("bpAccountBal");
-        if (wEl) wEl.textContent = "$" + Number(d.user.wallet_balance || 0).toFixed(2);
-        if (aEl) aEl.textContent = "$" + Number(d.user.account_balance || 0).toFixed(2);
-      }
-    } catch (_) {}
-  };
-
-  window.submitTopupReq = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    var msg = document.getElementById("bpTopupMsg");
-    if (!tok) {
-      if (msg) msg.textContent = "Please login first";
-      return;
-    }
-    try {
-      var r = await fetch("/api/topups", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({
-          amount_usd: Number(document.getElementById("bpTopupUsd").value || 0),
-          coupon_code: document.getElementById("bpTopupCoupon").value.trim() || null,
-          utr_number: document.getElementById("bpTopupUtr").value.trim(),
-          idempotency_key: "topup_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)
-        })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      if (msg) {
-        msg.textContent = r.ok
-          ? ("Submitted! Payable INR: ?" + (d.topup && d.topup.payable_inr ? d.topup.payable_inr : "--") + (d.upi_id ? " | UPI: " + d.upi_id : ""))
-          : (d.error || "Top-up failed");
-      }
-      loadWalletData();
-    } catch (e) {
-      if (msg) msg.textContent = e.message || "Network error";
-    }
-  };
-
-  window.submitPayoutReq = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    var msg = document.getElementById("bpPayoutMsg");
-    if (!tok) {
-      if (msg) msg.textContent = "Please login first";
-      return;
-    }
-    try {
-      var amt = Number(document.getElementById("bpPayoutAmount").value || 0);
-      var method = document.getElementById("bpPayoutMethod").value.trim() || "UPI";
-      var dest = document.getElementById("bpPayoutDest").value.trim();
-      var r = await fetch("/api/payouts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({
-          amount_usd: amt,
-          amount: amt,
-          method: method,
-          destination: dest,
-          upi_id: dest
-        })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      if (msg) {
-        msg.textContent = r.ok ? ("Payout requested (#" + ((d.payout && d.payout.id) || "OK") + ")") : (d.error || "Payout failed");
-      }
-      loadWalletData();
-    } catch (e) {
-      if (msg) msg.textContent = e.message || "Network error";
-    }
-  };
-
-  setInterval(loadWalletData, 5000);
-  loadWalletData();
-})();
-</script>
-<div id="bpNotifDrawer" style="position:fixed;bottom:16px;left:16px;z-index:9998;background:#11151c;color:#f3f6fa;border:1px solid #2a3342;border-radius:12px;padding:10px 12px;width:300px;box-shadow:0 10px 25px rgba(0,0,0,.4);font-family:system-ui,sans-serif;font-size:12px;">
-  <div style="display:flex;justify-content:space-between;align-items:center;">
-    <strong style="color:#f59e0b;">Notifications</strong>
-    <button id="bpNotifToggle" type="button" style="background:#1e2633;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:11px;">Show</button>
-  </div>
-  <div id="bpNotifList" style="display:none;margin-top:8px;max-height:180px;overflow-y:auto;"></div>
-</div>
-
-<script>
-(function () {
-  var activeCompId = null;
-
-  window.loadCompetitionsAndRank = async function () {
-    var listEl = document.getElementById("bpCompetitionsList");
-    var lbEl = document.getElementById("bpLeaderboardBox");
-    try {
-      var r = await fetch("/api/competitions");
-      var d = await r.json().catch(function () { return {}; });
-      var comps = d.competitions || [];
-      if (listEl) {
-        if (!comps.length) {
-          listEl.innerHTML = '<div class="muted" style="margin-top:0;">No active competitions right now.</div>';
-        } else {
-          listEl.innerHTML = comps.map(function (c) {
-            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;margin-top:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;">' +
-              '<div><strong>' + (c.title || c.name || ("Competition #" + c.id)) + '</strong>' +
-              '<div class="muted" style="margin-top:2px;">Entry: $' + Number(c.entry_fee_usd || c.entry_fee || 0).toFixed(2) + '</div></div>' +
-              '<div style="display:flex;gap:6px;">' +
-              '<button type="button" onclick="joinCompetition(' + c.id + ')" style="padding:6px 10px;border-radius:6px;border:0;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;">Join</button>' +
-              '<button type="button" onclick="loadLeaderboard(' + c.id + ')" style="padding:6px 10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:600;cursor:pointer;">Rank</button>' +
-              '</div></div>';
-          }).join("");
-        }
-      }
-      if (!activeCompId && comps.length) {
-        activeCompId = comps[0].id;
-      }
-      if (activeCompId && lbEl) {
-        loadLeaderboard(activeCompId);
-      }
-    } catch (_) {}
-  };
-
-  window.joinCompetition = async function (compId) {
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!tok) {
-      alert("Please login first to join competition");
-      return;
-    }
-    try {
-      var r = await fetch("/api/competitions/" + compId + "/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({})
-      });
-      var d = await r.json().catch(function () { return {}; });
-      alert(d.ok ? "Joined competition!" : (d.error || "Could not join"));
-      loadLeaderboard(compId);
-    } catch (_) {}
-  };
-
-  window.loadLeaderboard = async function (compId) {
-    activeCompId = compId;
-    var lbEl = document.getElementById("bpLeaderboardBox");
-    if (!lbEl) return;
-    try {
-      var r = await fetch("/api/competitions/" + compId + "/leaderboard");
-      var d = await r.json().catch(function () { return {}; });
-      var rows = d.leaderboard || d.entries || d.rows || [];
-      if (!rows.length) {
-        lbEl.innerHTML = '<div class="muted" style="margin-top:0;">No leaderboard entries yet.</div>';
-        return;
-      }
-      lbEl.innerHTML = rows.map(function (row, idx) {
-        var label = row.user_code || row.full_name || row.email || ("Trader #" + (row.user_id || (idx + 1)));
-        var score = row.return_pct !== undefined ? (Number(row.return_pct).toFixed(2) + "%") : ("$" + Number(row.pnl || row.score || 0).toFixed(2));
-        return '<div style="display:flex;justify-content:space-between;padding:8px 10px;margin-top:6px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;">' +
-          '<span><strong>#' + (idx + 1) + '</strong> ' + label + '</span>' +
-          '<strong style="color:#22c55e;">' + score + '</strong></div>';
-      }).join("");
-    } catch (_) {}
-  };
-
-  window.loadNotifications = async function () {
-    var listEl = document.getElementById("bpNotifList");
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!listEl) return;
-    if (!tok) {
-      listEl.innerHTML = '<div class="muted" style="margin-top:0;">Login to view notifications.</div>';
-      return;
-    }
-    try {
-      var r = await fetch("/api/notifications", { headers: { Authorization: "Bearer " + tok } });
-      var d = await r.json().catch(function () { return {}; });
-      var items = d.notifications || [];
-      if (!items.length) {
-        listEl.innerHTML = '<div class="muted" style="margin-top:0;">No notifications.</div>';
-        return;
-      }
-      listEl.innerHTML = items.map(function (n) {
-        return '<div style="padding:7px;margin-top:6px;border-radius:7px;background:#0b0f17;border:1px solid #232c3d;">' +
-          '<div style="font-weight:700;color:#f8fafc;">' + (n.title || "Update") + '</div>' +
-          '<div style="color:#cbd5e1;margin-top:2px;">' + (n.message || n.body || "") + '</div></div>';
-      }).join("");
-    } catch (_) {}
-  };
-
-  var nBtn = document.getElementById("bpNotifToggle");
-  var nList = document.getElementById("bpNotifList");
-  if (nBtn && nList) {
-    nBtn.addEventListener("click", function () {
-      var open = nList.style.display === "block";
-      nList.style.display = open ? "none" : "block";
-      nBtn.textContent = open ? "Show" : "Hide";
-      if (!open) loadNotifications();
-    });
-  }
-
-  loadCompetitionsAndRank();
-  setInterval(function () {
-    if (nList && nList.style.display === "block") loadNotifications();
-  }, 8000);
-})();
-</script>
-<div id="bpAdminDock" style="display:none;position:fixed;bottom:64px;right:16px;z-index:9998;background:#141923;color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:12px 14px;width:360px;max-height:72vh;overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.55);font-family:system-ui,sans-serif;font-size:12px;">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-    <strong style="color:#38bdf8;">BharatPips Admin Console</strong>
-    <div style="display:flex;gap:6px;">
-      <button type="button" onclick="loadAdminConsole()" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px;">Refresh</button>
-      <button type="button" id="bpAdminToggle" style="background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px;">Min</button>
-    </div>
-  </div>
-  <div id="bpAdminBody">
-    <div id="bpAdminStats" style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;margin-bottom:8px;">Loading stats...</div>
-
-    <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;margin-bottom:8px;">
-      <strong>Adjust User Wallet</strong>
-      <div style="display:flex;gap:6px;margin-top:6px;">
-        <input id="bpAdmUserId" type="number" placeholder="User ID" style="width:78px;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
-        <input id="bpAdmAmt" type="number" step="0.01" placeholder="+/- USD" style="flex:1;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
-        <button type="button" onclick="adminAdjustWallet()" style="padding:6px 10px;border-radius:6px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Apply</button>
-      </div>
-    </div>
-
-    <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;margin-bottom:8px;">
-      <strong>Review Topup / Payout</strong>
-      <div style="display:flex;gap:6px;margin-top:6px;">
-        <select id="bpAdmReqType" style="padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;">
-          <option value="topups">Topup</option>
-          <option value="payouts">Payout</option>
-        </select>
-        <input id="bpAdmReqId" type="number" placeholder="Req ID" style="width:74px;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
-        <button type="button" onclick="adminReviewReq('approve')" style="padding:6px 8px;border-radius:6px;border:0;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;">Approve</button>
-        <button type="button" onclick="adminReviewReq('reject')" style="padding:6px 8px;border-radius:6px;border:0;background:#dc2626;color:#fff;font-weight:600;cursor:pointer;">Reject</button>
-      </div>
-    </div>
-
-    <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;margin-bottom:8px;">
-      <strong>Select Challenge Winner</strong>
-      <div style="display:flex;gap:6px;margin-top:6px;">
-        <input id="bpAdmWinnerRef" type="text" placeholder="User ID / BP Code" style="flex:1;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
-        <input id="bpAdmWinnerReward" type="number" step="0.01" placeholder="Reward $" style="width:86px;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
-        <button type="button" onclick="adminSelectWinner()" style="padding:6px 10px;border-radius:6px;border:0;background:#16a34a;color:#fff;font-weight:700;cursor:pointer;">Win</button>
-      </div>
-    </div>
-    <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;">
-      <strong>Send Notification</strong>
-      <input id="bpAdmNotifTitle" type="text" placeholder="Title" style="width:100%;box-sizing:border-box;padding:6px;margin-top:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
-      <input id="bpAdmNotifMsg" type="text" placeholder="Message" style="width:100%;box-sizing:border-box;padding:6px;margin-top:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
-      <button type="button" onclick="adminSendNotif()" style="width:100%;margin-top:6px;padding:7px;border-radius:6px;border:0;background:#0ea5e9;color:#fff;font-weight:700;cursor:pointer;">Broadcast Notification</button>
-    </div>
-
-    <div id="bpAdminMsg" style="margin-top:8px;color:#4ade80;min-height:14px;"></div>
-  </div>
-</div>
-
-<script>
-(function () {
-  var dock = document.getElementById("bpAdminDock");
-  var body = document.getElementById("bpAdminBody");
-  var tgl = document.getElementById("bpAdminToggle");
-  var msgEl = document.getElementById("bpAdminMsg");
-
-  function setAdmMsg(t, ok) {
-    if (!msgEl) return;
-    msgEl.style.color = ok === false ? "#f87171" : "#4ade80";
-    msgEl.textContent = t || "";
-  }
-
-  if (tgl && body) {
-    tgl.addEventListener("click", function () {
-      var min = body.style.display === "none";
-      body.style.display = min ? "block" : "none";
-      tgl.textContent = min ? "Min" : "Expand";
-    });
-  }
-
-  window.loadAdminConsole = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!tok) {
-      if (dock) dock.style.display = "none";
-      return;
-    }
-    try {
-      var meR = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
-      var meD = await meR.json().catch(function () { return {}; });
-      var role = meD.user && meD.user.role;
-      if (!meR.ok || role !== "admin") {
-        if (dock) dock.style.display = "none";
-        return;
-      }
-      if (dock) dock.style.display = "block";
-
-      var stR = await fetch("/api/admin/stats", { headers: { Authorization: "Bearer " + tok } });
-      var stD = await stR.json().catch(function () { return {}; });
-      var statsEl = document.getElementById("bpAdminStats");
-      if (statsEl) {
-        var s = stD.stats || stD || {};
-        statsEl.textContent = "Users: " + (s.users_count ?? s.users ?? "--") +
-          " | Open Trades: " + (s.open_trades ?? "--") +
-          " | Pending Topups: " + (s.pending_topups ?? "--");
-      }
-    } catch (_) {}
-  };
-
-  window.adminAdjustWallet = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    var uid = Number(document.getElementById("bpAdmUserId").value || 0);
-    var amt = Number(document.getElementById("bpAdmAmt").value || 0);
-    try {
-      var r = await fetch("/api/admin/users/" + uid + "/wallet", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ amount_usd: amt, amount: amt })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      setAdmMsg(r.ok ? "Wallet updated" : (d.error || "Failed"), r.ok);
-      loadAdminConsole();
-    } catch (e) { setAdmMsg(e.message, false); }
-  };
-
-  window.adminReviewReq = async function (decision) {
-    var tok = localStorage.getItem("bp_token") || "";
-    var kind = document.getElementById("bpAdmReqType").value;
-    var id = Number(document.getElementById("bpAdmReqId").value || 0);
-    try {
-      var r = await fetch("/api/admin/" + kind + "/" + id + "/review", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ decision: decision, action: decision, status: decision === "approve" ? "approved" : "rejected" })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      setAdmMsg(r.ok ? ("Request " + decision + "d") : (d.error || "Review failed"), r.ok);
-      loadAdminConsole();
-    } catch (e) { setAdmMsg(e.message, false); }
-  };
-
-  window.adminSendNotif = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    var title = document.getElementById("bpAdmNotifTitle").value.trim();
-    var message = document.getElementById("bpAdmNotifMsg").value.trim();
-    try {
-      var r = await fetch("/api/admin/notifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ title: title, message: message, body: message })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      setAdmMsg(r.ok ? "Notification sent" : (d.error || "Failed"), r.ok);
-    } catch (e) { setAdmMsg(e.message, false); }
-  };
-
-  setInterval(loadAdminConsole, 6000);
-  loadAdminConsole();
-})();
-</script>
-<script>
-(function () {
-  var basePrices = {};
-
-  function updateGrowwStrip() {
-    if (typeof liveQuotes !== "object") return;
-    ["BTCUSD", "XAUUSD", "XAGUSD"].forEach(function (sym) {
-      var q = liveQuotes[sym];
-      if (!q || !Number.isFinite(Number(q.bid))) return;
-      var bid = Number(q.bid);
-      if (!basePrices[sym]) {
-        var series = (typeof rawCandles === "object" && rawCandles[sym] && rawCandles[sym].length)
-          ? rawCandles[sym]
-          : null;
-        basePrices[sym] = series ? Number(series[0].o) : bid;
-      }
-      var pxEl = document.getElementById("gw-px-" + sym);
-      var chgEl = document.getElementById("gw-chg-" + sym);
-      var pillEl = document.getElementById("gw-" + sym);
-      if (pxEl) {
-        pxEl.textContent = bid.toFixed(sym === "BTCUSD" ? 2 : 3);
-      }
-      if (chgEl && basePrices[sym] > 0) {
-        var pct = ((bid - basePrices[sym]) / basePrices[sym]) * 100;
-        var sign = pct >= 0 ? "+" : "";
-        chgEl.textContent = sign + pct.toFixed(2) + "%";
-        chgEl.style.color = pct >= 0 ? "#22c55e" : "#ef4444";
-      }
-      if (pillEl && typeof activeAsset === "string") {
-        if (sym === activeAsset) pillEl.classList.add("active");
-        else pillEl.classList.remove("active");
-      }
-    });
-  }
-
-  setInterval(updateGrowwStrip, 1000);
-  setTimeout(updateGrowwStrip, 400);
-})();
-</script>
-<script>
-(function () {
-  var origLoadWallet = window.loadWalletData;
-  window.loadWalletData = async function () {
-    if (typeof origLoadWallet === "function") await origLoadWallet();
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!tok) return;
-    try {
-      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
-      var d = await r.json().catch(function () { return {}; });
-      if (r.ok && d.user) {
-        var startBal = Number(d.user.starting_balance ?? 5000);
-        var acctBal = Number(d.user.account_balance ?? startBal);
-        var profitOnly = Math.max(0, acctBal - startBal);
-        var wEl = document.getElementById("bpWalletBal");
-        var aEl = document.getElementById("bpAccountBal");
-        if (wEl) wEl.textContent = "$" + profitOnly.toFixed(2) + " (Profit)";
-        if (aEl) aEl.textContent = "$" + acctBal.toFixed(2) + " (Base $" + startBal.toFixed(0) + ")";
-      }
-      var cr = await fetch("/api/my/winner-claims", { headers: { Authorization: "Bearer " + tok } });
-      var cd = await cr.json().catch(function () { return {}; });
-      var cBox = document.getElementById("bpWinnerClaimsBox");
-      if (cBox && cr.ok) {
-        var claims = cd.claims || [];
-        cBox.innerHTML = claims.length ? claims.map(function (c) {
-          return '<div style="padding:6px 8px;margin-top:6px;border-radius:6px;background:#111827;border:1px solid #232c3d;font-size:12px;">' +
-            'Claim #' + c.id + ' | Reward: <strong>$' + Number(c.reward_usd || 0).toFixed(2) + '</strong> | Status: <strong>' + c.status + '</strong>' +
-            (c.upi_id ? ' | UPI: ' + c.upi_id : '') + '</div>';
-        }).join("") : '<div class="muted" style="margin-top:0;">No winner claims yet.</div>';
-      }
-    } catch (_) {}
-  };
-
-  window.submitWinnerUpi = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    var msg = document.getElementById("bpClaimMsg");
-    if (!tok) { if (msg) msg.textContent = "Please login first"; return; }
-    try {
-      var cid = Number(document.getElementById("bpClaimId").value || 0);
-      var upi = document.getElementById("bpClaimUpi").value.trim();
-      var det = document.getElementById("bpClaimDetails").value.trim();
-      var r = await fetch("/api/my/winner-claims/" + cid + "/submit-upi", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ upi_id: upi, payout_details: det })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      if (msg) msg.textContent = r.ok ? ("UPI submitted for Claim #" + cid) : (d.error || "Failed");
-      window.loadWalletData();
-    } catch (e) { if (msg) msg.textContent = e.message; }
-  };
-
-  window.adminSelectWinner = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    var ref = document.getElementById("bpAdmWinnerRef").value.trim();
-    var rew = Number(document.getElementById("bpAdmWinnerReward").value || 0);
-    try {
-      var r = await fetch("/api/admin/competitions/winner", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-        body: JSON.stringify({ user_id_or_code: ref, reward_usd: rew })
-      });
-      var d = await r.json().catch(function () { return {}; });
-      var admMsg = document.getElementById("bpAdminMsg");
-      if (admMsg) admMsg.textContent = r.ok ? ("Winner set: " + (d.user_code || ref) + " (Notified)") : (d.error || "Failed");
-    } catch (_) {}
-  };
-
-  window.loadWalletData();
-})();
-</script>
-<script>
-(function () {
-  var tfSecondsMap = { "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1d": 86400 };
-
-  function seriesKey(sym, tf) {
-    return String(sym || "BTCUSD").toUpperCase() + "_" + String(tf || "1m");
-  }
-
-  function getTfSec(tf) {
-    return tfSecondsMap[tf] || 60;
-  }
-
-  function buildContinuousSeries(sym, tf, px) {
-    var dec = typeof decimalsFor === "function" ? decimalsFor(sym) : (sym === "BTCUSD" ? 2 : 3);
-    var basePx = Number.isFinite(Number(px)) && Number(px) > 0
-      ? Number(px)
-      : (sym === "BTCUSD" ? 68000 : sym === "XAUUSD" ? 2650 : 31);
-    var step = getTfSec(tf);
-    var nowBucket = Math.floor(Date.now() / 1000 / step) * step;
-    var vol = Math.max(basePx * (tf === "1d" ? 0.006 : tf === "1h" ? 0.0025 : 0.0012), Math.pow(10, -dec) * 4);
-
-    var pts = [];
-    var cur = basePx;
-    for (var i = 180; i >= 1; i--) {
-      var t = nowBucket - i * step;
-      var drift = (Math.random() - 0.5) * 2 * vol;
-      var c = Number(Math.max(0.01, cur + drift).toFixed(dec));
-      var o = Number(cur.toFixed(dec));
-      var h = Number(Math.max(o, c + Math.random() * vol * 0.6).toFixed(dec));
-      var l = Number(Math.max(0.01, Math.min(o, c) - Math.random() * vol * 0.6).toFixed(dec));
-      pts.push({ t: t, o: o, h: h, l: l, c: c });
-      cur = c;
-    }
-
-    // Last historical candle closes right into current live price so there is zero gap
-    var lastClosed = pts[pts.length - 1];
-    var liveOpen = lastClosed ? lastClosed.c : Number(basePx.toFixed(dec));
-    var livePx = Number(basePx.toFixed(dec));
-    pts.push({
-      t: nowBucket,
-      o: liveOpen,
-      h: Number(Math.max(liveOpen, livePx).toFixed(dec)),
-      l: Number(Math.min(liveOpen, livePx).toFixed(dec)),
-      c: livePx
-    });
-    return pts;
-  }
-
-  window.getBucketedCandles = function () {
-    var k = seriesKey(activeAsset, activeTf);
-    if (typeof rawCandles === "object" && Array.isArray(rawCandles[k]) && rawCandles[k].length) {
-      return rawCandles[k];
-    }
-    var curBid = Number(liveQuotes && liveQuotes[activeAsset] && liveQuotes[activeAsset].bid);
-    var fallback = buildContinuousSeries(activeAsset, activeTf, curBid);
-    if (typeof rawCandles === "object") rawCandles[k] = fallback;
-    return fallback;
-  };
-
-  window.fetchPricesAndCandles = async function (sym, tfOverride) {
-    var targetSym = String(sym || activeAsset || "BTCUSD").toUpperCase();
-    var targetTf = String(tfOverride || activeTf || "1m");
-    var k = seriesKey(targetSym, targetTf);
-
-    try {
-      var pr = await fetch("/api/market/prices");
-      if (pr.ok) {
-        var pd = await pr.json();
-        if (pd && pd.prices && typeof liveQuotes === "object") {
-          liveQuotes = Object.assign({}, liveQuotes, pd.prices);
-          if (typeof paintQuoteCards === "function") paintQuoteCards();
-        }
-      }
-    } catch (_) {}
-
-    var liveBid = Number(liveQuotes && liveQuotes[targetSym] && liveQuotes[targetSym].bid);
-    var dec = typeof decimalsFor === "function" ? decimalsFor(targetSym) : (targetSym === "BTCUSD" ? 2 : 3);
-    var loaded = null;
-
-    try {
-      var r = await fetch("/api/market/candles?symbol=" + encodeURIComponent(targetSym) + "&timeframe=" + encodeURIComponent(targetTf) + "&limit=250");
-      if (r.ok) {
-        var d = await r.json();
-        var parsed = (d.candles || []).map(function (c) {
-          return {
-            t: Number(c.candle_time),
-            o: Number(c.open_price),
-            h: Number(c.high_price),
-            l: Number(c.low_price),
-            c: Number(c.close_price)
-          };
-        }).filter(function (x) {
-          return Number.isFinite(x.t) && Number.isFinite(x.o) && Number.isFinite(x.h) && Number.isFinite(x.l) && Number.isFinite(x.c);
-        });
-        if (parsed.length >= 10) loaded = parsed;
-      }
-    } catch (_) {}
-
-    var arr = loaded || buildContinuousSeries(targetSym, targetTf, liveBid);
-    if (Number.isFinite(liveBid) && liveBid > 0 && arr.length > 0) {
-      var px = Number(liveBid.toFixed(dec));
-      var last = arr[arr.length - 1];
-      last.c = px;
-      last.h = Number(Math.max(last.h, px).toFixed(dec));
-      last.l = Number(Math.min(last.l, px).toFixed(dec));
-    }
-
-    if (typeof rawCandles === "object") {
-      rawCandles[k] = arr;
-    }
-    return arr;
-  };
-
-  window.pushLiveTickToCandle = function (sym, price) {
-    var targetSym = String(sym || "BTCUSD").toUpperCase();
-    var dec = typeof decimalsFor === "function" ? decimalsFor(targetSym) : (targetSym === "BTCUSD" ? 2 : 3);
-    var rawPx = Number(price);
-    if (!Number.isFinite(rawPx) || rawPx <= 0) return;
-
-    Object.keys(tfSecondsMap).forEach(function (tf) {
-      var k = seriesKey(targetSym, tf);
-      var step = getTfSec(tf);
-      var bucket = Math.floor(Date.now() / 1000 / step) * step;
-      var arr = (typeof rawCandles === "object" && Array.isArray(rawCandles[k]) && rawCandles[k].length)
-        ? rawCandles[k]
-        : buildContinuousSeries(targetSym, tf, rawPx);
-
-      var px = Number(rawPx.toFixed(dec));
-      var last = arr[arr.length - 1];
-      if (!last || last.t !== bucket) {
-        var openPx = last ? last.c : px;
-        arr.push({
-          t: bucket,
-          o: openPx,
-          h: Number(Math.max(openPx, px).toFixed(dec)),
-          l: Number(Math.min(openPx, px).toFixed(dec)),
-          c: px
-        });
-        if (arr.length > 1500) arr.shift();
-      } else {
-        last.c = px;
-        last.h = Number(Math.max(last.h, px).toFixed(dec));
-        last.l = Number(Math.min(last.l, px).toFixed(dec));
-      }
-
-      if (typeof rawCandles === "object") {
-        rawCandles[k] = arr;
-      }
-    });
-  };
-})();
-</script>
-<script>
-(function () {
-  window.refreshKycStatusView = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!tok) return;
-    try {
-      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
-      var d = await r.json().catch(function () { return {}; });
-      if (!r.ok || !d.user) return;
-      var kEl = document.getElementById("bpKycStatusVal");
-      var sEl = document.getElementById("bpAcctStageVal");
-      var verified = Boolean(d.user.kyc_verified) || ["passed", "funded", "approved"].includes(String(d.user.kyc_status || "").toLowerCase());
-      if (kEl) {
-        kEl.textContent = verified ? "Verified / Passed" : (d.user.kyc_status || "Pending");
-        kEl.style.color = verified ? "#22c55e" : "#fbbf24";
-      }
-      if (sEl) {
-        sEl.textContent = verified ? "Passed Account (Profit Payout Eligible)" : (d.user.status || "Active Account");
-      }
-    } catch (_) {}
-  };
-
-  window.submitKycForm = async function () {
-    var msg = document.getElementById("bpKycMsg");
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!tok) {
-      if (msg) msg.textContent = "Please login first.";
-      return;
-    }
-    var docType = document.getElementById("bpKycDocType").value.trim();
-    var docNum = document.getElementById("bpKycDocNum").value.trim();
-    if (!docType || !docNum) {
-      if (msg) msg.textContent = "Please enter document type and number.";
-      return;
-    }
-    try {
-      localStorage.setItem("bp_kyc_draft", JSON.stringify({ docType: docType, docNum: docNum }));
-      if (msg) msg.textContent = "KYC details recorded (" + docType + "). Admin approval enables passed-account payouts.";
-      window.refreshKycStatusView();
-    } catch (e) {
-      if (msg) msg.textContent = e.message;
-    }
-  };
-
-  setInterval(window.refreshKycStatusView, 6000);
-  window.refreshKycStatusView();
-})();
-</script>
-<script>
-(function () {
-  window.refreshOverviewCard = async function () {
-    var tok = localStorage.getItem("bp_token") || "";
-    if (!tok) return;
-    try {
-      var [meR, trR] = await Promise.all([
-        fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } }),
-        fetch("/api/trades", { headers: { Authorization: "Bearer " + tok } })
-      ]);
-      var meD = await meR.json().catch(function () { return {}; });
-      var trD = await trR.json().catch(function () { return {}; });
-      if (meR.ok && meD.user) {
-        var u = meD.user;
-        var startBal = Number(u.starting_balance ?? 5000);
-        var acctBal = Number(u.account_balance ?? startBal);
-        var profit = Math.max(0, acctBal - startBal);
-        var cEl = document.getElementById("ovUserCode");
-        var aEl = document.getElementById("ovAcctBal");
-        var pEl = document.getElementById("ovProfitBal");
-        if (cEl) cEl.textContent = u.user_code || ("#" + u.id);
-        if (aEl) aEl.textContent = "$" + acctBal.toFixed(2);
-        if (pEl) pEl.textContent = "$" + profit.toFixed(2);
-      }
-      if (trR.ok && Array.isArray(trD.trades)) {
-        var openCnt = trD.trades.filter(function (t) { return t.status === "open"; }).length;
-        var tEl = document.getElementById("ovOpenTrades");
-        if (tEl) tEl.textContent = String(openCnt);
-      }
-    } catch (_) {}
-  };
-
-  // Subtle click ripple effect across buttons
-  document.addEventListener("click", function (e) {
-    var btn = e.target.closest("button, .menu-btn, .tf-btn, .tool-btn");
-    if (!btn) return;
-    var rect = btn.getBoundingClientRect();
-    var size = Math.max(rect.width, rect.height);
-    var span = document.createElement("span");
-    span.className = "bp-ripple";
-    span.style.width = span.style.height = size + "px";
-    span.style.left = (e.clientX - rect.left - size / 2) + "px";
-    span.style.top = (e.clientY - rect.top - size / 2) + "px";
-    btn.appendChild(span);
-    setTimeout(function () { span.remove(); }, 480);
-  });
-
-  setInterval(window.refreshOverviewCard, 6000);
-  window.refreshOverviewCard();
-})();
-</script>
-<script>
-(function () {
-  function showSetNote(msg, ok) {
-    var el = document.getElementById("bpSetFeedback");
-    if (!el) return;
-    el.style.color = ok === false ? "#f87171" : "#4ade80";
-    el.textContent = msg || "";
-  }
-
-  function initials(name) {
-    var w = String(name || "").trim().split(/\s+/).filter(Boolean);
-    if (!w.length) return "BP";
-    return w.length === 1 ? w[0].slice(0, 2).toUpperCase() : (w[0][0] + w[w.length - 1][0]).toUpperCase();
-  }
-
-  window.bpCopyTraderId = function () {
-    var code = (document.getElementById("bpUserCode") && document.getElementById("bpUserCode").textContent) || "";
-    if (!code || code === "--") return showSetNote("No Trader ID found yet.", false);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(code).catch(function () {});
-    }
-    showSetNote("Copied Trader ID: " + code, true);
-  };
-
-  window.bpSaveProfileSet = function () {
-    var fullName = (document.getElementById("bpSetFullName") && document.getElementById("bpSetFullName").value.trim()) || "";
-    var phone = (document.getElementById("bpSetPhone") && document.getElementById("bpSetPhone").value.trim()) || "";
-    var upi = (document.getElementById("bpSetUpi") && document.getElementById("bpSetUpi").value.trim()) || "";
-    localStorage.setItem("bp_settings_profile", JSON.stringify({ fullName: fullName, phone: phone, upi: upi }));
-    if (fullName) {
-      var tEl = document.getElementById("bpSetTitleName");
-      var aEl = document.getElementById("bpSetAvatar");
-      if (tEl) tEl.textContent = fullName;
-      if (aEl) aEl.textContent = initials(fullName);
-    }
-    if (upi && document.getElementById("bpPayUpi") && !document.getElementById("bpPayUpi").value) {
-      document.getElementById("bpPayUpi").value = upi;
-    }
-    showSetNote("Profile & default UPI saved.", true);
-  };
-
-  window.bpSaveTerminalSet = function () {
-    var asset = (document.getElementById("bpSetAsset") && document.getElementById("bpSetAsset").value) || "BTCUSD";
-    var tf = (document.getElementById("bpSetTf") && document.getElementById("bpSetTf").value) || "1m";
-    localStorage.setItem("bp_settings_terminal", JSON.stringify({ asset: asset, tf: tf }));
-    if (typeof selectAsset === "function") selectAsset(asset);
-    if (typeof changeTimeframe === "function") changeTimeframe(tf);
-    showSetNote("Saved preferences: " + asset + " (" + tf + ").", true);
-  };
-
-  window.bpSyncSettingsUI = async function () {
-    var prof = {};
-    try { prof = JSON.parse(localStorage.getItem("bp_settings_profile") || "{}"); } catch (_) {}
-    if (prof.phone && document.getElementById("bpSetPhone") && !document.getElementById("bpSetPhone").value) {
-      document.getElementById("bpSetPhone").value = prof.phone;
-    }
-    if (prof.upi && document.getElementById("bpSetUpi") && !document.getElementById("bpSetUpi").value) {
-      document.getElementById("bpSetUpi").value = prof.upi;
-    }
-
-    var tok = localStorage.getItem("bp_token") || "";
-    var stEl = document.getElementById("bpUserStatus");
-    var codeEl = document.getElementById("bpUserCode");
-    var emailEl = document.getElementById("bpUserEmail");
-    var titleEl = document.getElementById("bpSetTitleName");
-    var avEl = document.getElementById("bpSetAvatar");
-    var nameInp = document.getElementById("bpSetFullName");
-    var loBtn = document.getElementById("bpLogoutBtn");
-
-    if (!tok) {
-      if (stEl) stEl.textContent = "Logged Out";
-      if (loBtn) loBtn.style.display = "none";
-      return;
-    }
-
-    try {
-      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
-      var d = await r.json().catch(function () { return {}; });
-      if (r.ok && d.user) {
-        var display = prof.fullName || d.user.full_name || d.user.name || "BharatPips Trader";
-        if (stEl) stEl.textContent = "Active";
-        if (codeEl) codeEl.textContent = d.user.user_code || ("#" + d.user.id);
-        if (emailEl) emailEl.textContent = d.user.email || "--";
-        if (titleEl) titleEl.textContent = display;
-        if (avEl) avEl.textContent = initials(display);
-        if (nameInp && !nameInp.value) nameInp.value = display;
-        if (loBtn) loBtn.style.display = "inline-block";
-      }
-    } catch (_) {}
-  };
-
-  setInterval(window.bpSyncSettingsUI, 6000);
-  window.bpSyncSettingsUI();
-})();
-</script>
-<script>
-(function () {
-  function setMsg(txt, ok) {
-    var el = document.getElementById("bpSetStatusMsg");
-    if (!el) return;
-    el.style.color = ok === false ? "#f87171" : "#4ade80";
-    el.textContent = txt || "";
-  }
-
-  function initials(str) {
-    var parts = String(str || "").trim().split(/\s+/).filter(Boolean);
-    if (!parts.length) return "BP";
-    return parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }
-
-  window.bpSwitchSettingsTab = function (tab) {
-    ["profile", "security", "billing"].forEach(function (t) {
-      var pane = document.getElementById("bpSetPane-" + t);
-      var btn = document.getElementById("bpSetTabBtn-" + t);
-      var active = t === tab;
-      if (pane) pane.style.display = active ? "flex" : "none";
-      if (btn) {
-        btn.style.border = active ? "1.5px solid #2563eb" : "1px solid #263244";
-        btn.style.background = active ? "rgba(37,99,235,0.16)" : "#0c111b";
-        btn.style.color = active ? "#f8fafc" : "#cbd5e1";
-      }
-    });
-  };
-
-  window.bpCopyTraderId = function () {
-    var code = (document.getElementById("bpUserCode") && document.getElementById("bpUserCode").textContent) || "";
-    if (!code || code === "--") return setMsg("Trader ID not available yet.", false);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(code).catch(function () {});
-    }
-    setMsg("Copied Trader ID: " + code, true);
-  };
-
-  window.bpSaveProfileDetails = function () {
-    var payload = {
-      displayName: (document.getElementById("bpSetDisplayName") && document.getElementById("bpSetDisplayName").value.trim()) || "",
-      phone: (document.getElementById("bpSetPhone") && document.getElementById("bpSetPhone").value.trim()) || "",
-      country: (document.getElementById("bpSetCountry") && document.getElementById("bpSetCountry").value.trim()) || "IN",
-      pincode: (document.getElementById("bpSetPincode") && document.getElementById("bpSetPincode").value.trim()) || "",
-      address: (document.getElementById("bpSetAddress") && document.getElementById("bpSetAddress").value.trim()) || "",
-      upi: (document.getElementById("bpSetDefaultUpi") && document.getElementById("bpSetDefaultUpi").value.trim()) || ""
-    };
-    localStorage.setItem("bp_account_profile_v2", JSON.stringify(payload));
-    if (payload.displayName) {
-      var h = document.getElementById("bpSetHeroName");
-      var av = document.getElementById("bpSetAvatar");
-      if (h) h.textContent = payload.displayName;
-      if (av) av.textContent = initials(payload.displayName);
-    }
-    if (payload.upi && document.getElementById("bpPayUpi") && !document.getElementById("bpPayUpi").value) {
-      document.getElementById("bpPayUpi").value = payload.upi;
-    }
-    setMsg("Changes saved.", true);
-  };
-
-  window.bpSyncSettingsUI = async function () {
-    var saved = {};
-    try { saved = JSON.parse(localStorage.getItem("bp_account_profile_v2") || "{}"); } catch (_) {}
-    if (saved.displayName && document.getElementById("bpSetDisplayName") && !document.getElementById("bpSetDisplayName").value) {
-      document.getElementById("bpSetDisplayName").value = saved.displayName;
-    }
-    if (saved.phone && document.getElementById("bpSetPhone") && !document.getElementById("bpSetPhone").value) {
-      document.getElementById("bpSetPhone").value = saved.phone;
-    }
-    if (saved.country && document.getElementById("bpSetCountry") && !document.getElementById("bpSetCountry").value) {
-      document.getElementById("bpSetCountry").value = saved.country;
-    }
-    if (saved.pincode && document.getElementById("bpSetPincode") && !document.getElementById("bpSetPincode").value) {
-      document.getElementById("bpSetPincode").value = saved.pincode;
-    }
-    if (saved.address && document.getElementById("bpSetAddress") && !document.getElementById("bpSetAddress").value) {
-      document.getElementById("bpSetAddress").value = saved.address;
-    }
-    if (saved.upi && document.getElementById("bpSetDefaultUpi") && !document.getElementById("bpSetDefaultUpi").value) {
-      document.getElementById("bpSetDefaultUpi").value = saved.upi;
-    }
-
-    var tok = localStorage.getItem("bp_token") || "";
-    var loBtn = document.getElementById("bpLogoutBtn");
-    var stEl = document.getElementById("bpUserStatus");
-    if (!tok) {
-      if (stEl) stEl.textContent = "Logged Out";
-      if (loBtn) loBtn.style.display = "none";
-      return;
-    }
-
-    try {
-      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
-      var d = await r.json().catch(function () { return {}; });
-      if (r.ok && d.user) {
-        var realName = d.user.full_name || d.user.name || "BharatPips Trader";
-        var showName = saved.displayName || realName;
-        if (stEl) stEl.textContent = "Logged In";
-        if (document.getElementById("bpUserCode")) document.getElementById("bpUserCode").textContent = d.user.user_code || ("#" + d.user.id);
-        if (document.getElementById("bpUserEmail")) document.getElementById("bpUserEmail").textContent = d.user.email || "--";
-        if (document.getElementById("bpUserEmailLocked")) document.getElementById("bpUserEmailLocked").value = d.user.email || "--";
-        if (document.getElementById("bpSetFullNameLocked")) document.getElementById("bpSetFullNameLocked").value = realName;
-        if (document.getElementById("bpSetHeroName")) document.getElementById("bpSetHeroName").textContent = showName;
-        if (document.getElementById("bpSetAvatar")) document.getElementById("bpSetAvatar").textContent = initials(showName);
-        if (loBtn) loBtn.style.display = "inline-block";
-      }
-    } catch (_) {}
-  };
-
-  setInterval(window.bpSyncSettingsUI, 6000);
-  window.bpSyncSettingsUI();
-})();
-</script>
 </body>
 </html>
