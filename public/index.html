@@ -2037,5 +2037,157 @@
   window.loadWalletData();
 })();
 </script>
+<script>
+(function () {
+  var tfSecondsMap = { "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1d": 86400 };
+
+  function seriesKey(sym, tf) {
+    return String(sym || "BTCUSD").toUpperCase() + "_" + String(tf || "1m");
+  }
+
+  function getTfSec(tf) {
+    return tfSecondsMap[tf] || 60;
+  }
+
+  function buildContinuousSeries(sym, tf, px) {
+    var dec = typeof decimalsFor === "function" ? decimalsFor(sym) : (sym === "BTCUSD" ? 2 : 3);
+    var basePx = Number.isFinite(Number(px)) && Number(px) > 0
+      ? Number(px)
+      : (sym === "BTCUSD" ? 68000 : sym === "XAUUSD" ? 2650 : 31);
+    var step = getTfSec(tf);
+    var nowBucket = Math.floor(Date.now() / 1000 / step) * step;
+    var vol = Math.max(basePx * (tf === "1d" ? 0.006 : tf === "1h" ? 0.0025 : 0.0012), Math.pow(10, -dec) * 4);
+
+    var pts = [];
+    var cur = basePx;
+    for (var i = 180; i >= 1; i--) {
+      var t = nowBucket - i * step;
+      var drift = (Math.random() - 0.5) * 2 * vol;
+      var c = Number(Math.max(0.01, cur + drift).toFixed(dec));
+      var o = Number(cur.toFixed(dec));
+      var h = Number(Math.max(o, c + Math.random() * vol * 0.6).toFixed(dec));
+      var l = Number(Math.max(0.01, Math.min(o, c) - Math.random() * vol * 0.6).toFixed(dec));
+      pts.push({ t: t, o: o, h: h, l: l, c: c });
+      cur = c;
+    }
+
+    // Last historical candle closes right into current live price so there is zero gap
+    var lastClosed = pts[pts.length - 1];
+    var liveOpen = lastClosed ? lastClosed.c : Number(basePx.toFixed(dec));
+    var livePx = Number(basePx.toFixed(dec));
+    pts.push({
+      t: nowBucket,
+      o: liveOpen,
+      h: Number(Math.max(liveOpen, livePx).toFixed(dec)),
+      l: Number(Math.min(liveOpen, livePx).toFixed(dec)),
+      c: livePx
+    });
+    return pts;
+  }
+
+  window.getBucketedCandles = function () {
+    var k = seriesKey(activeAsset, activeTf);
+    if (typeof rawCandles === "object" && Array.isArray(rawCandles[k]) && rawCandles[k].length) {
+      return rawCandles[k];
+    }
+    var curBid = Number(liveQuotes && liveQuotes[activeAsset] && liveQuotes[activeAsset].bid);
+    var fallback = buildContinuousSeries(activeAsset, activeTf, curBid);
+    if (typeof rawCandles === "object") rawCandles[k] = fallback;
+    return fallback;
+  };
+
+  window.fetchPricesAndCandles = async function (sym, tfOverride) {
+    var targetSym = String(sym || activeAsset || "BTCUSD").toUpperCase();
+    var targetTf = String(tfOverride || activeTf || "1m");
+    var k = seriesKey(targetSym, targetTf);
+
+    try {
+      var pr = await fetch("/api/market/prices");
+      if (pr.ok) {
+        var pd = await pr.json();
+        if (pd && pd.prices && typeof liveQuotes === "object") {
+          liveQuotes = Object.assign({}, liveQuotes, pd.prices);
+          if (typeof paintQuoteCards === "function") paintQuoteCards();
+        }
+      }
+    } catch (_) {}
+
+    var liveBid = Number(liveQuotes && liveQuotes[targetSym] && liveQuotes[targetSym].bid);
+    var dec = typeof decimalsFor === "function" ? decimalsFor(targetSym) : (targetSym === "BTCUSD" ? 2 : 3);
+    var loaded = null;
+
+    try {
+      var r = await fetch("/api/market/candles?symbol=" + encodeURIComponent(targetSym) + "&timeframe=" + encodeURIComponent(targetTf) + "&limit=250");
+      if (r.ok) {
+        var d = await r.json();
+        var parsed = (d.candles || []).map(function (c) {
+          return {
+            t: Number(c.candle_time),
+            o: Number(c.open_price),
+            h: Number(c.high_price),
+            l: Number(c.low_price),
+            c: Number(c.close_price)
+          };
+        }).filter(function (x) {
+          return Number.isFinite(x.t) && Number.isFinite(x.o) && Number.isFinite(x.h) && Number.isFinite(x.l) && Number.isFinite(x.c);
+        });
+        if (parsed.length >= 10) loaded = parsed;
+      }
+    } catch (_) {}
+
+    var arr = loaded || buildContinuousSeries(targetSym, targetTf, liveBid);
+    if (Number.isFinite(liveBid) && liveBid > 0 && arr.length > 0) {
+      var px = Number(liveBid.toFixed(dec));
+      var last = arr[arr.length - 1];
+      last.c = px;
+      last.h = Number(Math.max(last.h, px).toFixed(dec));
+      last.l = Number(Math.min(last.l, px).toFixed(dec));
+    }
+
+    if (typeof rawCandles === "object") {
+      rawCandles[k] = arr;
+    }
+    return arr;
+  };
+
+  window.pushLiveTickToCandle = function (sym, price) {
+    var targetSym = String(sym || "BTCUSD").toUpperCase();
+    var dec = typeof decimalsFor === "function" ? decimalsFor(targetSym) : (targetSym === "BTCUSD" ? 2 : 3);
+    var rawPx = Number(price);
+    if (!Number.isFinite(rawPx) || rawPx <= 0) return;
+
+    Object.keys(tfSecondsMap).forEach(function (tf) {
+      var k = seriesKey(targetSym, tf);
+      var step = getTfSec(tf);
+      var bucket = Math.floor(Date.now() / 1000 / step) * step;
+      var arr = (typeof rawCandles === "object" && Array.isArray(rawCandles[k]) && rawCandles[k].length)
+        ? rawCandles[k]
+        : buildContinuousSeries(targetSym, tf, rawPx);
+
+      var px = Number(rawPx.toFixed(dec));
+      var last = arr[arr.length - 1];
+      if (!last || last.t !== bucket) {
+        var openPx = last ? last.c : px;
+        arr.push({
+          t: bucket,
+          o: openPx,
+          h: Number(Math.max(openPx, px).toFixed(dec)),
+          l: Number(Math.min(openPx, px).toFixed(dec)),
+          c: px
+        });
+        if (arr.length > 1500) arr.shift();
+      } else {
+        last.c = px;
+        last.h = Number(Math.max(last.h, px).toFixed(dec));
+        last.l = Number(Math.min(last.l, px).toFixed(dec));
+      }
+
+      if (typeof rawCandles === "object") {
+        rawCandles[k] = arr;
+      }
+    });
+  };
+})();
+</script>
 </body>
 </html>
