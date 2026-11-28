@@ -841,6 +841,26 @@
         var hBox = Math.max(2, Math.abs(yC - yO));
         ctx.fillRect(x - bodyW / 2, topY, bodyW, hBox);
       }
+      // XM-style live Bid price horizontal line & right-axis badge
+      if (Number.isFinite(liveBid) && liveBid >= minP && liveBid <= maxP) {
+        var ly = yForPrice(liveBid);
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.moveTo(padL, ly);
+        ctx.lineTo(padL + plotW, ly);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = "#0284c7";
+        ctx.fillRect(padL + plotW + 2, ly - 9, padR - 4, 18);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 10.5px Inter, sans-serif";
+        ctx.fillText(liveBid.toFixed(dec), padL + plotW + 6, ly + 3.5);
+        ctx.restore();
+      }
 
       chartDrawings.forEach(function (d, idx) {
         if (d.symbol !== activeAsset) return;
@@ -1885,6 +1905,45 @@
 
   setInterval(loadAdminConsole, 6000);
   loadAdminConsole();
+})();
+</script>
+<script>
+(function () {
+  var basePrices = {};
+
+  function updateGrowwStrip() {
+    if (typeof liveQuotes !== "object") return;
+    ["BTCUSD", "XAUUSD", "XAGUSD"].forEach(function (sym) {
+      var q = liveQuotes[sym];
+      if (!q || !Number.isFinite(Number(q.bid))) return;
+      var bid = Number(q.bid);
+      if (!basePrices[sym]) {
+        var series = (typeof rawCandles === "object" && rawCandles[sym] && rawCandles[sym].length)
+          ? rawCandles[sym]
+          : null;
+        basePrices[sym] = series ? Number(series[0].o) : bid;
+      }
+      var pxEl = document.getElementById("gw-px-" + sym);
+      var chgEl = document.getElementById("gw-chg-" + sym);
+      var pillEl = document.getElementById("gw-" + sym);
+      if (pxEl) {
+        pxEl.textContent = bid.toFixed(sym === "BTCUSD" ? 2 : 3);
+      }
+      if (chgEl && basePrices[sym] > 0) {
+        var pct = ((bid - basePrices[sym]) / basePrices[sym]) * 100;
+        var sign = pct >= 0 ? "+" : "";
+        chgEl.textContent = sign + pct.toFixed(2) + "%";
+        chgEl.style.color = pct >= 0 ? "#22c55e" : "#ef4444";
+      }
+      if (pillEl && typeof activeAsset === "string") {
+        if (sym === activeAsset) pillEl.classList.add("active");
+        else pillEl.classList.remove("active");
+      }
+    });
+  }
+
+  setInterval(updateGrowwStrip, 1000);
+  setTimeout(updateGrowwStrip, 400);
 })();
 </script>
 </body>
