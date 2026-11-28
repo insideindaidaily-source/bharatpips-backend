@@ -631,14 +631,40 @@ app.post("/api/auth/send-otp", async (req, res) => {
       [email, purpose, otpHash, expiresAt]
     );
 
+    const supaUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+    const supaAnonKey = String(process.env.SUPABASE_ANON_KEY || "").trim();
+
     let sentViaEmail = false;
     let deliveryNote = "OTP generated";
-    try {
-      await sendOtpEmail(email, otp, purpose);
-      sentViaEmail = true;
-      deliveryNote = "OTP sent to email";
-    } catch (mailErr) {
-      deliveryNote = mailErr.message;
+
+    if (supaUrl && supaAnonKey) {
+      const supaResp = await fetch(`${supaUrl}/auth/v1/otp`, {
+        method: "POST",
+        headers: {
+          "apikey": supaAnonKey,
+          "Authorization": `Bearer ${supaAnonKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          create_user: true,
+        }),
+      });
+      const supaData = await supaResp.json().catch(() => ({}));
+      if (!supaResp.ok) {
+        deliveryNote = supaData.msg || supaData.error_description || supaData.error || `Supabase OTP error (${supaResp.status})`;
+      } else {
+        sentViaEmail = true;
+        deliveryNote = "OTP sent to email via Supabase";
+      }
+    } else {
+      try {
+        await sendOtpEmail(email, otp, purpose);
+        sentViaEmail = true;
+        deliveryNote = "OTP sent to email";
+      } catch (mailErr) {
+        deliveryNote = mailErr.message;
+      }
     }
 
     return res.json({
