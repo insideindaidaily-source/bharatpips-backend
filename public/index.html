@@ -1743,5 +1743,149 @@
   }, 8000);
 })();
 </script>
+<div id="bpAdminDock" style="display:none;position:fixed;bottom:64px;right:16px;z-index:9998;background:#141923;color:#f8fafc;border:1px solid #38bdf8;border-radius:12px;padding:12px 14px;width:360px;max-height:72vh;overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,.55);font-family:system-ui,sans-serif;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+    <strong style="color:#38bdf8;">BharatPips Admin Console</strong>
+    <div style="display:flex;gap:6px;">
+      <button type="button" onclick="loadAdminConsole()" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px;">Refresh</button>
+      <button type="button" id="bpAdminToggle" style="background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px;">Min</button>
+    </div>
+  </div>
+  <div id="bpAdminBody">
+    <div id="bpAdminStats" style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;margin-bottom:8px;">Loading stats...</div>
+
+    <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;margin-bottom:8px;">
+      <strong>Adjust User Wallet</strong>
+      <div style="display:flex;gap:6px;margin-top:6px;">
+        <input id="bpAdmUserId" type="number" placeholder="User ID" style="width:78px;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
+        <input id="bpAdmAmt" type="number" step="0.01" placeholder="+/- USD" style="flex:1;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
+        <button type="button" onclick="adminAdjustWallet()" style="padding:6px 10px;border-radius:6px;border:0;background:#2563eb;color:#fff;font-weight:600;cursor:pointer;">Apply</button>
+      </div>
+    </div>
+
+    <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;margin-bottom:8px;">
+      <strong>Review Topup / Payout</strong>
+      <div style="display:flex;gap:6px;margin-top:6px;">
+        <select id="bpAdmReqType" style="padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;">
+          <option value="topups">Topup</option>
+          <option value="payouts">Payout</option>
+        </select>
+        <input id="bpAdmReqId" type="number" placeholder="Req ID" style="width:74px;padding:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
+        <button type="button" onclick="adminReviewReq('approve')" style="padding:6px 8px;border-radius:6px;border:0;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;">Approve</button>
+        <button type="button" onclick="adminReviewReq('reject')" style="padding:6px 8px;border-radius:6px;border:0;background:#dc2626;color:#fff;font-weight:600;cursor:pointer;">Reject</button>
+      </div>
+    </div>
+
+    <div style="padding:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;">
+      <strong>Send Notification</strong>
+      <input id="bpAdmNotifTitle" type="text" placeholder="Title" style="width:100%;box-sizing:border-box;padding:6px;margin-top:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
+      <input id="bpAdmNotifMsg" type="text" placeholder="Message" style="width:100%;box-sizing:border-box;padding:6px;margin-top:6px;border-radius:6px;border:1px solid #334155;background:#111827;color:#fff;" />
+      <button type="button" onclick="adminSendNotif()" style="width:100%;margin-top:6px;padding:7px;border-radius:6px;border:0;background:#0ea5e9;color:#fff;font-weight:700;cursor:pointer;">Broadcast Notification</button>
+    </div>
+
+    <div id="bpAdminMsg" style="margin-top:8px;color:#4ade80;min-height:14px;"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var dock = document.getElementById("bpAdminDock");
+  var body = document.getElementById("bpAdminBody");
+  var tgl = document.getElementById("bpAdminToggle");
+  var msgEl = document.getElementById("bpAdminMsg");
+
+  function setAdmMsg(t, ok) {
+    if (!msgEl) return;
+    msgEl.style.color = ok === false ? "#f87171" : "#4ade80";
+    msgEl.textContent = t || "";
+  }
+
+  if (tgl && body) {
+    tgl.addEventListener("click", function () {
+      var min = body.style.display === "none";
+      body.style.display = min ? "block" : "none";
+      tgl.textContent = min ? "Min" : "Expand";
+    });
+  }
+
+  window.loadAdminConsole = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    if (!tok) {
+      if (dock) dock.style.display = "none";
+      return;
+    }
+    try {
+      var meR = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
+      var meD = await meR.json().catch(function () { return {}; });
+      var role = meD.user && meD.user.role;
+      if (!meR.ok || role !== "admin") {
+        if (dock) dock.style.display = "none";
+        return;
+      }
+      if (dock) dock.style.display = "block";
+
+      var stR = await fetch("/api/admin/stats", { headers: { Authorization: "Bearer " + tok } });
+      var stD = await stR.json().catch(function () { return {}; });
+      var statsEl = document.getElementById("bpAdminStats");
+      if (statsEl) {
+        var s = stD.stats || stD || {};
+        statsEl.textContent = "Users: " + (s.users_count ?? s.users ?? "--") +
+          " | Open Trades: " + (s.open_trades ?? "--") +
+          " | Pending Topups: " + (s.pending_topups ?? "--");
+      }
+    } catch (_) {}
+  };
+
+  window.adminAdjustWallet = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    var uid = Number(document.getElementById("bpAdmUserId").value || 0);
+    var amt = Number(document.getElementById("bpAdmAmt").value || 0);
+    try {
+      var r = await fetch("/api/admin/users/" + uid + "/wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ amount_usd: amt, amount: amt })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      setAdmMsg(r.ok ? "Wallet updated" : (d.error || "Failed"), r.ok);
+      loadAdminConsole();
+    } catch (e) { setAdmMsg(e.message, false); }
+  };
+
+  window.adminReviewReq = async function (decision) {
+    var tok = localStorage.getItem("bp_token") || "";
+    var kind = document.getElementById("bpAdmReqType").value;
+    var id = Number(document.getElementById("bpAdmReqId").value || 0);
+    try {
+      var r = await fetch("/api/admin/" + kind + "/" + id + "/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ decision: decision, action: decision, status: decision === "approve" ? "approved" : "rejected" })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      setAdmMsg(r.ok ? ("Request " + decision + "d") : (d.error || "Review failed"), r.ok);
+      loadAdminConsole();
+    } catch (e) { setAdmMsg(e.message, false); }
+  };
+
+  window.adminSendNotif = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    var title = document.getElementById("bpAdmNotifTitle").value.trim();
+    var message = document.getElementById("bpAdmNotifMsg").value.trim();
+    try {
+      var r = await fetch("/api/admin/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({ title: title, message: message, body: message })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      setAdmMsg(r.ok ? "Notification sent" : (d.error || "Failed"), r.ok);
+    } catch (e) { setAdmMsg(e.message, false); }
+  };
+
+  setInterval(loadAdminConsole, 6000);
+  loadAdminConsole();
+})();
+</script>
 </body>
 </html>
