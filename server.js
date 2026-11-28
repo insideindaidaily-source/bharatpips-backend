@@ -1051,7 +1051,7 @@ app.get("/api/config/public", async (_req, res) => {
 });
 
 // --- TRADES ---
-app.post("/api/trades/open", authRequired, async (req, res) => {
+app.post("/api/trades/open", authRequired, bpRateGuard(30, 60000), async (req, res) => {
   try {
     const symbol = String(req.body.symbol || "BTCUSD").toUpperCase();
     const side = String(req.body.side || "BUY").toUpperCase();
@@ -1124,7 +1124,7 @@ app.get("/api/trades", authRequired, async (req, res) => {
 });
 
 // --- TOPUPS & PAYOUTS ---
-app.post("/api/topups", authRequired, async (req, res) => {
+app.post("/api/topups", authRequired, bpRateGuard(10, 60000), async (req, res) => {
   try {
     const amountUsd = Number(req.body.amount_usd);
     const requestType = req.body.request_type || "topup";
@@ -1172,7 +1172,7 @@ app.post("/api/topups", authRequired, async (req, res) => {
   }
 });
 
-app.post("/api/payouts", authRequired, async (req, res) => {
+app.post("/api/payouts", authRequired, bpRateGuard(8, 60000), async (req, res) => {
   try {
     const uRes = await pool.query("SELECT kyc_verified, full_name, phone FROM users WHERE id = $1", [req.user.id]);
     const user = uRes.rows[0];
