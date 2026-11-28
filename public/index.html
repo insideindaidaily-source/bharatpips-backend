@@ -432,7 +432,51 @@
     <section id="sec-competitions" class="section-view"><div class="card"><h2>Competitions</h2><p class="muted">Active competitions & entry rules slot.</p></div></section>
     <section id="sec-kyc" class="section-view"><div class="card"><h2>KYC</h2><p class="muted">Identity verification & payout lock status slot.</p></div></section>
     <section id="sec-ranking" class="section-view"><div class="card"><h2>Ranking</h2><p class="muted">Leaderboard & return % slot.</p></div></section>
-    <section id="sec-payouts" class="section-view"><div class="card"><h2>Payouts</h2><p class="muted">Payout request & 24-hour processing slot.</p></div></section>
+        <section id="sec-payouts" class="section-view">
+      <div class="card">
+        <h2>Wallet, Top-up & Payouts</h2>
+        <p class="muted">View live balances, submit UPI top-up with UTR, or request payout.</p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px;">
+          <div class="stat-box">
+            <div class="muted" style="margin-top:0;">Wallet Balance</div>
+            <div id="bpWalletBal" style="font-size:18px;font-weight:800;margin-top:4px;">$0.00</div>
+          </div>
+          <div class="stat-box">
+            <div class="muted" style="margin-top:0;">Account Balance</div>
+            <div id="bpAccountBal" style="font-size:18px;font-weight:800;margin-top:4px;">$0.00</div>
+          </div>
+          <div class="stat-box">
+            <div class="muted" style="margin-top:0;">Deposit UPI ID</div>
+            <div id="bpDepositUpi" style="font-size:13px;font-weight:700;margin-top:6px;color:#38bdf8;">--</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px;">
+          <div class="stat-box">
+            <strong>Submit Top-up Request</strong>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+              <input id="bpTopupUsd" class="inp-dark" type="number" step="0.01" min="1" placeholder="Amount (USD)" />
+              <input id="bpTopupCoupon" class="inp-dark" type="text" placeholder="Coupon Code (optional)" />
+              <input id="bpTopupUtr" class="inp-dark" type="text" placeholder="UTR / Ref Number" />
+              <button type="button" class="btn-buy" onclick="submitTopupReq()">Submit Top-up</button>
+              <div id="bpTopupMsg" class="muted" style="margin-top:0;"></div>
+            </div>
+          </div>
+
+          <div class="stat-box">
+            <strong>Request Payout</strong>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+              <input id="bpPayoutAmount" class="inp-dark" type="number" step="0.01" min="1" placeholder="Payout Amount" />
+              <input id="bpPayoutMethod" class="inp-dark" type="text" placeholder="Method (UPI / Bank)" />
+              <input id="bpPayoutDest" class="inp-dark" type="text" placeholder="UPI ID or Account Details" />
+              <button type="button" class="btn-sell" onclick="submitPayoutReq()">Request Payout</button>
+              <div id="bpPayoutMsg" class="muted" style="margin-top:0;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
         <section id="sec-settings" class="section-view">
       <div class="card">
         <h2>Account & Settings</h2>
@@ -1466,6 +1510,98 @@
 
   setInterval(loadOpenTrades, 3000);
   loadOpenTrades();
+})();
+</script>
+<script>
+(function () {
+  window.loadWalletData = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    try {
+      var cfgR = await fetch("/api/config/public");
+      var cfgD = await cfgR.json().catch(function () { return {}; });
+      var upiEl = document.getElementById("bpDepositUpi");
+      if (upiEl && cfgD.settings && cfgD.settings.upi_id) {
+        upiEl.textContent = cfgD.settings.upi_id;
+      }
+    } catch (_) {}
+
+    if (!tok) return;
+    try {
+      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.user) {
+        var wEl = document.getElementById("bpWalletBal");
+        var aEl = document.getElementById("bpAccountBal");
+        if (wEl) wEl.textContent = "$" + Number(d.user.wallet_balance || 0).toFixed(2);
+        if (aEl) aEl.textContent = "$" + Number(d.user.account_balance || 0).toFixed(2);
+      }
+    } catch (_) {}
+  };
+
+  window.submitTopupReq = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    var msg = document.getElementById("bpTopupMsg");
+    if (!tok) {
+      if (msg) msg.textContent = "Please login first";
+      return;
+    }
+    try {
+      var r = await fetch("/api/topups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({
+          amount_usd: Number(document.getElementById("bpTopupUsd").value || 0),
+          coupon_code: document.getElementById("bpTopupCoupon").value.trim() || null,
+          utr_number: document.getElementById("bpTopupUtr").value.trim(),
+          idempotency_key: "topup_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)
+        })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (msg) {
+        msg.textContent = r.ok
+          ? ("Submitted! Payable INR: ?" + (d.topup && d.topup.payable_inr ? d.topup.payable_inr : "--") + (d.upi_id ? " | UPI: " + d.upi_id : ""))
+          : (d.error || "Top-up failed");
+      }
+      loadWalletData();
+    } catch (e) {
+      if (msg) msg.textContent = e.message || "Network error";
+    }
+  };
+
+  window.submitPayoutReq = async function () {
+    var tok = localStorage.getItem("bp_token") || "";
+    var msg = document.getElementById("bpPayoutMsg");
+    if (!tok) {
+      if (msg) msg.textContent = "Please login first";
+      return;
+    }
+    try {
+      var amt = Number(document.getElementById("bpPayoutAmount").value || 0);
+      var method = document.getElementById("bpPayoutMethod").value.trim() || "UPI";
+      var dest = document.getElementById("bpPayoutDest").value.trim();
+      var r = await fetch("/api/payouts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({
+          amount_usd: amt,
+          amount: amt,
+          method: method,
+          destination: dest,
+          upi_id: dest
+        })
+      });
+      var d = await r.json().catch(function () { return {}; });
+      if (msg) {
+        msg.textContent = r.ok ? ("Payout requested (#" + ((d.payout && d.payout.id) || "OK") + ")") : (d.error || "Payout failed");
+      }
+      loadWalletData();
+    } catch (e) {
+      if (msg) msg.textContent = e.message || "Network error";
+    }
+  };
+
+  setInterval(loadWalletData, 5000);
+  loadWalletData();
 })();
 </script>
 </body>
