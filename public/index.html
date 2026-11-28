@@ -644,64 +644,105 @@
       </div>
     </section>
                     
-  <section id="sec-settings" class="section-view">
-  <div style="display:flex;flex-direction:column;gap:16px;">
-    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:18px 20px;border-radius:14px;background:linear-gradient(135deg,#0f172a 0%,#111827 60%,#0a1220 100%);border:1px solid #1e293b;">
-      <div style="display:flex;align-items:center;gap:14px;">
-        <div id="bpSetAvatar" style="width:52px;height:52px;border-radius:12px;background:#0284c7;color:#fff;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;">BP</div>
+  
+<section id="sec-settings" class="section-view">
+  <div style="display:flex;flex-direction:column;gap:16px;max-width:1080px;">
+    <!-- Top Prop-Firm Trader Card -->
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border-radius:16px;background:linear-gradient(135deg,#0d1424 0%,#10192d 55%,#090e1a 100%);border:1px solid #1e2d47;box-shadow:0 12px 28px rgba(0,0,0,0.35);">
+      <div style="display:flex;align-items:center;gap:15px;">
+        <div id="bpSetAvatar" style="width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(37,99,235,0.35);">BP</div>
         <div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <h2 id="bpSetTitleName" style="margin:0;font-size:18px;font-weight:800;color:#f8fafc;">BharatPips Trader</h2>
-            <span id="bpUserStatus" style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(34,197,94,0.15);color:#4ade80;border:1px solid rgba(34,197,94,0.35);">Logged Out</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h2 id="bpSetTitleName" style="margin:0;font-size:20px;font-weight:800;color:#f8fafc;letter-spacing:-0.2px;">BharatPips Trader</h2>
+            <span id="bpUserStatus" style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(34,197,94,0.14);color:#4ade80;border:1px solid rgba(34,197,94,0.32);">Logged Out</span>
+            <span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(56,189,248,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.28);">PROP ACCOUNT</span>
           </div>
-          <div id="bpUserEmail" style="font-size:12px;color:#94a3b8;margin-top:3px;">--</div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">
-            <span style="padding:5px 10px;border-radius:8px;background:#090d16;border:1px solid #263244;font-size:12px;color:#cbd5e1;">
-              Trader ID: <strong id="bpUserCode" style="color:#38bdf8;">--</strong>
+          <div id="bpUserEmail" style="font-size:12.5px;color:#94a3b8;margin-top:4px;">--</div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;background:#070b14;border:1px solid #243247;font-size:12px;color:#cbd5e1;">
+              <span>Trader ID:</span>
+              <strong id="bpUserCode" style="color:#38bdf8;letter-spacing:0.5px;">--</strong>
             </span>
-            <button type="button" onclick="bpCopyTraderId()" style="padding:5px 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:11.5px;font-weight:600;cursor:pointer;">Copy ID</button>
+            <button type="button" onclick="bpCopyTraderId()" style="padding:5px 11px;border-radius:8px;border:1px solid #2d3d54;background:#152033;color:#f8fafc;font-size:11.5px;font-weight:600;cursor:pointer;">Copy ID</button>
           </div>
         </div>
       </div>
 
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <button id="bpShowAuthBtn" type="button" style="padding:9px 14px;border-radius:9px;border:1px solid #334155;background:#131c2e;color:#f8fafc;font-size:12.5px;font-weight:600;cursor:pointer;">Login / Reset</button>
-        <button id="bpLogoutBtn" type="button" style="padding:9px 14px;border-radius:9px;border:0;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;display:none;">Logout</button>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button id="bpShowAuthBtn" type="button" style="padding:10px 15px;border-radius:10px;border:1px solid #2d3d54;background:#121b2b;color:#f8fafc;font-size:12.5px;font-weight:600;cursor:pointer;">Login / Reset Password</button>
+        <button id="bpLogoutBtn" type="button" style="padding:10px 15px;border-radius:10px;border:0;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;display:none;">Sign Out</button>
       </div>
     </div>
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px;">
-      <div style="padding:16px;border-radius:12px;background:#0c111b;border:1px solid #1e293b;">
-        <div style="font-size:14px;font-weight:700;color:#f8fafc;margin-bottom:10px;">Profile & Payout Details</div>
-        <div style="display:flex;flex-direction:column;gap:9px;">
-          <input id="bpSetFullName" class="inp-dark" type="text" placeholder="Full Name" />
-          <input id="bpSetPhone" class="inp-dark" type="text" placeholder="Phone Number" />
-          <input id="bpSetUpi" class="inp-dark" type="text" placeholder="Default Payout UPI ID" />
-          <button type="button" class="btn-buy" onclick="bpSaveProfileSet()">Save Profile</button>
+    <!-- Main 2-Column Settings Grid -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
+      <!-- Profile & Payout Settings -->
+      <div style="padding:18px;border-radius:14px;background:#0b101b;border:1px solid #1d293b;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+          <strong style="font-size:14.5px;color:#f8fafc;">Trader Profile & Payout</strong>
+          <span style="font-size:11px;color:#94a3b8;">Account Info</span>
+        </div>
+        <div style="font-size:12px;color:#64748b;margin-bottom:14px;">Keep your contact details and default payout UPI ready.</div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Full Name</label>
+            <input id="bpSetFullName" class="inp-dark" type="text" placeholder="Enter full name" />
+          </div>
+          <div>
+            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Phone / WhatsApp</label>
+            <input id="bpSetPhone" class="inp-dark" type="text" placeholder="+91 XXXXX XXXXX" />
+          </div>
+          <div>
+            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Default Payout UPI ID</label>
+            <input id="bpSetUpi" class="inp-dark" type="text" placeholder="trader@upi" />
+          </div>
+          <button type="button" class="btn-buy" style="margin-top:4px;" onclick="bpSaveProfileSet()">Save Profile</button>
         </div>
       </div>
 
-      <div style="padding:16px;border-radius:12px;background:#0c111b;border:1px solid #1e293b;">
-        <div style="font-size:14px;font-weight:700;color:#f8fafc;margin-bottom:10px;">Terminal Preferences & Security</div>
-        <div style="display:flex;flex-direction:column;gap:9px;">
-          <select id="bpSetAsset" class="inp-dark">
-            <option value="BTCUSD">BTC / USD</option>
-            <option value="XAUUSD">GOLD (XAU / USD)</option>
-            <option value="XAGUSD">SILVER (XAG / USD)</option>
-          </select>
-          <select id="bpSetTf" class="inp-dark">
-            <option value="1m">1m</option>
-            <option value="5m">5m</option>
-            <option value="15m">15m</option>
-            <option value="1h">1h</option>
-            <option value="1d">1d</option>
-          </select>
+      <!-- Trading & Security Settings -->
+      <div style="padding:18px;border-radius:14px;background:#0b101b;border:1px solid #1d293b;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+          <strong style="font-size:14.5px;color:#f8fafc;">Trading & Security</strong>
+          <span style="font-size:11px;color:#4ade80;">OTP Protected</span>
+        </div>
+        <div style="font-size:12px;color:#64748b;margin-bottom:14px;">Default chart symbol, timeframe, and account access controls.</div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Default Market Symbol</label>
+            <select id="bpSetAsset" class="inp-dark">
+              <option value="BTCUSD">BTC / USD</option>
+              <option value="XAUUSD">GOLD (XAU / USD)</option>
+              <option value="XAGUSD">SILVER (XAG / USD)</option>
+            </select>
+          </div>
+          <div>
+            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Default Timeframe</label>
+            <select id="bpSetTf" class="inp-dark">
+              <option value="1m">1 Minute (1m)</option>
+              <option value="5m">5 Minutes (5m)</option>
+              <option value="15m">15 Minutes (15m)</option>
+              <option value="1h">1 Hour (1h)</option>
+              <option value="1d">1 Day (1d)</option>
+            </select>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:#070b14;border:1px solid #1c2738;font-size:12px;">
+            <div>
+              <div style="font-weight:700;color:#e2e8f0;">Email OTP & Password Reset</div>
+              <div style="font-size:11px;color:#64748b;">Verify or update credentials anytime</div>
+            </div>
+            <button type="button" class="tool-btn" onclick="document.getElementById('bpShowAuthBtn')?.click()">Manage</button>
+          </div>
+
           <button type="button" class="tool-btn" onclick="bpSaveTerminalSet()">Apply Preferences</button>
         </div>
       </div>
     </div>
 
-    <div id="bpSetFeedback" style="font-size:12.5px;font-weight:600;color:#4ade80;"></div>
+    <div id="bpSetFeedback" style="font-size:12.5px;font-weight:600;color:#4ade80;min-height:18px;"></div>
   </div>
 </section>
 </main>
@@ -737,6 +778,7 @@
       document.getElementById("activeSectionBadge").textContent = labels[name] || "Dashboard";
       toggleSidebar(false);
       if (name === "dashboard") renderMovableChart();
+      if (name === "settings" && typeof window.bpSyncSettingsUI === "function") window.bpSyncSettingsUI();
     }
 
     function applySavedUserLogo() {
