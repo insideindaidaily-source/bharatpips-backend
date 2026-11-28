@@ -815,26 +815,55 @@ app.post("/api/auth/register-verify", async (req, res) => {
       return res.status(409).json({ error: "Email already registered. Please login with email and password." });
     }
 
-    const otpRes = await pool.query(
-      `SELECT * FROM email_otps
-       WHERE email = $1 AND purpose = 'verify_email' AND verified = FALSE
-       ORDER BY id DESC LIMIT 1`,
-      [email]
-    );
-    if (otpRes.rows.length === 0) {
-      return res.status(400).json({ error: "Please send and request OTP first" });
-    }
+    const supaUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+    const supaAnonKey = String(process.env.SUPABASE_ANON_KEY || "").trim();
 
-    const rec = otpRes.rows[0];
-    if (new Date(rec.expires_at).getTime() < Date.now()) {
-      return res.status(400).json({ error: "OTP has expired" });
-    }
-    if (Number(rec.attempts || 0) >= 5) {
-      return res.status(429).json({ error: "Too many invalid OTP attempts" });
-    }
-    if (hashOtp(otp) !== rec.otp_hash) {
-      await pool.query("UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1", [rec.id]);
-      return res.status(400).json({ error: "Invalid OTP" });
+    if (supaUrl && supaAnonKey) {
+      const vResp = await fetch(`${supaUrl}/auth/v1/verify`, {
+        method: "POST",
+        headers: {
+          "apikey": supaAnonKey,
+          "Authorization": `Bearer ${supaAnonKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          token: otp,
+          type: "email",
+        }),
+      });
+      const vData = await vResp.json().catch(() => ({}));
+      if (!vResp.ok) {
+        return res.status(400).json({
+          error: vData.msg || vData.error_description || vData.error || "Invalid or expired OTP",
+        });
+      }
+      await pool.query(
+        "UPDATE email_otps SET verified = TRUE WHERE email = $1 AND purpose = 'verify_email' AND verified = FALSE",
+        [email]
+      );
+    } else {
+      const otpRes = await pool.query(
+        `SELECT * FROM email_otps
+         WHERE email = $1 AND purpose = 'verify_email' AND verified = FALSE
+         ORDER BY id DESC LIMIT 1`,
+        [email]
+      );
+      if (otpRes.rows.length === 0) {
+        return res.status(400).json({ error: "Please send and request OTP first" });
+      }
+
+      const rec = otpRes.rows[0];
+      if (new Date(rec.expires_at).getTime() < Date.now()) {
+        return res.status(400).json({ error: "OTP has expired" });
+      }
+      if (Number(rec.attempts || 0) >= 5) {
+        return res.status(429).json({ error: "Too many invalid OTP attempts" });
+      }
+      if (hashOtp(otp) !== rec.otp_hash) {
+        await pool.query("UPDATE email_otps SET attempts = attempts + 1 WHERE id = $1", [rec.id]);
+        return res.status(400).json({ error: "Invalid OTP" });
+      }
     }
 
     await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rec.id]);
