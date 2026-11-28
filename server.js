@@ -974,18 +974,47 @@ app.post("/api/auth/reset-password", async (req, res) => {
       return res.status(400).json({ error: "Email, OTP, and new password (min 6 chars) are required" });
     }
 
-    const rowRes = await pool.query(
-      `SELECT * FROM email_otps
-       WHERE email = $1 AND purpose = 'reset_password' AND verified = FALSE
-       ORDER BY id DESC LIMIT 1`,
-      [email]
-    );
-    if (rowRes.rows.length === 0 || new Date(rowRes.rows[0].expires_at).getTime() < Date.now() || hashOtp(otp) !== rowRes.rows[0].otp_hash) {
-      return res.status(400).json({ error: "Invalid or expired reset OTP" });
+    const supaUrl = String(process.env.SUPABASE_URL || "https://ettejafbjfibfbmxanyt.supabase.co").trim().replace(/\/+$/, "");
+    const supaAnonKey = String(process.env.SUPABASE_ANON_KEY || "sb_publishable_WJFo-4lkrlQFHHARFLbpEw_kMGyyAy_").trim();
+
+    if (supaUrl && supaAnonKey) {
+      const vResp = await fetch(`${supaUrl}/auth/v1/verify`, {
+        method: "POST",
+        headers: {
+          "apikey": supaAnonKey,
+          "Authorization": `Bearer ${supaAnonKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email,
+          token: otp,
+          type: "email",
+        }),
+      });
+      const vData = await vResp.json().catch(() => ({}));
+      if (!vResp.ok) {
+        return res.status(400).json({
+          error: vData.msg || vData.error_description || vData.error || "Invalid or expired reset OTP",
+        });
+      }
+      await pool.query(
+        "UPDATE email_otps SET verified = TRUE WHERE email = $1 AND purpose = 'reset_password' AND verified = FALSE",
+        [email]
+      );
+    } else {
+      const rowRes = await pool.query(
+        `SELECT * FROM email_otps
+         WHERE email = $1 AND purpose = 'reset_password' AND verified = FALSE
+         ORDER BY id DESC LIMIT 1`,
+        [email]
+      );
+      if (rowRes.rows.length === 0 || new Date(rowRes.rows[0].expires_at).getTime() < Date.now() || hashOtp(otp) !== rowRes.rows[0].otp_hash) {
+        return res.status(400).json({ error: "Invalid or expired reset OTP" });
+      }
+      await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rowRes.rows[0].id]);
     }
 
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rowRes.rows[0].id]);
     await pool.query("UPDATE users SET password_hash = $1 WHERE email = $2", [passwordHash, email]);
 
     return res.json({ ok: true, message: "Password updated successfully" });
