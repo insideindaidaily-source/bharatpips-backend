@@ -714,7 +714,7 @@ app.post("/api/auth/verify-otp", async (req, res) => {
       return res.status(400).json({ error: "Invalid OTP" });
     }
 
-    await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rec.id]);
+    if (typeof rec !== "undefined" && rec && rec.id) { await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rec.id]); }
     let updatedUser = null;
     if (purpose === "verify_email") {
       const uUpd = await pool.query(
@@ -866,7 +866,7 @@ app.post("/api/auth/register-verify", async (req, res) => {
       }
     }
 
-    await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rec.id]);
+    if (typeof rec !== "undefined" && rec && rec.id) { await pool.query("UPDATE email_otps SET verified = TRUE WHERE id = $1", [rec.id]); }
 
     const passwordHash = await bcrypt.hash(password, 10);
     const userCode = "BP" + crypto.randomInt(100000, 999999);
