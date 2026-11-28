@@ -429,9 +429,24 @@
     </section>
 
     <section id="sec-overview" class="section-view"><div class="card"><h2>Overview</h2><p class="muted">Performance & behavioral summary slot.</p></div></section>
-    <section id="sec-competitions" class="section-view"><div class="card"><h2>Competitions</h2><p class="muted">Active competitions & entry rules slot.</p></div></section>
+        <section id="sec-competitions" class="section-view">
+      <div class="card">
+        <div class="row-between">
+          <h2>Competitions</h2>
+          <button type="button" class="tool-btn" onclick="loadCompetitionsAndRank()">Refresh</button>
+        </div>
+        <p class="muted">Join active trading competitions and track live standings.</p>
+        <div id="bpCompetitionsList" style="margin-top:12px;">Loading competitions...</div>
+      </div>
+    </section>
     <section id="sec-kyc" class="section-view"><div class="card"><h2>KYC</h2><p class="muted">Identity verification & payout lock status slot.</p></div></section>
-    <section id="sec-ranking" class="section-view"><div class="card"><h2>Ranking</h2><p class="muted">Leaderboard & return % slot.</p></div></section>
+        <section id="sec-ranking" class="section-view">
+      <div class="card">
+        <h2>Leaderboard & Ranking</h2>
+        <p class="muted">Top traders ranked by return / PnL.</p>
+        <div id="bpLeaderboardBox" style="margin-top:12px;">Select or load a competition to view ranking.</div>
+      </div>
+    </section>
         <section id="sec-payouts" class="section-view">
       <div class="card">
         <h2>Wallet, Top-up & Payouts</h2>
@@ -1602,6 +1617,130 @@
 
   setInterval(loadWalletData, 5000);
   loadWalletData();
+})();
+</script>
+<div id="bpNotifDrawer" style="position:fixed;bottom:16px;left:16px;z-index:9998;background:#11151c;color:#f3f6fa;border:1px solid #2a3342;border-radius:12px;padding:10px 12px;width:300px;box-shadow:0 10px 25px rgba(0,0,0,.4);font-family:system-ui,sans-serif;font-size:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <strong style="color:#f59e0b;">Notifications</strong>
+    <button id="bpNotifToggle" type="button" style="background:#1e2633;color:#cbd5e1;border:1px solid #334155;border-radius:6px;padding:2px 8px;cursor:pointer;font-size:11px;">Show</button>
+  </div>
+  <div id="bpNotifList" style="display:none;margin-top:8px;max-height:180px;overflow-y:auto;"></div>
+</div>
+
+<script>
+(function () {
+  var activeCompId = null;
+
+  window.loadCompetitionsAndRank = async function () {
+    var listEl = document.getElementById("bpCompetitionsList");
+    var lbEl = document.getElementById("bpLeaderboardBox");
+    try {
+      var r = await fetch("/api/competitions");
+      var d = await r.json().catch(function () { return {}; });
+      var comps = d.competitions || [];
+      if (listEl) {
+        if (!comps.length) {
+          listEl.innerHTML = '<div class="muted" style="margin-top:0;">No active competitions right now.</div>';
+        } else {
+          listEl.innerHTML = comps.map(function (c) {
+            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px;margin-top:8px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;">' +
+              '<div><strong>' + (c.title || c.name || ("Competition #" + c.id)) + '</strong>' +
+              '<div class="muted" style="margin-top:2px;">Entry: $' + Number(c.entry_fee_usd || c.entry_fee || 0).toFixed(2) + '</div></div>' +
+              '<div style="display:flex;gap:6px;">' +
+              '<button type="button" onclick="joinCompetition(' + c.id + ')" style="padding:6px 10px;border-radius:6px;border:0;background:#16a34a;color:#fff;font-weight:600;cursor:pointer;">Join</button>' +
+              '<button type="button" onclick="loadLeaderboard(' + c.id + ')" style="padding:6px 10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:600;cursor:pointer;">Rank</button>' +
+              '</div></div>';
+          }).join("");
+        }
+      }
+      if (!activeCompId && comps.length) {
+        activeCompId = comps[0].id;
+      }
+      if (activeCompId && lbEl) {
+        loadLeaderboard(activeCompId);
+      }
+    } catch (_) {}
+  };
+
+  window.joinCompetition = async function (compId) {
+    var tok = localStorage.getItem("bp_token") || "";
+    if (!tok) {
+      alert("Please login first to join competition");
+      return;
+    }
+    try {
+      var r = await fetch("/api/competitions/" + compId + "/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
+        body: JSON.stringify({})
+      });
+      var d = await r.json().catch(function () { return {}; });
+      alert(d.ok ? "Joined competition!" : (d.error || "Could not join"));
+      loadLeaderboard(compId);
+    } catch (_) {}
+  };
+
+  window.loadLeaderboard = async function (compId) {
+    activeCompId = compId;
+    var lbEl = document.getElementById("bpLeaderboardBox");
+    if (!lbEl) return;
+    try {
+      var r = await fetch("/api/competitions/" + compId + "/leaderboard");
+      var d = await r.json().catch(function () { return {}; });
+      var rows = d.leaderboard || d.entries || d.rows || [];
+      if (!rows.length) {
+        lbEl.innerHTML = '<div class="muted" style="margin-top:0;">No leaderboard entries yet.</div>';
+        return;
+      }
+      lbEl.innerHTML = rows.map(function (row, idx) {
+        var label = row.user_code || row.full_name || row.email || ("Trader #" + (row.user_id || (idx + 1)));
+        var score = row.return_pct !== undefined ? (Number(row.return_pct).toFixed(2) + "%") : ("$" + Number(row.pnl || row.score || 0).toFixed(2));
+        return '<div style="display:flex;justify-content:space-between;padding:8px 10px;margin-top:6px;border-radius:8px;background:#0b0f17;border:1px solid #232c3d;">' +
+          '<span><strong>#' + (idx + 1) + '</strong> ' + label + '</span>' +
+          '<strong style="color:#22c55e;">' + score + '</strong></div>';
+      }).join("");
+    } catch (_) {}
+  };
+
+  window.loadNotifications = async function () {
+    var listEl = document.getElementById("bpNotifList");
+    var tok = localStorage.getItem("bp_token") || "";
+    if (!listEl) return;
+    if (!tok) {
+      listEl.innerHTML = '<div class="muted" style="margin-top:0;">Login to view notifications.</div>';
+      return;
+    }
+    try {
+      var r = await fetch("/api/notifications", { headers: { Authorization: "Bearer " + tok } });
+      var d = await r.json().catch(function () { return {}; });
+      var items = d.notifications || [];
+      if (!items.length) {
+        listEl.innerHTML = '<div class="muted" style="margin-top:0;">No notifications.</div>';
+        return;
+      }
+      listEl.innerHTML = items.map(function (n) {
+        return '<div style="padding:7px;margin-top:6px;border-radius:7px;background:#0b0f17;border:1px solid #232c3d;">' +
+          '<div style="font-weight:700;color:#f8fafc;">' + (n.title || "Update") + '</div>' +
+          '<div style="color:#cbd5e1;margin-top:2px;">' + (n.message || n.body || "") + '</div></div>';
+      }).join("");
+    } catch (_) {}
+  };
+
+  var nBtn = document.getElementById("bpNotifToggle");
+  var nList = document.getElementById("bpNotifList");
+  if (nBtn && nList) {
+    nBtn.addEventListener("click", function () {
+      var open = nList.style.display === "block";
+      nList.style.display = open ? "none" : "block";
+      nBtn.textContent = open ? "Show" : "Hide";
+      if (!open) loadNotifications();
+    });
+  }
+
+  loadCompetitionsAndRank();
+  setInterval(function () {
+    if (nList && nList.style.display === "block") loadNotifications();
+  }, 8000);
 })();
 </script>
 </body>
