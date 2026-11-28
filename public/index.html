@@ -79,6 +79,7 @@
     .pos { color: var(--bull); }
     .neg { color: var(--bear); }
     .flat { color: var(--muted); }
+    .warn { color: #f59e0b; font-weight: 700; }
     .chart-stage { position: relative; width: 100%; height: 410px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); }
     #tvChart { width: 100%; height: 100%; }
     .skeleton-overlay { position: absolute; inset: 0; background: var(--bg); display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 18px; z-index: 4; }
@@ -231,6 +232,36 @@
         </div>
       </div>
 
+      <!-- WALLET LEDGER & ALL ACCOUNTS BREAKDOWN -->
+      <div id="walletAccountsCard" class="card">
+        <div class="top-bar">
+          <h3 style="margin:0;">Wallet Ledger & All Accounts Breakdown</h3>
+          <button type="button" onclick="loadMe()">Refresh</button>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:12px;">
+          <div class="stat-box"><div class="muted">Current Wallet</div><div id="walCurrent" class="stat-val pos">--</div></div>
+          <div class="stat-box"><div class="muted">Total Credited</div><div id="walCredited" class="stat-val">--</div></div>
+          <div class="stat-box"><div class="muted">Total Debited</div><div id="walDebited" class="stat-val neg">--</div></div>
+          <div class="stat-box"><div class="muted">Breached Accounts</div><div id="breachedCount" class="stat-val warn">0</div></div>
+        </div>
+
+        <h4 style="margin:10px 0 6px;">All Accounts</h4>
+        <div class="scroll-box" style="margin-bottom:12px;">
+          <table>
+            <thead><tr><th>Acc ID</th><th>Type</th><th>Competition</th><th>Start Bal</th><th>Current Bal</th><th>Equity</th><th>Status</th></tr></thead>
+            <tbody id="accountsBreakdownBody"></tbody>
+          </table>
+        </div>
+
+        <h4 style="margin:10px 0 6px;">My Wallet Ledger</h4>
+        <div class="scroll-box">
+          <table>
+            <thead><tr><th>ID</th><th>Type</th><th>Amount USD</th><th>Balance After</th><th>Note</th><th>Time</th></tr></thead>
+            <tbody id="myWalletTxBody"></tbody>
+          </table>
+        </div>
+      </div>
       <div class="card">
         <div class="top-bar">
           <h3 style="margin:0;">Account & Trades</h3>
@@ -868,12 +899,13 @@
       const res = await fetch('/api/me', { headers: hdr() });
       if (!res.ok) return logout();
       const d = await res.json();
-      currentUser = d.user; userAccounts = d.accounts || []; userTrades = d.trades || [];
+      currentUser = d.user; walletSummary = d.walletSummary || null; userAccounts = d.accounts || []; userTrades = d.trades || [];
       if (d.settings?.upi_id) { activeUpi.textContent = d.settings.upi_id; adminUpi.value = d.settings.upi_id; }
 
       authCard.classList.add('hidden'); userArea.classList.remove('hidden'); logoutBtn.classList.remove('hidden'); profileNavBtn.classList.remove('hidden');
       userInfo.textContent = `ID #${currentUser.id} (${currentUser.user_code}) • ${currentUser.full_name} • Wallet $${currentUser.wallet_usd}`;
       accountSelect.innerHTML = userAccounts.map((a) => `<option value="${a.id}">#${a.id} (${a.account_type}) $${a.current_balance} [${a.status}]</option>`).join('');
+      renderWalletAndAccounts();
       renderAccountSummary();
       renderTrades();
       syncProfileSettingsUI();
@@ -1235,6 +1267,64 @@
 
       const estFinalInr = Math.max(0, estBaseInr - estDiscInr);
       box.innerHTML = `Est. Base (~₹${estRate}/$): <strong>₹${estBaseInr.toFixed(2)}</strong> • Est. Discount${codeVal ? ' (' + esc(codeVal) + ')' : ''}: <strong class="pos">-₹${estDiscInr.toFixed(2)}</strong> • Est. Payable: <strong class="pos">₹${estFinalInr.toFixed(2)}</strong>`;
+    }
+
+    let walletSummary = null;
+
+    function renderWalletAndAccounts() {
+      const ws = walletSummary || {
+        current_wallet_usd: currentUser?.wallet_usd ?? 0,
+        total_credited_usd: 0,
+        total_debited_usd: 0,
+        transactions: []
+      };
+
+      if (document.getElementById('walCurrent')) document.getElementById('walCurrent').textContent = `$${Number(ws.current_wallet_usd || 0).toFixed(2)}`;
+      if (document.getElementById('walCredited')) document.getElementById('walCredited').textContent = `+$${Number(ws.total_credited_usd || 0).toFixed(2)}`;
+      if (document.getElementById('walDebited')) document.getElementById('walDebited').textContent = `-$${Number(ws.total_debited_usd || 0).toFixed(2)}`;
+
+      const breachedTotal = (userAccounts || []).filter((a) => String(a.status || '').toLowerCase() === 'breached').length;
+      if (document.getElementById('breachedCount')) document.getElementById('breachedCount').textContent = String(breachedTotal);
+
+      const accBody = document.getElementById('accountsBreakdownBody');
+      if (accBody) {
+        accBody.innerHTML = (userAccounts || []).length
+          ? userAccounts.map((a) => {
+              const st = String(a.status || '').toLowerCase();
+              const stClass = st === 'breached' ? 'neg' : st === 'passed' ? 'pos' : 'flat';
+              return `
+                <tr>
+                  <td>#${a.id}</td>
+                  <td>${esc(a.account_type || '-')}</td>
+                  <td>${a.competition_title ? esc(a.competition_title) + (a.competition_status ? ' (' + esc(a.competition_status) + ')' : '') : '-'}</td>
+                  <td>$${Number(a.starting_balance ?? 0).toFixed(2)}</td>
+                  <td>$${Number(a.current_balance ?? 0).toFixed(2)}</td>
+                  <td>$${Number(a.equity ?? 0).toFixed(2)}</td>
+                  <td class="${stClass}">${esc(a.status || 'active')}</td>
+                </tr>`;
+            }).join('')
+          : `<tr><td colspan="7" class="muted">No accounts found.</td></tr>`;
+      }
+
+      const txBody = document.getElementById('myWalletTxBody');
+      if (txBody) {
+        const txs = Array.isArray(ws.transactions) ? ws.transactions : [];
+        txBody.innerHTML = txs.length
+          ? txs.map((tx) => {
+              const isOut = String(tx.tx_type || '').toLowerCase().includes('withdraw') || Number(tx.amount_usd) < 0;
+              const amtAbs = Math.abs(Number(tx.amount_usd || 0)).toFixed(2);
+              return `
+                <tr>
+                  <td>${tx.id ?? '-'}</td>
+                  <td>${esc(tx.tx_type || '-')}</td>
+                  <td class="${isOut ? 'neg' : 'pos'}">${isOut ? '-' : '+'}$${amtAbs}</td>
+                  <td>$${Number(tx.balance_after_usd ?? 0).toFixed(2)}</td>
+                  <td>${esc(tx.note || '-')}</td>
+                  <td>${tx.created_at ? esc(new Date(tx.created_at).toLocaleString()) : '-'}</td>
+                </tr>`;
+            }).join('')
+          : `<tr><td colspan="6" class="muted">No wallet transactions yet.</td></tr>`;
+      }
     }
 
     const savedTd = localStorage.getItem('bp_td_key');
