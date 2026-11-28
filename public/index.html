@@ -661,6 +661,7 @@
           else { candles.push(bar); if (candles.length > TARGET_CANDLES) candles.shift(); }
           candleSeries.update(bar);
           renderPriceHeader();
+          renderTrades();
         };
       } else {
         metalPollTimer = setInterval(async () => {
@@ -683,6 +684,7 @@
               candleSeries.update(last);
             }
             renderPriceHeader();
+            renderTrades();
           } catch (_) {}
         }, 2000);
       }
@@ -894,14 +896,93 @@
       accDd.textContent = `${acc.max_drawdown_percent}%`;
     }
 
+    function getLiveSymbolPrice(symbol) {
+      const sym = String(symbol || '').toUpperCase();
+      if (sym.startsWith('BTC')) return Number(unifiedLivePrice.BTC ?? (activeAsset === 'BTC' ? candles[candles.length - 1]?.close : null));
+      if (sym.startsWith('XAU')) return Number(unifiedLivePrice.XAU ?? (activeAsset === 'XAU' ? candles[candles.length - 1]?.close : null));
+      if (sym.startsWith('XAG')) return Number(unifiedLivePrice.XAG ?? (activeAsset === 'XAG' ? candles[candles.length - 1]?.close : null));
+      return Number(candles[candles.length - 1]?.close);
+    }
+
+    function getContractMultiplier(symbol) {
+      const sym = String(symbol || '').toUpperCase();
+      if (sym.startsWith('XAU')) return 100;
+      if (sym.startsWith('XAG')) return 5000;
+      return 1;
+    }
+
+    function computeFloatingPnl(trade) {
+      const status = String(trade?.status || '').toLowerCase();
+      if (status !== 'open') {
+        const closedPnl = Number(trade?.pnl);
+        return {
+          value: Number.isFinite(closedPnl) ? closedPnl : null,
+          isOpen: false,
+          livePrice: null,
+          slTpNote: trade?.stop_loss || trade?.take_profit ? `${trade?.stop_loss ?? '-'} / ${trade?.take_profit ?? '-'}` : '-'
+        };
+      }
+
+      const livePx = getLiveSymbolPrice(trade.symbol);
+      const entryPx = Number(trade.entry_price);
+      const lots = Number(trade.lot_size) || 0;
+      const side = String(trade.side || '').toUpperCase();
+
+      if (!Number.isFinite(livePx) || livePx <= 0 || !Number.isFinite(entryPx) || entryPx <= 0) {
+        return {
+          value: Number.isFinite(Number(trade?.pnl)) ? Number(trade.pnl) : null,
+          isOpen: true,
+          livePrice: null,
+          slTpNote: `${trade.stop_loss ?? '-'} / ${trade.take_profit ?? '-'} (Waiting tick)`
+        };
+      }
+
+      const diff = side === 'SELL' ? (entryPx - livePx) : (livePx - entryPx);
+      const floating = diff * lots * getContractMultiplier(trade.symbol);
+
+      const sl = Number(trade.stop_loss);
+      const tp = Number(trade.take_profit);
+      let tag = 'Live';
+      if (Number.isFinite(sl) && sl > 0) {
+        const hitSl = side === 'BUY' ? livePx <= sl : livePx >= sl;
+        if (hitSl) tag = 'SL Hit';
+      }
+      if (Number.isFinite(tp) && tp > 0) {
+        const hitTp = side === 'BUY' ? livePx >= tp : livePx <= tp;
+        if (hitTp) tag = 'TP Hit';
+      }
+
+      return {
+        value: floating,
+        isOpen: true,
+        livePrice: livePx,
+        slTpNote: `${trade.stop_loss ?? '-'} / ${trade.take_profit ?? '-'} [${tag}]`
+      };
+    }
+
     function renderTrades() {
-      tradesBody.innerHTML = userTrades.map((t) => `
-        <tr>
-          <td>${t.id}</td><td>${esc(t.symbol)}</td><td>${esc(t.side)}</td><td>${t.lot_size}</td>
-          <td>${t.entry_price}</td><td>${t.stop_loss ?? '-'} / ${t.take_profit ?? '-'}</td>
-          <td>${esc(t.status)}</td><td>${t.pnl ?? '-'}</td>
-          <td>${t.status === 'open' ? `<button onclick="closeTrade(${t.id})">Close</button>` : '-'}</td>
-        </tr>`).join('');
+      tradesBody.innerHTML = (userTrades || []).map((t) => {
+        const info = computeFloatingPnl(t);
+        const val = info.value;
+        const cls = !Number.isFinite(val) ? 'flat' : val > 0 ? 'pos' : val < 0 ? 'neg' : 'flat';
+        const sign = Number.isFinite(val) && val > 0 ? '+' : '';
+        const pnlText = Number.isFinite(val)
+          ? `${sign}$${val.toFixed(2)}${info.isOpen && Number.isFinite(info.livePrice) ? ' @ ' + formatPrice(info.livePrice, String(t.symbol || '').slice(0, 3)) : ''}`
+          : (t.pnl ?? '-');
+
+        return `
+          <tr>
+            <td>${t.id}</td>
+            <td>${esc(t.symbol)}</td>
+            <td>${esc(t.side)}</td>
+            <td>${t.lot_size}</td>
+            <td>${t.entry_price}</td>
+            <td>${esc(info.slTpNote)}</td>
+            <td>${esc(t.status)}</td>
+            <td class="${cls}"><strong>${esc(pnlText)}</strong></td>
+            <td>${t.status === 'open' ? `<button onclick="closeTrade(${t.id})">Close</button>` : '-'}</td>
+          </tr>`;
+      }).join('');
     }
 
     async function openTrade(side) {
