@@ -1622,11 +1622,6 @@ app.post("/api/my/winner-claims/:id/submit-upi", authRequired, async (req, res) 
     res.status(500).json({ error: err.message });
   }
 });
-    res.json({ ok: true, status: decision });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
 
 app.post("/api/admin/coupons", authRequired, adminRequired, async (req, res) => {
   try {
