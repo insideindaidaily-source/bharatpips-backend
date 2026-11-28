@@ -645,104 +645,104 @@
     </section>
                     
   
+
 <section id="sec-settings" class="section-view">
-  <div style="display:flex;flex-direction:column;gap:16px;max-width:1080px;">
-    <!-- Top Prop-Firm Trader Card -->
-    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;border-radius:16px;background:linear-gradient(135deg,#0d1424 0%,#10192d 55%,#090e1a 100%);border:1px solid #1e2d47;box-shadow:0 12px 28px rgba(0,0,0,0.35);">
-      <div style="display:flex;align-items:center;gap:15px;">
-        <div id="bpSetAvatar" style="width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,#0ea5e9,#2563eb);color:#fff;font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(37,99,235,0.35);">BP</div>
+  <div style="display:flex;flex-direction:column;gap:16px;max-width:980px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="width:4px;height:24px;border-radius:4px;background:#2563eb;display:inline-block;"></span>
+        <h2 style="margin:0;font-size:21px;font-weight:800;color:#f8fafc;">Account Settings</h2>
+      </div>
+      <div style="font-size:12px;color:#94a3b8;">
+        Trader ID: <strong id="bpUserCode" style="color:#38bdf8;">--</strong>
+        <button type="button" onclick="bpCopyTraderId()" style="margin-left:6px;padding:3px 9px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-size:11px;font-weight:600;cursor:pointer;">Copy</button>
+      </div>
+    </div>
+
+    <!-- 3 Tabs: Profile | Security | Billing -->
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button id="bpSetTabBtn-profile" type="button" onclick="bpSwitchSettingsTab('profile')" style="padding:8px 16px;border-radius:10px;border:1.5px solid #2563eb;background:rgba(37,99,235,0.16);color:#f8fafc;font-weight:700;font-size:12.5px;cursor:pointer;">Profile</button>
+      <button id="bpSetTabBtn-security" type="button" onclick="bpSwitchSettingsTab('security')" style="padding:8px 16px;border-radius:10px;border:1px solid #263244;background:#0c111b;color:#cbd5e1;font-weight:600;font-size:12.5px;cursor:pointer;">Security</button>
+      <button id="bpSetTabBtn-billing" type="button" onclick="bpSwitchSettingsTab('billing')" style="padding:8px 16px;border-radius:10px;border:1px solid #263244;background:#0c111b;color:#cbd5e1;font-weight:600;font-size:12.5px;cursor:pointer;">Billing</button>
+    </div>
+
+    <!-- TAB 1: PROFILE -->
+    <div id="bpSetPane-profile" style="padding:20px;border-radius:14px;background:#0c111b;border:1px solid #1e293b;display:flex;flex-direction:column;gap:14px;">
+      <div>
+        <div style="font-size:16px;font-weight:800;color:#f8fafc;">Personal Information</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Manage your profile details</div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:14px;padding:14px;border-radius:12px;background:#080c14;border:1px solid #1b2536;">
+        <div id="bpSetAvatar" style="width:58px;height:58px;border-radius:50%;background:#1e293b;border:1px solid #334155;color:#f8fafc;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center;">DP</div>
         <div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <h2 id="bpSetTitleName" style="margin:0;font-size:20px;font-weight:800;color:#f8fafc;letter-spacing:-0.2px;">BharatPips Trader</h2>
-            <span id="bpUserStatus" style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(34,197,94,0.14);color:#4ade80;border:1px solid rgba(34,197,94,0.32);">Logged Out</span>
-            <span style="padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(56,189,248,0.12);color:#38bdf8;border:1px solid rgba(56,189,248,0.28);">PROP ACCOUNT</span>
-          </div>
-          <div id="bpUserEmail" style="font-size:12.5px;color:#94a3b8;margin-top:4px;">--</div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;">
-            <span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:8px;background:#070b14;border:1px solid #243247;font-size:12px;color:#cbd5e1;">
-              <span>Trader ID:</span>
-              <strong id="bpUserCode" style="color:#38bdf8;letter-spacing:0.5px;">--</strong>
-            </span>
-            <button type="button" onclick="bpCopyTraderId()" style="padding:5px 11px;border-radius:8px;border:1px solid #2d3d54;background:#152033;color:#f8fafc;font-size:11.5px;font-weight:600;cursor:pointer;">Copy ID</button>
-          </div>
+          <div id="bpSetHeroName" style="font-size:15px;font-weight:800;color:#f8fafc;">BharatPips Trader</div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Profile Photo • Supports JPG, PNG</div>
         </div>
       </div>
 
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <button id="bpShowAuthBtn" type="button" style="padding:10px 15px;border-radius:10px;border:1px solid #2d3d54;background:#121b2b;color:#f8fafc;font-size:12.5px;font-weight:600;cursor:pointer;">Login / Reset Password</button>
-        <button id="bpLogoutBtn" type="button" style="padding:10px 15px;border-radius:10px;border:0;background:#dc2626;color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;display:none;">Sign Out</button>
+      <div style="padding:10px 14px;border-radius:10px;background:rgba(37,99,235,0.12);border:1px solid rgba(59,130,246,0.28);color:#93c5fd;font-size:12px;font-weight:600;">
+        Name and email are locked after verification for security reasons.
       </div>
-    </div>
 
-    <!-- Main 2-Column Settings Grid -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;">
-      <!-- Profile & Payout Settings -->
-      <div style="padding:18px;border-radius:14px;background:#0b101b;border:1px solid #1d293b;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-          <strong style="font-size:14.5px;color:#f8fafc;">Trader Profile & Payout</strong>
-          <span style="font-size:11px;color:#94a3b8;">Account Info</span>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">FULL NAME (VERIFIED)</label>
+          <input id="bpSetFullNameLocked" class="inp-dark" type="text" readonly value="--" style="opacity:0.75;cursor:not-allowed;" />
         </div>
-        <div style="font-size:12px;color:#64748b;margin-bottom:14px;">Keep your contact details and default payout UPI ready.</div>
-
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <div>
-            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Full Name</label>
-            <input id="bpSetFullName" class="inp-dark" type="text" placeholder="Enter full name" />
-          </div>
-          <div>
-            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Phone / WhatsApp</label>
-            <input id="bpSetPhone" class="inp-dark" type="text" placeholder="+91 XXXXX XXXXX" />
-          </div>
-          <div>
-            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Default Payout UPI ID</label>
-            <input id="bpSetUpi" class="inp-dark" type="text" placeholder="trader@upi" />
-          </div>
-          <button type="button" class="btn-buy" style="margin-top:4px;" onclick="bpSaveProfileSet()">Save Profile</button>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">EMAIL ADDRESS (LOCKED)</label>
+          <input id="bpUserEmailLocked" class="inp-dark" type="text" readonly value="--" style="opacity:0.75;cursor:not-allowed;" />
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">DISPLAY NAME</label>
+          <input id="bpSetDisplayName" class="inp-dark" type="text" placeholder="How you want to be called" />
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">PHONE NUMBER</label>
+          <input id="bpSetPhone" class="inp-dark" type="text" placeholder="+91 98765 43210" />
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">COUNTRY</label>
+          <input id="bpSetCountry" class="inp-dark" type="text" value="IN" placeholder="IN" />
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">PINCODE / ZIP CODE</label>
+          <input id="bpSetPincode" class="inp-dark" type="text" placeholder="380001" />
         </div>
       </div>
 
-      <!-- Trading & Security Settings -->
-      <div style="padding:18px;border-radius:14px;background:#0b101b;border:1px solid #1d293b;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-          <strong style="font-size:14.5px;color:#f8fafc;">Trading & Security</strong>
-          <span style="font-size:11px;color:#4ade80;">OTP Protected</span>
-        </div>
-        <div style="font-size:12px;color:#64748b;margin-bottom:14px;">Default chart symbol, timeframe, and account access controls.</div>
+      <div>
+        <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">ADDRESS</label>
+        <input id="bpSetAddress" class="inp-dark" type="text" placeholder="Your full address" />
+      </div>
 
-        <div style="display:flex;flex-direction:column;gap:10px;">
-          <div>
-            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Default Market Symbol</label>
-            <select id="bpSetAsset" class="inp-dark">
-              <option value="BTCUSD">BTC / USD</option>
-              <option value="XAUUSD">GOLD (XAU / USD)</option>
-              <option value="XAGUSD">SILVER (XAG / USD)</option>
-            </select>
-          </div>
-          <div>
-            <label style="display:block;font-size:11.5px;color:#94a3b8;margin-bottom:4px;">Default Timeframe</label>
-            <select id="bpSetTf" class="inp-dark">
-              <option value="1m">1 Minute (1m)</option>
-              <option value="5m">5 Minutes (5m)</option>
-              <option value="15m">15 Minutes (15m)</option>
-              <option value="1h">1 Hour (1h)</option>
-              <option value="1d">1 Day (1d)</option>
-            </select>
-          </div>
-
-          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:10px;background:#070b14;border:1px solid #1c2738;font-size:12px;">
-            <div>
-              <div style="font-weight:700;color:#e2e8f0;">Email OTP & Password Reset</div>
-              <div style="font-size:11px;color:#64748b;">Verify or update credentials anytime</div>
-            </div>
-            <button type="button" class="tool-btn" onclick="document.getElementById('bpShowAuthBtn')?.click()">Manage</button>
-          </div>
-
-          <button type="button" class="tool-btn" onclick="bpSaveTerminalSet()">Apply Preferences</button>
-        </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+        <button type="button" onclick="bpSaveProfileDetails()" style="padding:10px 18px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Save Changes</button>
       </div>
     </div>
 
-    <div id="bpSetFeedback" style="font-size:12.5px;font-weight:600;color:#4ade80;min-height:18px;"></div>
+    <!-- TAB 2: SECURITY -->
+    <div id="bpSetPane-security" style="display:none;padding:20px;border-radius:14px;background:#0c111b;border:1px solid #1e293b;flex-direction:column;gap:12px;">
+      <div style="font-size:16px;font-weight:800;color:#f8fafc;">Account Security & Session</div>
+      <div style="font-size:12px;color:#94a3b8;">Status: <strong id="bpUserStatus" style="color:#4ade80;">Logged Out</strong> • Email: <span id="bpUserEmail">--</span></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;">
+        <button id="bpShowAuthBtn" type="button" style="padding:10px 15px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:600;font-size:12.5px;cursor:pointer;">Open Login / Reset Password</button>
+        <button id="bpLogoutBtn" type="button" style="padding:10px 15px;border-radius:10px;border:0;background:#dc2626;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;display:none;">Logout</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: BILLING -->
+    <div id="bpSetPane-billing" style="display:none;padding:20px;border-radius:14px;background:#0c111b;border:1px solid #1e293b;flex-direction:column;gap:12px;">
+      <div style="font-size:16px;font-weight:800;color:#f8fafc;">Payout & Billing Preferences</div>
+      <div style="font-size:12px;color:#94a3b8;">Set your default UPI ID for profit withdrawals and competition claims.</div>
+      <input id="bpSetDefaultUpi" class="inp-dark" type="text" placeholder="yourname@upi" />
+      <div>
+        <button type="button" onclick="bpSaveProfileDetails()" style="padding:10px 18px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Save Billing Info</button>
+      </div>
+    </div>
+
+    <div id="bpSetStatusMsg" style="font-size:12.5px;font-weight:600;color:#4ade80;min-height:18px;"></div>
   </div>
 </section>
 </main>
@@ -2600,6 +2600,119 @@
         if (titleEl) titleEl.textContent = display;
         if (avEl) avEl.textContent = initials(display);
         if (nameInp && !nameInp.value) nameInp.value = display;
+        if (loBtn) loBtn.style.display = "inline-block";
+      }
+    } catch (_) {}
+  };
+
+  setInterval(window.bpSyncSettingsUI, 6000);
+  window.bpSyncSettingsUI();
+})();
+</script>
+<script>
+(function () {
+  function setMsg(txt, ok) {
+    var el = document.getElementById("bpSetStatusMsg");
+    if (!el) return;
+    el.style.color = ok === false ? "#f87171" : "#4ade80";
+    el.textContent = txt || "";
+  }
+
+  function initials(str) {
+    var parts = String(str || "").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "BP";
+    return parts.length === 1 ? parts[0].slice(0, 2).toUpperCase() : (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  window.bpSwitchSettingsTab = function (tab) {
+    ["profile", "security", "billing"].forEach(function (t) {
+      var pane = document.getElementById("bpSetPane-" + t);
+      var btn = document.getElementById("bpSetTabBtn-" + t);
+      var active = t === tab;
+      if (pane) pane.style.display = active ? "flex" : "none";
+      if (btn) {
+        btn.style.border = active ? "1.5px solid #2563eb" : "1px solid #263244";
+        btn.style.background = active ? "rgba(37,99,235,0.16)" : "#0c111b";
+        btn.style.color = active ? "#f8fafc" : "#cbd5e1";
+      }
+    });
+  };
+
+  window.bpCopyTraderId = function () {
+    var code = (document.getElementById("bpUserCode") && document.getElementById("bpUserCode").textContent) || "";
+    if (!code || code === "--") return setMsg("Trader ID not available yet.", false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).catch(function () {});
+    }
+    setMsg("Copied Trader ID: " + code, true);
+  };
+
+  window.bpSaveProfileDetails = function () {
+    var payload = {
+      displayName: (document.getElementById("bpSetDisplayName") && document.getElementById("bpSetDisplayName").value.trim()) || "",
+      phone: (document.getElementById("bpSetPhone") && document.getElementById("bpSetPhone").value.trim()) || "",
+      country: (document.getElementById("bpSetCountry") && document.getElementById("bpSetCountry").value.trim()) || "IN",
+      pincode: (document.getElementById("bpSetPincode") && document.getElementById("bpSetPincode").value.trim()) || "",
+      address: (document.getElementById("bpSetAddress") && document.getElementById("bpSetAddress").value.trim()) || "",
+      upi: (document.getElementById("bpSetDefaultUpi") && document.getElementById("bpSetDefaultUpi").value.trim()) || ""
+    };
+    localStorage.setItem("bp_account_profile_v2", JSON.stringify(payload));
+    if (payload.displayName) {
+      var h = document.getElementById("bpSetHeroName");
+      var av = document.getElementById("bpSetAvatar");
+      if (h) h.textContent = payload.displayName;
+      if (av) av.textContent = initials(payload.displayName);
+    }
+    if (payload.upi && document.getElementById("bpPayUpi") && !document.getElementById("bpPayUpi").value) {
+      document.getElementById("bpPayUpi").value = payload.upi;
+    }
+    setMsg("Changes saved.", true);
+  };
+
+  window.bpSyncSettingsUI = async function () {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem("bp_account_profile_v2") || "{}"); } catch (_) {}
+    if (saved.displayName && document.getElementById("bpSetDisplayName") && !document.getElementById("bpSetDisplayName").value) {
+      document.getElementById("bpSetDisplayName").value = saved.displayName;
+    }
+    if (saved.phone && document.getElementById("bpSetPhone") && !document.getElementById("bpSetPhone").value) {
+      document.getElementById("bpSetPhone").value = saved.phone;
+    }
+    if (saved.country && document.getElementById("bpSetCountry") && !document.getElementById("bpSetCountry").value) {
+      document.getElementById("bpSetCountry").value = saved.country;
+    }
+    if (saved.pincode && document.getElementById("bpSetPincode") && !document.getElementById("bpSetPincode").value) {
+      document.getElementById("bpSetPincode").value = saved.pincode;
+    }
+    if (saved.address && document.getElementById("bpSetAddress") && !document.getElementById("bpSetAddress").value) {
+      document.getElementById("bpSetAddress").value = saved.address;
+    }
+    if (saved.upi && document.getElementById("bpSetDefaultUpi") && !document.getElementById("bpSetDefaultUpi").value) {
+      document.getElementById("bpSetDefaultUpi").value = saved.upi;
+    }
+
+    var tok = localStorage.getItem("bp_token") || "";
+    var loBtn = document.getElementById("bpLogoutBtn");
+    var stEl = document.getElementById("bpUserStatus");
+    if (!tok) {
+      if (stEl) stEl.textContent = "Logged Out";
+      if (loBtn) loBtn.style.display = "none";
+      return;
+    }
+
+    try {
+      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.user) {
+        var realName = d.user.full_name || d.user.name || "BharatPips Trader";
+        var showName = saved.displayName || realName;
+        if (stEl) stEl.textContent = "Logged In";
+        if (document.getElementById("bpUserCode")) document.getElementById("bpUserCode").textContent = d.user.user_code || ("#" + d.user.id);
+        if (document.getElementById("bpUserEmail")) document.getElementById("bpUserEmail").textContent = d.user.email || "--";
+        if (document.getElementById("bpUserEmailLocked")) document.getElementById("bpUserEmailLocked").value = d.user.email || "--";
+        if (document.getElementById("bpSetFullNameLocked")) document.getElementById("bpSetFullNameLocked").value = realName;
+        if (document.getElementById("bpSetHeroName")) document.getElementById("bpSetHeroName").textContent = showName;
+        if (document.getElementById("bpSetAvatar")) document.getElementById("bpSetAvatar").textContent = initials(showName);
         if (loBtn) loBtn.style.display = "inline-block";
       }
     } catch (_) {}
