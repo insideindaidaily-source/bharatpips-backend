@@ -579,20 +579,64 @@
         </div>
       </div>
     </section>
-        <section id="sec-settings" class="section-view">
+                <section id="sec-settings" class="section-view">
       <div class="card">
-        <h2>Account & Settings</h2>
-        <p class="muted" id="settingsAuthHint">Manage your BharatPips account, ID, and session.</p>
+        <div class="row-between">
+          <div>
+            <h2>Account & Settings</h2>
+            <p class="muted" id="settingsAuthHint">Manage your BharatPips profile, ID, trading preferences, and session.</p>
+          </div>
+          <button type="button" class="tool-btn" onclick="refreshSettingsPanel()">Refresh</button>
+        </div>
+
         <div id="bpUserProfileBox" style="margin-top:12px;padding:12px;border-radius:10px;background:#0b0f17;border:1px solid #232c3d;">
-          <div><strong>Status:</strong> <span id="bpUserStatus">Logged Out</span></div>
-          <div style="margin-top:4px;"><strong>User ID:</strong> <span id="bpUserCode">--</span></div>
-          <div style="margin-top:4px;"><strong>Name:</strong> <span id="bpUserName">--</span></div>
-          <div style="margin-top:4px;"><strong>Email:</strong> <span id="bpUserEmail">--</span></div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+            <div><strong>Status:</strong> <span id="bpUserStatus">Logged Out</span></div>
+            <div>
+              <strong>User ID:</strong> <span id="bpUserCode">--</span>
+              <button type="button" onclick="copyBpUserId()" style="margin-left:6px;padding:2px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:11px;cursor:pointer;">Copy</button>
+            </div>
+            <div><strong>Name:</strong> <span id="bpUserName">--</span></div>
+            <div><strong>Email:</strong> <span id="bpUserEmail">--</span></div>
+          </div>
+
           <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
             <button id="bpLogoutBtn" type="button" style="padding:8px 14px;border-radius:8px;border:0;background:#dc2626;color:#fff;font-weight:700;cursor:pointer;display:none;">Logout</button>
             <button id="bpShowAuthBtn" type="button" style="padding:8px 14px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;font-weight:600;cursor:pointer;">Open Login / Reset</button>
           </div>
         </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:14px;">
+          <div class="stat-box">
+            <strong>Profile Details</strong>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+              <input id="bpSetNameInp" class="inp-dark" type="text" placeholder="Display Name" />
+              <input id="bpSetPhoneInp" class="inp-dark" type="text" placeholder="Phone Number" />
+              <button type="button" class="btn-buy" onclick="saveProfilePreferences()">Save Profile</button>
+            </div>
+          </div>
+
+          <div class="stat-box">
+            <strong>Terminal & Notification Preferences</strong>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+              <select id="bpSetDefaultAsset" class="inp-dark">
+                <option value="BTCUSD">Default Pair: BTC / USD</option>
+                <option value="XAUUSD">Default Pair: GOLD (XAU/USD)</option>
+                <option value="XAGUSD">Default Pair: SILVER (XAG/USD)</option>
+              </select>
+              <select id="bpSetDefaultTf" class="inp-dark">
+                <option value="1m">Default Timeframe: 1m</option>
+                <option value="5m">Default Timeframe: 5m</option>
+                <option value="15m">Default Timeframe: 15m</option>
+                <option value="1h">Default Timeframe: 1h</option>
+                <option value="1d">Default Timeframe: 1d</option>
+              </select>
+              <button type="button" class="tool-btn" onclick="saveTerminalPreferences()">Save Preferences</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="bpSettingsMsg" class="muted" style="margin-top:10px;"></div>
       </div>
     </section>
   </main>
@@ -2361,6 +2405,94 @@
 
   setInterval(window.refreshOverviewCard, 6000);
   window.refreshOverviewCard();
+})();
+</script>
+<script>
+(function () {
+  function setSetMsg(t, ok) {
+    var el = document.getElementById("bpSettingsMsg");
+    if (!el) return;
+    el.style.color = ok === false ? "#f87171" : "#4ade80";
+    el.textContent = t || "";
+  }
+
+  window.copyBpUserId = function () {
+    var code = (document.getElementById("bpUserCode") && document.getElementById("bpUserCode").textContent) || "";
+    if (!code || code === "--") {
+      setSetMsg("No User ID available yet.", false);
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).catch(function () {});
+    }
+    setSetMsg("Copied User ID: " + code, true);
+  };
+
+  window.saveProfilePreferences = function () {
+    var n = (document.getElementById("bpSetNameInp") && document.getElementById("bpSetNameInp").value.trim()) || "";
+    var p = (document.getElementById("bpSetPhoneInp") && document.getElementById("bpSetPhoneInp").value.trim()) || "";
+    localStorage.setItem("bp_pref_profile", JSON.stringify({ name: n, phone: p }));
+    if (n && document.getElementById("bpUserName")) {
+      document.getElementById("bpUserName").textContent = n;
+    }
+    setSetMsg("Profile details saved.", true);
+  };
+
+  window.saveTerminalPreferences = function () {
+    var sym = (document.getElementById("bpSetDefaultAsset") && document.getElementById("bpSetDefaultAsset").value) || "BTCUSD";
+    var tf = (document.getElementById("bpSetDefaultTf") && document.getElementById("bpSetDefaultTf").value) || "1m";
+    localStorage.setItem("bp_pref_terminal", JSON.stringify({ asset: sym, tf: tf }));
+    if (typeof selectAsset === "function") selectAsset(sym);
+    if (typeof changeTimeframe === "function") changeTimeframe(tf);
+    setSetMsg("Saved terminal preferences (" + sym + " / " + tf + ").", true);
+  };
+
+  window.refreshSettingsPanel = async function () {
+    try {
+      var prof = JSON.parse(localStorage.getItem("bp_pref_profile") || "{}");
+      if (prof.name && document.getElementById("bpSetNameInp") && !document.getElementById("bpSetNameInp").value) {
+        document.getElementById("bpSetNameInp").value = prof.name;
+      }
+      if (prof.phone && document.getElementById("bpSetPhoneInp") && !document.getElementById("bpSetPhoneInp").value) {
+        document.getElementById("bpSetPhoneInp").value = prof.phone;
+      }
+      var term = JSON.parse(localStorage.getItem("bp_pref_terminal") || "{}");
+      if (term.asset && document.getElementById("bpSetDefaultAsset")) {
+        document.getElementById("bpSetDefaultAsset").value = term.asset;
+      }
+      if (term.tf && document.getElementById("bpSetDefaultTf")) {
+        document.getElementById("bpSetDefaultTf").value = term.tf;
+      }
+    } catch (_) {}
+
+    var tok = localStorage.getItem("bp_token") || "";
+    var stEl = document.getElementById("bpUserStatus");
+    var codeEl = document.getElementById("bpUserCode");
+    var nameEl = document.getElementById("bpUserName");
+    var mailEl = document.getElementById("bpUserEmail");
+    var loBtn = document.getElementById("bpLogoutBtn");
+
+    if (!tok) {
+      if (stEl) stEl.textContent = "Logged Out";
+      if (loBtn) loBtn.style.display = "none";
+      return;
+    }
+
+    try {
+      var r = await fetch("/api/auth/me", { headers: { Authorization: "Bearer " + tok } });
+      var d = await r.json().catch(function () { return {}; });
+      if (r.ok && d.user) {
+        if (stEl) stEl.textContent = "Logged In";
+        if (codeEl) codeEl.textContent = d.user.user_code || ("#" + d.user.id);
+        if (nameEl) nameEl.textContent = d.user.full_name || d.user.name || "--";
+        if (mailEl) mailEl.textContent = d.user.email || "--";
+        if (loBtn) loBtn.style.display = "inline-block";
+      }
+    } catch (_) {}
+  };
+
+  setInterval(window.refreshSettingsPanel, 6000);
+  window.refreshSettingsPanel();
 })();
 </script>
 </body>
