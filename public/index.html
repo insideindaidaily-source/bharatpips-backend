@@ -975,7 +975,7 @@
     }
 
     function stepZoom(delta) {
-      barPitch = Math.max(4, Math.min(34, barPitch + (delta < 0 ? 2 : -2)));
+      barPitch = Math.max(2, Math.min(38, +(barPitch + (delta < 0 ? 2 : -2)).toFixed(2)));
       renderMovableChart();
     }
 
@@ -1049,10 +1049,10 @@
 
         if (dragMode === "pan") {
           var dx = e.clientX - dragStartX;
-          rightOffsetBars = dragStartOffset - dx / barPitch;
+          rightOffsetBars = Math.max(-260, Math.min(25, dragStartOffset - dx / Math.max(2, barPitch)));
         } else if (dragMode === "yscale") {
           var dy = e.clientY - dragStartY;
-          priceScaleFactor = Math.max(0.3, Math.min(4, dragStartScale * (1 + dy / 180)));
+          priceScaleFactor = Math.max(0.25, Math.min(5, dragStartScale * (1 + dy / 180)));
         }
         renderMovableChart();
       });
@@ -1064,7 +1064,7 @@
 
       canvas.addEventListener("wheel", function (e) {
         e.preventDefault();
-        barPitch = Math.max(4, Math.min(34, barPitch + (e.deltaY < 0 ? 1.5 : -1.5)));
+        barPitch = Math.max(2, Math.min(38, +(barPitch + (e.deltaY < 0 ? 1.6 : -1.6)).toFixed(2)));
         renderMovableChart();
       }, { passive: false });
 
@@ -1078,7 +1078,7 @@
       canvas.addEventListener("touchmove", function (e) {
         if (dragMode !== "pan" || !e.touches[0]) return;
         var dx = e.touches[0].clientX - dragStartX;
-        rightOffsetBars = dragStartOffset - dx / barPitch;
+        rightOffsetBars = Math.max(-260, Math.min(25, dragStartOffset - dx / Math.max(2, barPitch)));
         renderMovableChart();
       }, { passive: true });
 
