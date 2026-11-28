@@ -647,7 +647,7 @@
   
 
 
-<section id="sec-settings" class="section-view">
+<section id="sec-settings" class="section-view active">
   <div style="display:flex;flex-direction:column;gap:16px;max-width:980px;">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
       <div style="display:flex;align-items:center;gap:10px;">
@@ -660,14 +660,12 @@
       </div>
     </div>
 
-    <!-- 3 Tabs: Profile | Security | Billing -->
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <button id="bpSetTabBtn-profile" type="button" onclick="bpSwitchSettingsTab('profile')" style="padding:8px 16px;border-radius:10px;border:1.5px solid #2563eb;background:rgba(37,99,235,0.16);color:#f8fafc;font-weight:700;font-size:12.5px;cursor:pointer;">Profile</button>
       <button id="bpSetTabBtn-security" type="button" onclick="bpSwitchSettingsTab('security')" style="padding:8px 16px;border-radius:10px;border:1px solid #263244;background:#0c111b;color:#cbd5e1;font-weight:600;font-size:12.5px;cursor:pointer;">Security</button>
       <button id="bpSetTabBtn-billing" type="button" onclick="bpSwitchSettingsTab('billing')" style="padding:8px 16px;border-radius:10px;border:1px solid #263244;background:#0c111b;color:#cbd5e1;font-weight:600;font-size:12.5px;cursor:pointer;">Billing</button>
     </div>
 
-    <!-- TAB 1: PROFILE -->
     <div id="bpSetPane-profile" style="padding:20px;border-radius:14px;background:#0c111b;border:1px solid #1e293b;display:flex;flex-direction:column;gap:14px;">
       <div>
         <div style="font-size:16px;font-weight:800;color:#f8fafc;">Personal Information</div>
@@ -688,42 +686,41 @@
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;">
         <div>
-          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">FULL NAME (VERIFIED)</label>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">FULL NAME (VERIFIED)</label>
           <input id="bpSetFullNameLocked" class="inp-dark" type="text" readonly value="--" style="opacity:0.75;cursor:not-allowed;" />
         </div>
         <div>
-          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">EMAIL ADDRESS (LOCKED)</label>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">EMAIL ADDRESS (LOCKED)</label>
           <input id="bpUserEmailLocked" class="inp-dark" type="text" readonly value="--" style="opacity:0.75;cursor:not-allowed;" />
         </div>
         <div>
-          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">DISPLAY NAME</label>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">DISPLAY NAME</label>
           <input id="bpSetDisplayName" class="inp-dark" type="text" placeholder="How you want to be called" />
         </div>
         <div>
-          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">PHONE NUMBER</label>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">PHONE NUMBER</label>
           <input id="bpSetPhone" class="inp-dark" type="text" placeholder="+91 98765 43210" />
         </div>
         <div>
-          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">COUNTRY</label>
-          <input id="bpSetCountry" class="inp-dark" type="text" value="IN" placeholder="IN" />
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">COUNTRY</label>
+          <input id="bpSetCountry" class="inp-dark" type="text" value="IN" />
         </div>
         <div>
-          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">PINCODE / ZIP CODE</label>
+          <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">PINCODE / ZIP CODE</label>
           <input id="bpSetPincode" class="inp-dark" type="text" placeholder="380001" />
         </div>
       </div>
 
       <div>
-        <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;letter-spacing:0.3px;">ADDRESS</label>
+        <label style="display:block;font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:5px;">ADDRESS</label>
         <input id="bpSetAddress" class="inp-dark" type="text" placeholder="Your full address" />
       </div>
 
-      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:4px;">
+      <div style="display:flex;justify-content:flex-end;">
         <button type="button" onclick="bpSaveProfileDetails()" style="padding:10px 18px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:700;font-size:13px;cursor:pointer;">Save Changes</button>
       </div>
     </div>
 
-    <!-- TAB 2: SECURITY -->
     <div id="bpSetPane-security" style="display:none;padding:20px;border-radius:14px;background:#0c111b;border:1px solid #1e293b;flex-direction:column;gap:12px;">
       <div style="font-size:16px;font-weight:800;color:#f8fafc;">Account Security & Session</div>
       <div style="font-size:12px;color:#94a3b8;">Status: <strong id="bpUserStatus" style="color:#4ade80;">Logged Out</strong> • Email: <span id="bpUserEmail">--</span></div>
@@ -733,7 +730,6 @@
       </div>
     </div>
 
-    <!-- TAB 3: BILLING -->
     <div id="bpSetPane-billing" style="display:none;padding:20px;border-radius:14px;background:#0c111b;border:1px solid #1e293b;flex-direction:column;gap:12px;">
       <div style="font-size:16px;font-weight:800;color:#f8fafc;">Payout & Billing Preferences</div>
       <div style="font-size:12px;color:#94a3b8;">Set your default UPI ID for profit withdrawals and competition claims.</div>
