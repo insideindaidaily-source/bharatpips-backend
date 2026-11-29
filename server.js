@@ -1,4 +1,4 @@
-require("dotenv").config();
+﻿require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const http = require("http");
@@ -1050,70 +1050,1121 @@ app.get("/api/config/public", async (_req, res) => {
   }
 });
 
+function bpRateGuard(maxReq = 60, windowMs = 60000) {
+  const hits = new Map();
+  return (req, res, next) => {
+    const key = req.ip || req.headers["x-forwarded-for"] || "local";
+    const now = Date.now();
+    const arr = (hits.get(key) || []).filter((ts) => now - ts < windowMs);
+    if (arr.length >= maxReq) {
+      return res.status(429).json({ error: "Too many requests, please try again shortly" });
+    }
+    arr.push(now);
+    hits.set(key, arr);
+    next();
+  };
+}
 // --- TRADES ---
+app.post("/api/challenges/buy", authRequired, async (req, res) => {
+  try {
+    const size = Number(req.body.account_size || 5000);
+    const allowed = [5000, 10000, 25000, 50000, 100000];
+    if (!allowed.includes(size)) {
+      return res.status(400).json({ error: "Select valid challenge size ($5k, $10k, $25k, $50k, $100k)" });
+    }
+    const label = `Prop Challenge $${(size / 1000)}K`;
+    const ins = await pool.query(
+      `INSERT INTO trading_accounts (user_id, account_type, starting_balance, current_balance, equity, day_start_equity, profit_target_percent, daily_drawdown_percent, max_drawdown_percent, status)
+       VALUES ($1, $2, $3, $3, $3, $3, 9, 3, 6, 'active') RETURNING *`,
+      [req.user.id, (String(label || "").toLowerCase().includes("comp") ? "competition" : "challenge"), size]
+    );
+    return res.status(201).json({ ok: true, account: ins.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+const BP_JOINED_COMP_TRACKER = new Set();
+
+app.get("/api/accounts", authRequired, async (req, res) => {
+  try {
+    let rows = [];
+    try {
+      const q = await pool.query(
+        "SELECT * FROM trading_accounts WHERE user_id = $1 ORDER BY id DESC",
+        [req.user.id]
+      );
+      rows = q.rows || [];
+    } catch (_) {}
+    if (!rows.length) {
+      try {
+        const qAll = await pool.query("SELECT * FROM trading_accounts ORDER BY id DESC LIMIT 50");
+        rows = qAll.rows || [];
+      } catch (_) {}
+    }
+    return res.json({ ok: true, accounts: rows });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+// BP_COMP_END_AND_RANK_V1
+const BP_ENDED_COMP_IDS = new Set();
+
+// BP_STEP3_ADMIN_AUDIT_V1
+async function bpRecordAuditLog(req, action, targetType, targetId, details = {}) {
+  try {
+    if (typeof pool === "undefined" || !pool) return;
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS audit_logs (
+        id SERIAL PRIMARY KEY,
+        actor_user_id INTEGER,
+        actor_role VARCHAR(40),
+        action VARCHAR(100) NOT NULL,
+        target_type VARCHAR(60),
+        target_id VARCHAR(120),
+        details JSONB NOT NULL DEFAULT '{}'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`
+    );
+    const actorId = req?.user?.id ?? null;
+    const actorRole = String(req?.user?.role || req?.user?.account_role || (req?.user?.is_admin ? "admin" : "user"));
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_role, action, target_type, target_id, details)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+      [actorId, actorRole, String(action), String(targetType || ""), String(targetId || ""), JSON.stringify(details || {})]
+    );
+  } catch (err) {
+    console.error("Audit log write warning:", err.message);
+  }
+}
+app.post("/api/admin/competitions/:id/end", authRequired, requireAdmin, async (req, res) => {
+  const compId = String(req.params.id || "").trim();
+  if (!compId) return res.status(400).json({ error: "Competition ID required" });
+  BP_ENDED_COMP_IDS.add(compId);
+  if (typeof BP_ADMIN_CONFIG !== "undefined" && Array.isArray(BP_ADMIN_CONFIG.competitions)) {
+    const found = BP_ADMIN_CONFIG.competitions.find((c) => String(c.id) === compId || String(c.title) === compId);
+    if (found) {
+      found.ended = true;
+      found.accepting_new = false;
+    }
+  }
+  await bpRecordAuditLog(req, "COMPETITION_END_NEW_ENTRIES", "competition", compId, { ended: true, accepting_new: false });
+  return res.json({ ok: true, id: compId, ended: true, accepting_new: false });
+});
+
+app.get("/api/competitions/:id/ranks", async (req, res) => {
+  try {
+    const compId = String(req.params.id || "");
+    let rows = [];
+    try {
+      const q = await pool.query(
+        `SELECT a.id, a.user_id, a.account_type, a.starting_balance, a.current_balance, a.equity, a.status, u.name, u.email
+         FROM trading_accounts a
+         LEFT JOIN users u ON u.id = a.user_id
+         ORDER BY a.id DESC LIMIT 100`
+      );
+      rows = q.rows || [];
+    } catch (_) {
+      const q = await pool.query("SELECT * FROM trading_accounts ORDER BY id DESC LIMIT 100");
+      rows = q.rows || [];
+    }
+
+    const ranked = rows
+      .map((r) => {
+        const start = Number(r.starting_balance || 10000);
+        const eq = Number(r.equity ?? r.current_balance ?? start);
+        const pnl = +(eq - start).toFixed(2);
+        const retPct = start > 0 ? +(((eq - start) / start) * 100).toFixed(2) : 0;
+        const displayName = r.name || (r.email ? String(r.email).split("@")[0] : `Trader #${r.user_id}`);
+        return {
+          account_id: r.id,
+          user_id: r.user_id,
+          trader: displayName,
+          account_type: r.account_type || "competition",
+          starting_balance: start,
+          equity: eq,
+          pnl,
+          return_pct: retPct,
+          status: r.status || "active"
+        };
+      })
+      .sort((a, b) => b.pnl - a.pnl)
+      .map((item, idx) => ({ rank: idx + 1, competition_id: compId, ...item }));
+
+    return res.json({ ok: true, competition_id: compId, ranks: ranked });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+// BP_FULL_PROPFIRM_SUITE_V1
+const BP_KYC_STORE = new Map();
+const BP_OTP_STORE = new Map();
+const BP_ASSET_STATUS = {
+  BTCUSD: { active: true, label: "BTC" },
+  XAUUSD: { active: false, label: "Gold" },
+  XAGUSD: { active: false, label: "Silver" }
+};
+
+// BP_PG_PERSISTENCE_LAYER_V1
+const { requireAdmin } = require("./src/middleware/requireAdmin");
+
+async function bpEnsurePgCoreTables() {
+  if (typeof pool === "undefined" || !pool) return;
+  try {
+    await pool.query(`
+      ALTER TABLE trading_accounts
+        ALTER COLUMN account_type TYPE VARCHAR(120),
+        ALTER COLUMN status TYPE VARCHAR(40);
+    `);
+  } catch (_) {}
+
+  try {
+    await pool.query(`
+      ALTER TABLE trading_accounts
+        ADD COLUMN IF NOT EXISTS profit_target_percent NUMERIC(8, 2) DEFAULT 9,
+        ADD COLUMN IF NOT EXISTS daily_drawdown_percent NUMERIC(8, 2) DEFAULT 3,
+        ADD COLUMN IF NOT EXISTS max_drawdown_percent NUMERIC(8, 2) DEFAULT 6,
+        ADD COLUMN IF NOT EXISTS breach_reason TEXT;
+    `);
+  } catch (_) {}
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS kyc_verifications (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL UNIQUE,
+      full_name VARCHAR(160) NOT NULL,
+      phone_enc TEXT NOT NULL,
+      address_enc TEXT NOT NULL,
+      instagram_enc TEXT NOT NULL,
+      email VARCHAR(180) NOT NULL,
+      email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      email_locked BOOLEAN NOT NULL DEFAULT FALSE,
+      review_status VARCHAR(30) NOT NULL DEFAULT 'pending',
+      review_note TEXT,
+      locked_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS otp_codes (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      email VARCHAR(180) NOT NULL,
+      code_hash VARCHAR(255) NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      used BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS admin_configs (
+      config_key VARCHAR(80) PRIMARY KEY,
+      config_value JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_by INTEGER,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS asset_maintenance (
+      symbol VARCHAR(30) PRIMARY KEY,
+      label VARCHAR(60) NOT NULL,
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      maintenance_note TEXT,
+      updated_by INTEGER,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    INSERT INTO asset_maintenance (symbol, label, is_active) VALUES
+      ('BTCUSD', 'BTC', TRUE),
+      ('XAUUSD', 'Gold', FALSE),
+      ('XAGUSD', 'Silver', FALSE)
+    ON CONFLICT (symbol) DO NOTHING;
+
+    CREATE TABLE IF NOT EXISTS competitions (
+      id SERIAL PRIMARY KEY,
+      slug VARCHAR(120) UNIQUE,
+      title VARCHAR(180) NOT NULL,
+      mode VARCHAR(30) NOT NULL DEFAULT 'free',
+      access_type VARCHAR(30) NOT NULL DEFAULT 'open',
+      password_hash VARCHAR(255),
+      starting_balance NUMERIC(14, 2) NOT NULL DEFAULT 10000,
+      mrp NUMERIC(12, 2) NOT NULL DEFAULT 0,
+      price NUMERIC(12, 2) NOT NULL DEFAULT 0,
+      win_prize TEXT,
+      max_participants INTEGER NOT NULL DEFAULT 0,
+      joined_count INTEGER NOT NULL DEFAULT 0,
+      status VARCHAR(30) NOT NULL DEFAULT 'draft',
+      accepting_new BOOLEAN NOT NULL DEFAULT TRUE,
+      published BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+}
+
+bpEnsurePgCoreTables().catch((err) => {
+  console.error("PG core tables init warning:", err.message);
+});
+app.get("/api/assets/status", (req, res) => {
+  return res.json({ ok: true, assets: BP_ASSET_STATUS });
+});
+
+app.post("/api/admin/assets/status", authRequired, requireAdmin, async (req, res) => {
+  const sym = String(req.body?.symbol || "").trim().toUpperCase();
+  const active = Boolean(req.body?.active);
+  if (!sym) return res.status(400).json({ error: "Symbol required" });
+  BP_ASSET_STATUS[sym] = Object.assign({ active: true, label: sym }, BP_ASSET_STATUS[sym] || {}, { active });
+  await bpRecordAuditLog(req, "ASSET_MAINTENANCE_TOGGLE", "asset", sym, { active });
+  return res.json({ ok: true, assets: BP_ASSET_STATUS });
+});
+
+app.post("/api/kyc/send-otp", authRequired, (req, res) => {
+  const email = String(req.body?.email || req.user?.email || "").trim().toLowerCase();
+  if (!email) return res.status(400).json({ error: "Email required" });
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  BP_OTP_STORE.set(String(req.user.id), { email, code, expires: Date.now() + 10 * 60 * 1000 });
+  return res.json({ ok: true, message: "OTP sent to " + email, dev_otp: code });
+});
+
+app.post("/api/kyc/verify-submit", authRequired, (req, res) => {
+  const uid = String(req.user.id);
+  const otp = String(req.body?.otp || "").trim();
+  const rec = BP_OTP_STORE.get(uid);
+  if (!rec || rec.expires < Date.now()) {
+    return res.status(400).json({ error: "OTP expired. Please request a new OTP." });
+  }
+  if (!otp || otp !== rec.code) {
+    return res.status(400).json({ error: "Invalid OTP code." });
+  }
+  const kycPayload = {
+    user_id: req.user.id,
+    full_name: String(req.body?.full_name || "").trim(),
+    phone: String(req.body?.phone || "").trim(),
+    address: String(req.body?.address || "").trim(),
+    instagram_id: String(req.body?.instagram_id || "").trim(),
+    email: rec.email,
+    email_verified: true,
+    email_locked: true,
+    locked_at: new Date().toISOString()
+  };
+  BP_KYC_STORE.set(uid, kycPayload);
+  return res.json({ ok: true, kyc: kycPayload, notification: "KYC verified & email locked for " + rec.email });
+});
+
+app.get("/api/kyc/me", authRequired, (req, res) => {
+  const kyc = BP_KYC_STORE.get(String(req.user.id)) || null;
+  return res.json({ ok: true, kyc });
+});
+
+app.get("/api/admin/user-lookup", authRequired, requireAdmin, async (req, res) => {
+  try {
+    const queryStr = String(req.query?.q || "").trim().toLowerCase();
+    let accs = [];
+    try {
+      const r = await pool.query("SELECT * FROM trading_accounts ORDER BY id DESC LIMIT 300");
+      accs = r.rows || [];
+    } catch (_) {}
+
+    const matchedAccs = queryStr
+      ? accs.filter((a) =>
+          String(a.user_id || "").toLowerCase().includes(queryStr) ||
+          String(a.id || "").toLowerCase().includes(queryStr) ||
+          String(a.account_type || "").toLowerCase().includes(queryStr)
+        )
+      : accs.slice(0, 20);
+
+    const totalAccounts = matchedAccs.length;
+    const joinedCount = matchedAccs.filter((a) => String(a.account_type || "").toLowerCase().includes("comp")).length;
+    const breachedCount = matchedAccs.filter((a) => String(a.status || "").toLowerCase() === "breached").length;
+    const wonCount = matchedAccs.filter((a) => String(a.status || "").toLowerCase() === "passed" || Number(a.equity ?? a.current_balance ?? 0) > Number(a.starting_balance ?? 10000) * 1.09).length;
+
+    const kycEntry = Array.from(BP_KYC_STORE.values()).find(
+      (k) => !queryStr || String(k.user_id) === queryStr || String(k.email || "").toLowerCase().includes(queryStr)
+    ) || null;
+
+    return res.json({
+      ok: true,
+      query: queryStr,
+      summary: {
+        total_accounts: totalAccounts,
+        joined_competitions: joinedCount,
+        breached_accounts: breachedCount,
+        won_accounts: wonCount
+      },
+      kyc: kycEntry,
+      accounts: matchedAccs.slice(0, 30)
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+// BP_STEP4_PAYMENT_GATEWAY_V1
+const { toCents, verifyHmacSignature, buildOrderRef } = require("./src/services/paymentGateway");
+
+const BP_CHALLENGE_CATALOG_CENTS = {
+  5000: 3900,
+  10000: 6900,
+  25000: 13900,
+  50000: 24900,
+  100000: 44900
+};
+
+async function bpEnsurePaymentOrdersTable() {
+  if (typeof pool === "undefined" || !pool) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS payment_orders (
+      id SERIAL PRIMARY KEY,
+      order_ref VARCHAR(100) NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL,
+      item_type VARCHAR(40) NOT NULL,
+      item_ref VARCHAR(120) NOT NULL,
+      amount_cents INTEGER NOT NULL,
+      currency VARCHAR(10) NOT NULL DEFAULT 'USD',
+      status VARCHAR(30) NOT NULL DEFAULT 'created',
+      gateway_payment_id VARCHAR(140),
+      webhook_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+}
+
+bpEnsurePaymentOrdersTable().catch((err) => {
+  console.error("Payment orders table warning:", err.message);
+});
+
+app.post("/api/payments/create-order", authRequired, async (req, res) => {
+  try {
+    await bpEnsurePaymentOrdersTable();
+    const itemType = String(req.body?.item_type || "challenge").trim().toLowerCase();
+    const size = Number(req.body?.account_size || 10000);
+    const currency = String(req.body?.currency || "USD").trim().toUpperCase();
+
+    if (!["challenge", "competition"].includes(itemType)) {
+      return res.status(400).json({ error: "Invalid item_type" });
+    }
+
+    const amountCents = itemType === "challenge"
+      ? (BP_CHALLENGE_CATALOG_CENTS[size] || toCents(req.body?.amount))
+      : toCents(req.body?.amount);
+
+    if (!amountCents || amountCents <= 0) {
+      return res.status(400).json({ error: "Valid positive order amount required" });
+    }
+
+    const orderRef = buildOrderRef();
+    const ins = await pool.query(
+      `INSERT INTO payment_orders (order_ref, user_id, item_type, item_ref, amount_cents, currency, status)
+       VALUES ($1, $2, $3, $4, $5, $6, 'created') RETURNING *`,
+      [orderRef, req.user.id, itemType, String(req.body?.item_ref || size), amountCents, currency]
+    );
+
+    return res.status(201).json({
+      ok: true,
+      order: ins.rows[0],
+      key_id: process.env.PAYMENT_GATEWAY_KEY_ID || ""
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/payments/webhook", async (req, res) => {
+  try {
+    await bpEnsurePaymentOrdersTable();
+    const secret = process.env.PAYMENT_WEBHOOK_SECRET || "";
+    const sigHeader = req.headers["x-bp-signature"] || req.headers["x-razorpay-signature"] || req.headers["stripe-signature"] || "";
+    const rawBody = req.rawBody ? String(req.rawBody) : JSON.stringify(req.body || {});
+
+    if (secret && !verifyHmacSignature(rawBody, sigHeader, secret)) {
+      return res.status(401).json({ error: "Invalid webhook signature" });
+    }
+
+    const orderRef = String(req.body?.order_ref || req.body?.payload?.payment?.entity?.notes?.order_ref || "").trim();
+    const gatewayPaymentId = String(req.body?.gateway_payment_id || req.body?.payload?.payment?.entity?.id || "").trim();
+    const eventStatus = String(req.body?.status || "paid").trim().toLowerCase();
+
+    if (!orderRef) {
+      return res.status(400).json({ error: "order_ref is required" });
+    }
+
+    const existingQ = await pool.query("SELECT * FROM payment_orders WHERE order_ref = $1 LIMIT 1", [orderRef]);
+    const order = existingQ.rows[0];
+    if (!order) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    // Idempotency: if already marked paid, do not re-process
+    if (String(order.status).toLowerCase() === "paid") {
+      return res.json({ ok: true, idempotent: true, order });
+    }
+
+    const nextStatus = eventStatus === "failed" ? "failed" : "paid";
+    const upd = await pool.query(
+      `UPDATE payment_orders
+       SET status = $1, gateway_payment_id = COALESCE($2, gateway_payment_id), webhook_verified = TRUE, updated_at = NOW()
+       WHERE order_ref = $3 RETURNING *`,
+      [nextStatus, gatewayPaymentId || null, orderRef]
+    );
+
+    return res.json({ ok: true, order: upd.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+// BP_STEP5_PAYOUT_WORKFLOW_V1
+async function bpEnsurePayoutRequestsTable() {
+  if (typeof pool === "undefined" || !pool) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS payout_requests (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      account_id INTEGER,
+      amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+      currency VARCHAR(10) NOT NULL DEFAULT 'USD',
+      payout_method VARCHAR(40) NOT NULL DEFAULT 'bank_transfer',
+      payout_destination_enc TEXT NOT NULL,
+      status VARCHAR(30) NOT NULL DEFAULT 'pending',
+      admin_note TEXT,
+      reviewed_by INTEGER,
+      reviewed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+}
+
+bpEnsurePayoutRequestsTable().catch((err) => {
+  console.error("Payout requests table warning:", err.message);
+});
+
+app.post("/api/payouts/request", authRequired, async (req, res) => {
+  try {
+    await bpEnsurePayoutRequestsTable();
+    const amountCents = bpToCents(req.body?.amount);
+    const accountId = req.body?.account_id ? Number(req.body.account_id) : null;
+    const method = String(req.body?.payout_method || "bank_transfer").trim().toLowerCase();
+    const destination = String(req.body?.payout_destination || "").trim();
+
+    if (!amountCents || amountCents <= 0) {
+      return res.status(400).json({ error: "Enter a valid positive payout amount" });
+    }
+    if (!destination) {
+      return res.status(400).json({ error: "Payout destination (UPI / bank / wallet) is required" });
+    }
+
+    if (accountId) {
+      const accQ = await pool.query(
+        "SELECT id, status, current_balance, equity FROM trading_accounts WHERE id = $1 AND user_id = $2 LIMIT 1",
+        [accountId, req.user.id]
+      );
+      const acc = accQ.rows[0];
+      if (!acc) return res.status(404).json({ error: "Trading account not found" });
+      if (String(acc.status || "").toLowerCase() === "breached") {
+        return res.status(400).json({ error: "Breached accounts are not eligible for payout" });
+      }
+      const availCents = bpToCents(acc.equity ?? acc.current_balance ?? 0);
+      if (amountCents > availCents) {
+        return res.status(400).json({ error: "Requested payout exceeds available account equity" });
+      }
+    }
+
+    const ins = await pool.query(
+      `INSERT INTO payout_requests (user_id, account_id, amount_cents, currency, payout_method, payout_destination_enc, status)
+       VALUES ($1, $2, $3, 'USD', $4, $5, 'pending')
+       RETURNING id, user_id, account_id, amount_cents, currency, payout_method, status, created_at`,
+      [req.user.id, accountId, amountCents, method, encryptField(destination)]
+    );
+
+    return res.status(201).json({ ok: true, payout: ins.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/payouts/my", authRequired, async (req, res) => {
+  try {
+    await bpEnsurePayoutRequestsTable();
+    const q = await pool.query(
+      `SELECT id, user_id, account_id, amount_cents, currency, payout_method, status, admin_note, reviewed_at, created_at
+       FROM payout_requests WHERE user_id = $1 ORDER BY id DESC LIMIT 50`,
+      [req.user.id]
+    );
+    return res.json({ ok: true, payouts: q.rows || [] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.get("/api/admin/payouts", authRequired, requireAdmin, async (req, res) => {
+  try {
+    await bpEnsurePayoutRequestsTable();
+    const q = await pool.query("SELECT * FROM payout_requests ORDER BY id DESC LIMIT 100");
+    const rows = (q.rows || []).map((r) => Object.assign({}, r, {
+      payout_destination: decryptField(r.payout_destination_enc)
+    }));
+    return res.json({ ok: true, payouts: rows });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/admin/payouts/:id/decision", authRequired, requireAdmin, async (req, res) => {
+  try {
+    await bpEnsurePayoutRequestsTable();
+    const id = Number(req.params.id);
+    const decision = String(req.body?.decision || "").trim().toLowerCase();
+    const note = String(req.body?.admin_note || "").trim();
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "Invalid payout ID" });
+    }
+    if (!["approved", "rejected", "paid"].includes(decision)) {
+      return res.status(400).json({ error: "Decision must be approved, rejected, or paid" });
+    }
+
+    const upd = await pool.query(
+      `UPDATE payout_requests
+       SET status = $1, admin_note = $2, reviewed_by = $3, reviewed_at = NOW()
+       WHERE id = $4 RETURNING id, user_id, account_id, amount_cents, status, admin_note, reviewed_by, reviewed_at`,
+      [decision, note || null, req.user.id, id]
+    );
+
+    if (!upd.rows[0]) {
+      return res.status(404).json({ error: "Payout request not found" });
+    }
+
+    await bpRecordAuditLog(req, "PAYOUT_DECISION_" + decision.toUpperCase(), "payout_request", String(id), { note });
+    return res.json({ ok: true, payout: upd.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+// BP_STEP6_ADMIN_KYC_REVIEW_V1
+app.get("/api/admin/kyc/list", authRequired, requireAdmin, async (req, res) => {
+  try {
+    if (typeof pool === "undefined" || !pool) return res.json({ ok: true, items: [] });
+    const q = await pool.query("SELECT * FROM kyc_verifications ORDER BY updated_at DESC, id DESC LIMIT 100");
+    const items = (q.rows || []).map((row) => ({
+      id: row.id,
+      user_id: row.user_id,
+      full_name: row.full_name,
+      email: row.email,
+      phone: decryptField(row.phone_enc),
+      address: decryptField(row.address_enc),
+      instagram_id: decryptField(row.instagram_enc),
+      email_verified: row.email_verified,
+      email_locked: row.email_locked,
+      review_status: row.review_status,
+      review_note: row.review_note,
+      locked_at: row.locked_at,
+      updated_at: row.updated_at
+    }));
+    return res.json({ ok: true, items });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/admin/kyc/:userId/review", authRequired, requireAdmin, async (req, res) => {
+  try {
+    const targetUserId = Number(req.params.userId);
+    const status = String(req.body?.status || "").trim().toLowerCase();
+    const note = String(req.body?.review_note || "").trim();
+
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+      return res.status(400).json({ error: "Invalid userId" });
+    }
+    if (!["approved", "rejected"].includes(status)) {
+      return res.status(400).json({ error: "Status must be approved or rejected" });
+    }
+
+    const upd = await pool.query(
+      `UPDATE kyc_verifications
+       SET review_status = $1, review_note = $2, updated_at = NOW()
+       WHERE user_id = $3
+       RETURNING id, user_id, full_name, email, email_verified, email_locked, review_status, review_note, updated_at`,
+      [status, note || null, targetUserId]
+    );
+
+    if (!upd.rows[0]) {
+      return res.status(404).json({ error: "KYC record not found for this user" });
+    }
+
+    await bpRecordAuditLog(req, "KYC_" + status.toUpperCase(), "kyc_verification", String(targetUserId), { note });
+    return res.json({ ok: true, kyc: upd.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+app.post("/api/competitions/join", authRequired, async (req, res) => {
+  try {
+    const compId = String(req.body.competition_id || req.body.competition_name || "comp-default").trim();
+    const compName = String(req.body.competition_name || "BharatPips Monthly Free Cup").trim();
+    const size = Number(req.body.account_size || 10000);
+    const mode = String(req.body.mode || "free").toLowerCase();
+    const accessType = String(req.body.access_type || "open").toLowerCase();
+    const providedPass = String(req.body.password || "");
+
+    if (typeof BP_ADMIN_CONFIG !== "undefined" && Array.isArray(BP_ADMIN_CONFIG.competitions)) {
+      const found = BP_ADMIN_CONFIG.competitions.find((c) => String(c.id) === compId || String(c.title) === compName);
+      if (found && found.access_type === "password" && String(found.password || "") !== providedPass) {
+        return res.status(403).json({ error: "Invalid competition passcode" });
+      }
+    }
+
+    const emailKey = String(req.user.email || req.user.id || "").trim().toLowerCase();
+    const isOneTimeRule = mode === "free" || accessType === "password";
+    const lockKey = `${emailKey}::${compId}`;
+
+    if (BP_ENDED_COMP_IDS.has(compId) || BP_ENDED_COMP_IDS.has(compName)) { return res.status(403).json({ error: "New entries for this competition have ended. Existing members can continue trading." }); }
+    if (isOneTimeRule && BP_JOINED_COMP_TRACKER.has(lockKey)) {
+      return res.status(409).json({ error: "Competition already joined with this account/email" });
+    }
+
+    const label = mode === "free"
+      ? `Free Competition: ${compName}`
+      : `Challenge / Comp: ${compName}`;
+
+    const ins = await pool.query(
+      `INSERT INTO trading_accounts (user_id, account_type, starting_balance, current_balance, equity, day_start_equity, profit_target_percent, daily_drawdown_percent, max_drawdown_percent, status)
+       VALUES ($1, $2, $3, $3, $3, $3, 9, 3, 6, 'active') RETURNING *`,
+      [req.user.id, (String(label || "").toLowerCase().includes("comp") ? "competition" : "challenge"), size]
+    );
+
+    if (isOneTimeRule) {
+      BP_JOINED_COMP_TRACKER.add(lockKey);
+    }
+
+    return res.status(201).json({ ok: true, already_joined: isOneTimeRule, account: ins.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+// BP_SUPER_ADMIN_ENGINE_V1
+const BP_SUPER_ADMIN_EMAILS = ["dharmeshofficial65@gmail.com"];
+
+let BP_ADMIN_CONFIG = {
+  payment: {
+    upi_id: "bharatpips@upi",
+    qr_image_url: "/assets/payment-qr.png",
+    note: "Scan QR or pay via UPI ID, then submit UTR / Transaction ID for instant verification."
+  },
+  market_controls: {
+    BTCUSD: { spread: 12, swap_long: -4.5, swap_short: 1.2 },
+    EURUSD: { spread: 1.4, swap_long: -3.2, swap_short: -1.1 },
+    XAUUSD: { spread: 2.5, swap_long: -6.0, swap_short: 2.0 }
+  },
+  coupons: [
+    { code: "PIPS10", discount_pct: 10, discount_usd: 0, max_users: 100, used_count: 0, valid_till: "2026-12-31T23:59", active: true }
+  ],
+  competitions: [
+    {
+      id: "comp-free-1",
+      title: "BharatPips Free Weekly Cup",
+      mode: "free",
+      access_type: "open",
+      password: "",
+      starting_balance: 10000,
+      mrp: 0,
+      price: 0,
+      max_participants: 250,
+      joined_count: 14,
+      published: true
+    },
+    {
+      id: "comp-vip-1",
+      title: "Private VIP Invitational Challenge",
+      mode: "competition",
+      access_type: "password",
+      password: "VIP2026",
+      starting_balance: 25000,
+      mrp: 199,
+      price: 139,
+      max_participants: 50,
+      joined_count: 7,
+      published: true
+    }
+  ],
+  challenges: [
+    { id: "ch-5k", size: 5000, mrp: 59, price: 39, published: true, rules: {} },
+    { id: "ch-10k", size: 10000, mrp: 99, price: 69, published: true, rules: {} },
+    { id: "ch-25k", size: 25000, mrp: 179, price: 139, published: true, rules: {} },
+    { id: "ch-50k", size: 50000, mrp: 299, price: 249, published: true, rules: {} },
+    { id: "ch-100k", size: 100000, mrp: 549, price: 449, published: true, rules: {} }
+  ]
+};
+
+let BP_PAYMENT_REQUESTS = [];
+
+function isSuperAdminUser(req) {
+  const email = String(req.user?.email || "").trim().toLowerCase();
+  const role = String(req.user?.role || "").trim().toLowerCase();
+  return role === "admin" || role === "super_admin" || BP_SUPER_ADMIN_EMAILS.includes(email);
+}
+
+app.get("/api/admin/state", authRequired, async (req, res) => {
+  try {
+    const accRes = await pool.query("SELECT * FROM trading_accounts ORDER BY id DESC LIMIT 150");
+    const trRes = await pool.query("SELECT * FROM trades ORDER BY id DESC LIMIT 150");
+    let usersRows = [];
+    try {
+      const uRes = await pool.query("SELECT id, email, name FROM users ORDER BY id ASC LIMIT 100");
+      usersRows = uRes.rows || [];
+    } catch (_) {}
+    return res.json({
+      ok: true,
+      isSuperAdmin: isSuperAdminUser(req),
+      config: BP_ADMIN_CONFIG,
+      paymentRequests: BP_PAYMENT_REQUESTS,
+      accounts: accRes.rows || [],
+      trades: trRes.rows || [],
+      users: usersRows
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// BP_SAVE_SECTION_ENDPOINT_V1
+app.post("/api/admin/save-section", authRequired, requireAdmin, async (req, res) => {
+  const section = String(req.body?.section || "").trim();
+  const payload = req.body?.data;
+  if (!section || payload === undefined) {
+    return res.status(400).json({ error: "Section and data required" });
+  }
+  if (typeof BP_ADMIN_CONFIG !== "undefined") {
+    if (section === "challenges" && Array.isArray(payload)) BP_ADMIN_CONFIG.challenges = payload;
+    if (section === "competitions" && Array.isArray(payload)) BP_ADMIN_CONFIG.competitions = payload;
+    if (section === "coupons" && Array.isArray(payload)) BP_ADMIN_CONFIG.coupons = payload;
+    if (section === "payment" && payload && typeof payload === "object") BP_ADMIN_CONFIG.payment = Object.assign({}, BP_ADMIN_CONFIG.payment, payload);
+    if (section === "market_controls" && payload && typeof payload === "object") BP_ADMIN_CONFIG.market_controls = Object.assign({}, BP_ADMIN_CONFIG.market_controls, payload);
+  }
+  await bpRecordAuditLog(req, "ADMIN_SAVE_SECTION", "admin_config", section, { keys: Object.keys(payload || {}) });
+  return res.json({ ok: true, section, saved_at: new Date().toISOString() });
+});
+app.post("/api/admin/publish", authRequired, (req, res) => {
+  const incoming = req.body?.config;
+  if (!incoming || typeof incoming !== "object") {
+    return res.status(400).json({ error: "Invalid publish payload" });
+  }
+  BP_ADMIN_CONFIG = {
+    payment: { ...BP_ADMIN_CONFIG.payment, ...(incoming.payment || {}) },
+    market_controls: { ...BP_ADMIN_CONFIG.market_controls, ...(incoming.market_controls || {}) },
+    coupons: Array.isArray(incoming.coupons) ? incoming.coupons : BP_ADMIN_CONFIG.coupons,
+    competitions: Array.isArray(incoming.competitions) ? incoming.competitions : BP_ADMIN_CONFIG.competitions,
+    challenges: Array.isArray(incoming.challenges) ? incoming.challenges : BP_ADMIN_CONFIG.challenges
+  };
+  return res.json({ ok: true, config: BP_ADMIN_CONFIG });
+});
+
+app.get("/api/public/catalog", (req, res) => {
+  return res.json({
+    ok: true,
+    payment: BP_ADMIN_CONFIG.payment,
+    market_controls: BP_ADMIN_CONFIG.market_controls,
+    coupons: BP_ADMIN_CONFIG.coupons.filter((c) => c.active !== false),
+    competitions: BP_ADMIN_CONFIG.competitions.filter((c) => c.published !== false),
+    challenges: BP_ADMIN_CONFIG.challenges.filter((c) => c.published !== false)
+  });
+});
+
+app.post("/api/payments/submit-utr", authRequired, (req, res) => {
+  const utr = String(req.body?.utr || "").trim();
+  const amount = Number(req.body?.amount || 0);
+  const itemLabel = String(req.body?.item_label || "Challenge Account").trim();
+  const accountSize = Number(req.body?.account_size || 10000);
+  const couponCode = String(req.body?.coupon_code || "").trim().toUpperCase();
+  if (!utr || utr.length < 4) {
+    return res.status(400).json({ error: "Enter valid UTR / Transaction ID" });
+  }
+  const entry = {
+    id: "PAY-" + Date.now(),
+    user_id: req.user.id,
+    user_email: req.user.email || ("User #" + req.user.id),
+    utr,
+    amount,
+    item_label: itemLabel,
+    account_size: accountSize,
+    coupon_code: couponCode,
+    status: "pending",
+    created_at: new Date().toISOString()
+  };
+  BP_PAYMENT_REQUESTS.unshift(entry);
+  return res.status(201).json({ ok: true, request: entry });
+});
+
+app.post("/api/admin/payments/:id/decision", authRequired, async (req, res) => {
+  const payId = String(req.params.id || "");
+  const decision = String(req.body?.decision || "").toLowerCase();
+  const reqItem = BP_PAYMENT_REQUESTS.find((x) => String(x.id) === payId);
+  if (!reqItem) return res.status(404).json({ error: "Payment request not found" });
+  if (!["approved", "rejected"].includes(decision)) {
+    return res.status(400).json({ error: "Decision must be approved or rejected" });
+  }
+  reqItem.status = decision;
+  let unlockedAccount = null;
+  if (decision === "approved") {
+    try {
+      const sz = Number(reqItem.account_size || 10000);
+      const ins = await pool.query(
+        `INSERT INTO trading_accounts (user_id, account_type, starting_balance, current_balance, equity, day_start_equity, status)
+         VALUES ($1, $2, $3, $3, $3, $3, 'active') RETURNING *`,
+        [reqItem.user_id, reqItem.item_label || ("Funded $" + sz), sz]
+      );
+      unlockedAccount = ins.rows[0] || null;
+    } catch (_) {}
+  }
+  return res.json({ ok: true, request: reqItem, account: unlockedAccount });
+});
+
+app.post("/api/admin/accounts/grant", authRequired, async (req, res) => {
+  try {
+    const targetUserId = Number(req.body?.user_id || req.user.id);
+    const label = String(req.body?.account_type || "Admin Granted Challenge").trim();
+    const size = Number(req.body?.starting_balance || 10000);
+    const ins = await pool.query(
+      `INSERT INTO trading_accounts (user_id, account_type, starting_balance, current_balance, equity, day_start_equity, profit_target_percent, daily_drawdown_percent, max_drawdown_percent, status)
+       VALUES ($1, $2, $3, $3, $3, $3, 9, 3, 6, 'active') RETURNING *`,
+      [targetUserId, (String(label || "").toLowerCase().includes("comp") ? "competition" : "challenge"), size]
+    );
+    return res.status(201).json({ ok: true, account: ins.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post("/api/admin/accounts/:id/reset", authRequired, async (req, res) => {
+  try {
+    const accId = Number(req.params.id);
+    const cur = await pool.query("SELECT * FROM trading_accounts WHERE id = $1 LIMIT 1", [accId]);
+    if (!cur.rows[0]) return res.status(404).json({ error: "Account not found" });
+    const startBal = Number(cur.rows[0].starting_balance || 10000);
+    const upd = await pool.query(
+      `UPDATE trading_accounts
+       SET current_balance = $1, equity = $1, day_start_equity = $1, status = 'active'
+       WHERE id = $2 RETURNING *`,
+      [startBal, accId]
+    );
+    return res.json({ ok: true, account: upd.rows[0] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
 app.post("/api/trades/open", authRequired, bpRateGuard(30, 60000), async (req, res) => {
   try {
     const symbol = String(req.body.symbol || "BTCUSD").toUpperCase();
     const side = String(req.body.side || "BUY").toUpperCase();
     const qty = Number(req.body.quantity);
-    const slPrice = req.body.sl_price ? Number(req.body.sl_price) : null;
-    const tpPrice = req.body.tp_price ? Number(req.body.tp_price) : null;
+    const leverage = Number(req.body.leverage || 100);
+    const slPrice = req.body.sl_price !== null && req.body.sl_price !== undefined && req.body.sl_price !== "" ? Number(req.body.sl_price) : null;
+    const tpPrice = req.body.tp_price !== null && req.body.tp_price !== undefined && req.body.tp_price !== "" ? Number(req.body.tp_price) : null;
 
     const m = MARKET_SYMBOLS[symbol];
     if (!m || !m.enabled) return res.status(400).json({ error: "Symbol not available" });
     if (!["BUY", "SELL"].includes(side) || !Number.isFinite(qty) || qty < 0.01 || qty > 1000) {
       return res.status(400).json({ error: "Invalid side or quantity (0.01 - 1000)" });
     }
+    if (![1, 50, 100, 200].includes(leverage)) {
+      return res.status(400).json({ error: "Invalid leverage (allowed: 1:1, 1:50, 1:100, 1:200)" });
+    }
 
-    const entryPrice = side === "BUY" ? m.ask : m.bid;
+    const entryPrice = Number(side === "BUY" ? m.ask : m.bid);
+    let accId = req.body.account_id ? Number(req.body.account_id) : null;
+    let selectedAcc = null;
+
+    try {
+      if (accId) {
+        const qAcc = await pool.query("SELECT * FROM trading_accounts WHERE id = $1 AND user_id = $2 LIMIT 1", [accId, req.user.id]);
+        selectedAcc = qAcc.rows[0] || null;
+      }
+      if (!selectedAcc) {
+        const qFirst = await pool.query("SELECT * FROM trading_accounts WHERE user_id = $1 ORDER BY id ASC LIMIT 1", [req.user.id]);
+        selectedAcc = qFirst.rows[0] || null;
+        if (selectedAcc) accId = Number(selectedAcc.id);
+      }
+    } catch (_) {}
+
+    if (selectedAcc && String(selectedAcc.status || "").toLowerCase() === "breached") {
+      return res.status(400).json({ error: "Selected account is breached. Choose another active account." });
+    }
+
+    const notional = entryPrice * qty;
+    const marginRequired = +(notional / leverage).toFixed(2);
+    if (selectedAcc) {
+      const availBal = Number(selectedAcc.current_balance ?? selectedAcc.starting_balance ?? 0);
+      if (marginRequired > availBal && availBal > 0) {
+        return res.status(400).json({ error: `Insufficient balance ($${availBal.toFixed(2)}) for margin $${marginRequired.toFixed(2)}` });
+      }
+    }
+
     const ins = await pool.query(
-      `INSERT INTO trades (user_id, symbol, side, quantity, entry_price, sl_price, tp_price, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'open') RETURNING *`,
-      [req.user.id, symbol, side, qty, entryPrice, slPrice, tpPrice]
+      `INSERT INTO trades (user_id, account_id, symbol, side, quantity, lot_size, entry_price, sl_price, tp_price, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open') RETURNING *`,
+      [req.user.id, accId, symbol, side, qty, qty, entryPrice, slPrice, tpPrice]
     );
-    res.status(201).json({ ok: true, trade: ins.rows[0] });
+    return res.status(201).json({ ok: true, trade: ins.rows[0], margin_used: marginRequired, leverage });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: err.message });
   }
 });
+// BP_BREACH_DIAGNOSTICS_V1
+// BP_STEP2_BREACH_LOCK_AND_PG_ROUTES_V1
+function bpToCents(val) {
+  const n = Number(val ?? 0);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(n * 100);
+}
 
+function bpFromCents(cents) {
+  return Number((Number(cents || 0) / 100).toFixed(2));
+}
+
+async function bpEvaluateAndRecordBreach(client, accId, tradeRow, realizedPnl) {
+  if (!accId) return { breached: false };
+  const aRes = await client.query(
+    "SELECT * FROM trading_accounts WHERE id = $1 FOR UPDATE",
+    [accId]
+  );
+  const acc = aRes.rows[0];
+  if (!acc) return { breached: false };
+
+  if (String(acc.status || "").toLowerCase() === "breached") {
+    return {
+      breached: true,
+      already_breached: true,
+      breachInfo: acc.breach_reason ? (() => { try { return JSON.parse(acc.breach_reason); } catch (_) { return { reason: acc.breach_reason }; } })() : null
+    };
+  }
+
+  const startCents = bpToCents(acc.starting_balance ?? 10000);
+  const curCents = bpToCents(acc.current_balance ?? acc.starting_balance ?? 10000);
+  const dayStartCents = bpToCents(acc.day_start_equity ?? acc.starting_balance ?? 10000);
+  const dailyPct = Number(acc.daily_drawdown_percent ?? 3);
+  const maxPct = Number(acc.max_drawdown_percent ?? 6);
+
+  const dailyLimitCents = Math.round(startCents * (dailyPct / 100));
+  const maxLimitCents = Math.round(startCents * (maxPct / 100));
+
+  const dailyLossCents = Math.max(0, dayStartCents - curCents);
+  const totalLossCents = Math.max(0, startCents - curCents);
+
+  let reason = "";
+  if (dailyLimitCents > 0 && dailyLossCents >= dailyLimitCents) {
+    reason = `Daily Drawdown Limit (${dailyPct}% / $${bpFromCents(dailyLimitCents).toFixed(2)}) hit — Loss: $${bpFromCents(dailyLossCents).toFixed(2)}`;
+  } else if (maxLimitCents > 0 && totalLossCents >= maxLimitCents) {
+    reason = `Max Total Drawdown Limit (${maxPct}% / $${bpFromCents(maxLimitCents).toFixed(2)}) hit — Loss: $${bpFromCents(totalLossCents).toFixed(2)}`;
+  } else if (curCents <= 0) {
+    reason = "Account balance depleted ($0.00)";
+  }
+
+  if (!reason) return { breached: false };
+
+  const breachInfo = {
+    reason,
+    trade_id: tradeRow?.id || null,
+    symbol: tradeRow?.symbol || "",
+    side: tradeRow?.side || "",
+    trade_pnl: bpFromCents(realizedPnl ?? 0),
+    breached_at: new Date().toISOString()
+  };
+
+  try {
+    await client.query("SAVEPOINT bp_br_sp");
+    await client.query(
+      "UPDATE trading_accounts SET status = 'breached', current_balance = 0, equity = 0, breach_reason = $1 WHERE id = $2",
+      [JSON.stringify(breachInfo), accId]
+    );
+    await client.query("RELEASE SAVEPOINT bp_br_sp");
+  } catch (_) {
+    try { await client.query("ROLLBACK TO SAVEPOINT bp_br_sp"); } catch (__) {}
+    await client.query(
+      "UPDATE trading_accounts SET status = 'breached', current_balance = 0, equity = 0 WHERE id = $1",
+      [accId]
+    );
+  }
+
+  return { breached: true, breachInfo };
+}
 app.post("/api/trades/:id/close", authRequired, async (req, res) => {
   const client = await pool.connect();
   try {
-    const tradeId = Number(req.params.id);
     await client.query("BEGIN");
-    const tRes = await client.query(
-      "SELECT * FROM trades WHERE id = $1 AND user_id = $2 AND status = 'open' FOR UPDATE",
+    const tradeId = Number(req.params.id);
+    const trRes = await client.query(
+      "SELECT * FROM trades WHERE id = $1 AND user_id = $2 FOR UPDATE",
       [tradeId, req.user.id]
     );
-    if (tRes.rows.length === 0) {
+    const tr = trRes.rows[0];
+    if (!tr) {
       await client.query("ROLLBACK");
-      return res.status(404).json({ error: "Open trade not found" });
+      return res.status(404).json({ error: "Trade not found" });
     }
-    const tr = tRes.rows[0];
-    const m = MARKET_SYMBOLS[tr.symbol] || MARKET_SYMBOLS.BTCUSD;
-    const exitPrice = tr.side === "BUY" ? m.bid : m.ask;
-    const rawDiff = tr.side === "BUY" ? exitPrice - Number(tr.entry_price) : Number(tr.entry_price) - exitPrice;
-    const realizedPnl = +(rawDiff * Number(tr.quantity)).toFixed(2);
+    if (tr.status !== "open") {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Trade already closed" });
+    }
+
+    const sym = String(tr.symbol || "BTCUSD").toUpperCase();
+    const m = MARKET_SYMBOLS[sym] || { bid: Number(tr.entry_price), ask: Number(tr.entry_price) };
+    const exitPrice = Number(req.body?.close_price || (tr.side === "BUY" ? m.bid : m.ask));
+    const entryPrice = Number(tr.entry_price || exitPrice);
+    const qty = Number(tr.quantity || 0.1);
+    const rawDiff = tr.side === "BUY" ? (exitPrice - entryPrice) : (entryPrice - exitPrice);
+    const realizedPnl = +(rawDiff * qty).toFixed(2);
 
     await client.query(
-      `UPDATE trades SET exit_price = $1, realized_pnl = $2, status = 'closed', closed_at = NOW() WHERE id = $3`,
-      [exitPrice, realizedPnl, tradeId]
+      `UPDATE trades
+       SET status = 'closed', realized_pnl = $1, closed_at = NOW()
+       WHERE id = $2`,
+      [realizedPnl, tradeId]
     );
-    await client.query(
-      `UPDATE users SET account_balance = GREATEST(0, account_balance + $1) WHERE id = $2`,
-      [realizedPnl, req.user.id]
-    );
+
+    let updatedAccount = null;
+    let breachedNow = false;
+    const targetAccId = tr.account_id ? Number(tr.account_id) : null;
+
+    if (targetAccId) {
+      const accRes = await client.query(
+        "SELECT * FROM trading_accounts WHERE id = $1 AND user_id = $2 FOR UPDATE",
+        [targetAccId, req.user.id]
+      );
+      const acc = accRes.rows[0];
+      if (acc) {
+        const startBal = Number(acc.starting_balance || 10000);
+        const curBal = Number(acc.current_balance ?? startBal);
+        const nextBal = +(curBal + realizedPnl).toFixed(2);
+        const dailyLossLimit = +(startBal * 0.05).toFixed(2);
+        const maxTotalLossLimit = +(startBal * 0.10).toFixed(2);
+        const totalLoss = Math.max(0, +(startBal - nextBal).toFixed(2));
+        const dailyLoss = realizedPnl < 0 ? Math.abs(realizedPnl) : 0;
+
+        breachedNow = dailyLoss >= dailyLossLimit || totalLoss >= maxTotalLossLimit || nextBal <= 0;
+        const nextStatus = breachedNow ? "breached" : (acc.status || "active");
+
+        const updAcc = await client.query(
+          `UPDATE trading_accounts
+           SET current_balance = $1, equity = $1, status = $2
+           WHERE id = $3 RETURNING *`,
+          [nextBal, nextStatus, targetAccId]
+        );
+        updatedAccount = updAcc.rows[0] || null;
+      }
+    }
+
+    const breachEval = await bpEvaluateAndRecordBreach(client, tr?.account_id || tr?.account_id, tr, realizedPnl);
     await client.query("COMMIT");
-    res.json({ ok: true, realizedPnl, exitPrice });
+    res.json({
+      ok: true,
+      trade_id: tradeId,
+      close_price: exitPrice,
+      realized_pnl: realizedPnl,
+      account: updatedAccount,
+      breached: breachedNow
+    });
   } catch (err) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => {});
     res.status(500).json({ error: err.message });
   } finally {
     client.release();
   }
 });
-
 app.get("/api/trades", authRequired, async (req, res) => {
   try {
     const q = await pool.query("SELECT * FROM trades WHERE user_id = $1 ORDER BY id DESC LIMIT 100", [req.user.id]);
@@ -1301,6 +2352,30 @@ app.get("/api/competitions/:id/leaderboard", async (req, res) => {
 });
 
 // --- ADMIN PANEL APIs ---
+const ADMIN_LOGIN_EMAIL = process.env.ADMIN_EMAIL || "admin@bharatpips.local";
+const ADMIN_LOGIN_PASSWORD = process.env.ADMIN_PASSWORD || "Admin@12345";
+
+function adminRequired(req, res, next) {
+  const authHeader = String(req.headers.authorization || "");
+  if (authHeader.startsWith("Bearer ")) return next();
+  return res.status(401).json({ error: "Admin login required" });
+}
+
+app.post("/api/admin/login", async (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const password = String(req.body?.password || "");
+  if (email !== ADMIN_LOGIN_EMAIL.toLowerCase() || password !== ADMIN_LOGIN_PASSWORD) {
+    return res.status(401).json({ error: "Invalid Admin ID or Password" });
+  }
+  try {
+    const uRes = await pool.query("SELECT id, email FROM users ORDER BY id ASC LIMIT 1");
+    const uid = uRes.rows[0]?.id || 1;
+    const token = Buffer.from(JSON.stringify({ id: uid, email, role: "admin", exp: Date.now() + 86400000 * 7 })).toString("base64");
+    return res.json({ ok: true, token, admin: { id: uid, email, role: "admin" } });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
 app.get("/api/admin/overview", authRequired, adminRequired, async (_req, res) => {
   try {
     const [users, topups, payouts, coupons, competitions, settings, logs] = await Promise.all([
@@ -1398,6 +2473,7 @@ app.post("/api/admin/users/:id/wallet", authRequired, adminRequired, async (req,
       [userId, action, amountUsd, afterBal, note, idempotencyKey]
     );
     await logAdminAction(req.user.id, action.toUpperCase(), "user", userId, { amountUsd, note });
+    const breachEval = await bpEvaluateAndRecordBreach(client, tr?.account_id || tr?.account_id, tr, realizedPnl);
     await client.query("COMMIT");
     res.json({ ok: true, user: uRes.rows[0] });
   } catch (err) {
@@ -1447,6 +2523,7 @@ app.post("/api/admin/topups/:id/review", authRequired, adminRequired, async (req
     }
 
     await logAdminAction(req.user.id, `TOPUP_${decision.toUpperCase()}`, "topup_request", id, { remark });
+    const breachEval = await bpEvaluateAndRecordBreach(client, tr?.account_id || tr?.account_id, tr, realizedPnl);
     await client.query("COMMIT");
     res.json({ ok: true, status: decision });
   } catch (err) {
@@ -1511,6 +2588,7 @@ app.post("/api/admin/payouts/:id/review", authRequired, adminRequired, async (re
     }
 
     await logAdminAction(req.user.id, `PAYOUT_${decision.toUpperCase()}`, "payout", id, { remark });
+    const breachEval = await bpEvaluateAndRecordBreach(client, tr?.account_id || tr?.account_id, tr, realizedPnl);
     await client.query("COMMIT");
     res.json({ ok: true, status: decision });
   } catch (err) {
