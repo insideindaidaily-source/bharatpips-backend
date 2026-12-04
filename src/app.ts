@@ -882,7 +882,7 @@ const server = http.createServer(async (req, res) => {
     }
 
 async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean) {
-  const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(//+$/, "");
+  const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
   const sbKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || "").trim();
   if (!sbUrl || !sbKey || typeof fetch !== "function") {
     return { sent: false, reason: "SUPABASE_URL or SUPABASE_ANON_KEY not set." };
@@ -910,7 +910,7 @@ async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean
   }
 }
 
-    if (urlPath === "/api/auth" && req.method === "POST") {
+if (urlPath === "/api/auth" && req.method === "POST") {
     const body = await readJsonBody(req);
     const step = String(body.action || body.step || "");
 
