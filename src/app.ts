@@ -715,6 +715,60 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const act = String(body.action || "");
 
+
+
+      
+      if (act === "submit_kyc") {
+        const usr = getOrCreateBpUser(body.email, body.fullName || body.name);
+        const kycObj = {
+          bpId: usr.bpId,
+          email: usr.email,
+          fullName: String(body.fullName || usr.name || "").trim(),
+          dob: String(body.dob || "").trim(),
+          country: String(body.country || "India").trim(),
+          stateName: String(body.stateName || "").trim(),
+          city: String(body.city || "").trim(),
+          address: String(body.address || "").trim(),
+          pincode: String(body.pincode || "").trim(),
+          panNumber: String(body.panNumber || "").trim().toUpperCase(),
+          idType: String(body.idType || "Aadhaar").trim(),
+          idNumber: String(body.idNumber || "").trim(),
+          status: "pending_review",
+          submittedAt: new Date().toISOString()
+        };
+        if (!kycObj.fullName || !kycObj.dob || !kycObj.panNumber || !kycObj.idNumber) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Full Name, DOB, PAN Number, and ID Number are required for KYC." }));
+          return;
+        }
+        usr.kyc = kycObj;
+        stDb.kycRequests = stDb.kycRequests.filter((k: any) => k.bpId !== usr.bpId);
+        stDb.kycRequests.unshift(kycObj);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, user: usr, users: stDb.users, kycRequests: stDb.kycRequests }));
+        return;
+      }
+
+      if (act === "admin_decide_kyc") {
+        const bpId = String(body.bpId || "").trim().toUpperCase();
+        const decision = body.decision === "verified" ? "verified" : "rejected";
+        const reason = String(body.reason || "").trim();
+        const usr = stDb.users.find((u: any) => String(u.bpId).toUpperCase() === bpId);
+        const reqItem = stDb.kycRequests.find((k: any) => String(k.bpId).toUpperCase() === bpId);
+        if (usr) {
+          usr.kyc = Object.assign({}, usr.kyc || {}, { status: decision, reviewNote: reason, reviewedAt: new Date().toISOString() });
+        }
+        if (reqItem) {
+          reqItem.status = decision;
+          reqItem.reviewNote = reason;
+        }
+        stDb.audits = stDb.audits || [];
+        stDb.audits.unshift({ action: "kyc_" + decision, reason: bpId + " KYC -> " + decision.toUpperCase() });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, users: stDb.users, kycRequests: stDb.kycRequests, audits: stDb.audits }));
+        return;
+      }
+
       if (act === "register_or_sync_user") {
         const u = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
         res.writeHead(200, { "Content-Type": "application/json" });
@@ -1104,59 +1158,6 @@ const server = http.createServer(async (req, res) => {
 
     
     const stDb: any = (globalThis as any).__bpState ||= {};
-
-
-      
-      if (act === "submit_kyc") {
-        const usr = getOrCreateBpUser(body.email, body.fullName || body.name);
-        const kycObj = {
-          bpId: usr.bpId,
-          email: usr.email,
-          fullName: String(body.fullName || usr.name || "").trim(),
-          dob: String(body.dob || "").trim(),
-          country: String(body.country || "India").trim(),
-          stateName: String(body.stateName || "").trim(),
-          city: String(body.city || "").trim(),
-          address: String(body.address || "").trim(),
-          pincode: String(body.pincode || "").trim(),
-          panNumber: String(body.panNumber || "").trim().toUpperCase(),
-          idType: String(body.idType || "Aadhaar").trim(),
-          idNumber: String(body.idNumber || "").trim(),
-          status: "pending_review",
-          submittedAt: new Date().toISOString()
-        };
-        if (!kycObj.fullName || !kycObj.dob || !kycObj.panNumber || !kycObj.idNumber) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Full Name, DOB, PAN Number, and ID Number are required for KYC." }));
-          return;
-        }
-        usr.kyc = kycObj;
-        stDb.kycRequests = stDb.kycRequests.filter((k: any) => k.bpId !== usr.bpId);
-        stDb.kycRequests.unshift(kycObj);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, user: usr, users: stDb.users, kycRequests: stDb.kycRequests }));
-        return;
-      }
-
-      if (act === "admin_decide_kyc") {
-        const bpId = String(body.bpId || "").trim().toUpperCase();
-        const decision = body.decision === "verified" ? "verified" : "rejected";
-        const reason = String(body.reason || "").trim();
-        const usr = stDb.users.find((u: any) => String(u.bpId).toUpperCase() === bpId);
-        const reqItem = stDb.kycRequests.find((k: any) => String(k.bpId).toUpperCase() === bpId);
-        if (usr) {
-          usr.kyc = Object.assign({}, usr.kyc || {}, { status: decision, reviewNote: reason, reviewedAt: new Date().toISOString() });
-        }
-        if (reqItem) {
-          reqItem.status = decision;
-          reqItem.reviewNote = reason;
-        }
-        stDb.audits = stDb.audits || [];
-        stDb.audits.unshift({ action: "kyc_" + decision, reason: bpId + " KYC -> " + decision.toUpperCase() });
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, users: stDb.users, kycRequests: stDb.kycRequests, audits: stDb.audits }));
-        return;
-      }
     if (!Array.isArray(stDb.users)) stDb.users = [];
     if (!Array.isArray(stDb.kycRequests)) stDb.kycRequests = [];
     if (!stDb.otpChallenges || typeof stDb.otpChallenges !== "object") stDb.otpChallenges = {};
