@@ -565,7 +565,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && urlPath === "/api/auth") {
       const body = await readJsonBody(req);
       const step = String(body.step || body.action || "");
-      const stAuthV2: any = (globalThis as any).__bpState ||= {};
+      const stAuthV2: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
     if (!Array.isArray(stAuthV2.users)) stAuthV2.users = [];
     if (!stAuthV2.otpChallenges || typeof stAuthV2.otpChallenges !== "object") stAuthV2.otpChallenges = {};
     if (!stAuthV2.authSecurity || typeof stAuthV2.authSecurity !== "object") stAuthV2.authSecurity = {};
@@ -1109,7 +1109,7 @@ if (urlPath === "/api/auth" && req.method === "POST") {
     }
 }
   
-    const stAny: any = ((globalThis as any).__bpState ||= {});
+    const stAny: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
     if (!Array.isArray(stAny.users)) {
       stAny.users = [
         {
@@ -1206,7 +1206,7 @@ if (urlPath === "/api/auth" && req.method === "POST") {
       const body = await readJsonBody(req);
       const act = String(body.action || "");
 
-      const stAct: any = (globalThis as any).__bpState ||= {};
+      const stAct: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
       if (!Array.isArray(stAct.users)) stAct.users = [];
       if (!Array.isArray(stAct.kycRequests)) stAct.kycRequests = [];
       if (!Array.isArray(stAct.audits)) stAct.audits = [];
@@ -1653,7 +1653,7 @@ if (urlPath === "/api/auth" && req.method === "POST") {
     }
 
     
-    const stDb: any = (globalThis as any).__bpState ||= {};
+    const stDb: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
     if (!Array.isArray(stDb.users)) stDb.users = [];
     if (!Array.isArray(stDb.kycRequests)) stDb.kycRequests = [];
     if (!stDb.otpChallenges || typeof stDb.otpChallenges !== "object") stDb.otpChallenges = {};
@@ -1828,7 +1828,7 @@ if (urlPath === "/api/auth" && req.method === "POST") {
     }
 
     
-    const stAuth: any = (globalThis as any).__bpState ||= {};
+    const stAuth: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
     if (!Array.isArray(stAuth.users)) stAuth.users = [];
     if (!Array.isArray(stAuth.coupons)) stAuth.coupons = [];
     if (!Array.isArray(stAuth.audits)) stAuth.audits = [];
@@ -1919,7 +1919,7 @@ if (urlPath === "/api/auth" && req.method === "POST") {
     
 
     if (urlPath === "/api/state" && req.method === "GET") {
-    const stS: any = ((globalThis as any).__bpState ||= {});
+    const stS: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
       ok: true,
