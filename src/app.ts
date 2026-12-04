@@ -2436,13 +2436,7 @@ if (urlPath === "/api/auth" && req.method === "POST") {
   <div id="entryAuthModal" style="display:none;position:fixed;inset:0;background:rgba(4,7,15,0.92);backdrop-filter:blur(12px);z-index:200;align-items:center;justify-content:center;padding:16px;">
     <div class="auth-modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-        <div style="display:flex;align-items:center;gap:10px;">
-          <img src="/logo.png" alt="BharatPips" style="width:56px;height:56px;object-fit:contain;border-radius:10px;flex:0 0 auto;" />
-          <div>
-            <div style="font-weight:800;font-size:16px;color:#F8FAFC;line-height:1.2;">BharatPips</div>
-            <div style="font-size:11px;color:#94A3B8;">Institutional Prop Terminal</div>
-          </div>
-        </div>
+        <div style="display:flex;align-items:center;gap:10px;"><img src="/logo.png" alt="BharatPips" style="width:76px;height:76px;object-fit:contain;border-radius:12px;flex:0 0 auto;" /></div>
         <span class="badge" style="font-size:11px;">1 BP = $1</span>
       </div>
 
