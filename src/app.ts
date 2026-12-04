@@ -1464,15 +1464,15 @@ const server = http.createServer(async (req, res) => {
     margin-bottom: 12px;
   }
   .side-brand-title { font-weight: 800; font-size: 17px; letter-spacing: -0.02em; color: var(--text-main); }
-  .side-menu-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-muted); text-transform: uppercase; padding: 6px 10px; }
-  .side-nav { display: flex; flex-direction: column; gap: 4px; }
+  .side-menu-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--text-muted); text-transform: uppercase; padding: 8px 12px 6px; margin-top: 4px; }
+  .side-nav { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
   .side-item {
     width: 100%;
     text-align: left;
     background: transparent;
     border: 1px solid transparent;
     color: #CBD5E1;
-    padding: 10px 12px;
+    padding: 11px 14px;
     border-radius: 10px;
     font-size: 14px;
     font-weight: 600;
@@ -1633,9 +1633,8 @@ const server = http.createServer(async (req, res) => {
   <div class="app-shell">
     <aside id="sidebar" class="sidebar">
       <div>
-        <div class="side-brand" data-nav="overview">
-          <img src="/logo.png" alt="BharatPips Logo" style="width:36px;height:36px;object-fit:contain;border-radius:8px;flex:0 0 auto;" />
-          <span class="side-brand-title">BharatPips</span>
+        <div class="side-brand" data-nav="overview" style="justify-content:center;padding:12px 10px 18px;margin-bottom:16px;">
+          <img id="mainBrandLogo" src="/logo.png" alt="BharatPips" style="width:100%;max-width:196px;max-height:92px;object-fit:contain;display:block;border-radius:10px;" />
         </div>
         <div class="side-menu-label">Menu</div>
         <nav class="side-nav">
