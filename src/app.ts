@@ -551,6 +551,337 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+
+
+    if (req.method === "POST" && urlPath === "/api/auth") {
+      const body = await readJsonBody(req);
+      const step = String(body.step || body.action || "");
+      const stAuthV2: any = (globalThis as any).__bpState ||= {};
+    if (!Array.isArray(stAuthV2.users)) stAuthV2.users = [];
+    if (!stAuthV2.otpChallenges || typeof stAuthV2.otpChallenges !== "object") stAuthV2.otpChallenges = {};
+    if (!stAuthV2.authSecurity || typeof stAuthV2.authSecurity !== "object") stAuthV2.authSecurity = {};
+
+    function hashPwV2(pw: string) {
+      const nc: any = (eval("require"))("crypto");
+      return nc.createHash("sha256").update(String(pw || "")).digest("hex");
+    }
+
+    function resolveUserByEmailOrBp(idInput: string) {
+      const clean = String(idInput || "").trim();
+      const low = clean.toLowerCase();
+      const upper = clean.toUpperCase();
+      return stAuthV2.users.find((u: any) =>
+        String(u.email || "").toLowerCase() === low ||
+        String(u.bpId || "").toUpperCase() === upper
+      ) || null;
+    }
+
+    function getSecRecord(keyRaw: string) {
+      const k = String(keyRaw || "").trim().toLowerCase() || "unknown";
+      if (!stAuthV2.authSecurity[k]) {
+        stAuthV2.authSecurity[k] = { failTimestamps: [], frozenUntil: 0 };
+      }
+      return stAuthV2.authSecurity[k];
+    }
+
+    function checkFreezeStatus(keyRaw: string, linkedEmail?: string) {
+      const now = Date.now();
+      const keys = [String(keyRaw || "").trim().toLowerCase()];
+      if (linkedEmail) keys.push(String(linkedEmail).trim().toLowerCase());
+      for (const k of keys) {
+        if (!k) continue;
+        const rec = getSecRecord(k);
+        if (Number(rec.frozenUntil || 0) > now) {
+          const minsLeft = Math.ceil((Number(rec.frozenUntil) - now) / 60000);
+          return {
+            frozen: true,
+            frozenUntil: Number(rec.frozenUntil),
+            minutesLeft: minsLeft,
+            error: "Account frozen for 3 hours due to more than 5 wrong password attempts in 1 hour (" + minsLeft + " min remaining). Login and OTP are blocked."
+          };
+        }
+      }
+      return { frozen: false, minutesLeft: 0 };
+    }
+
+    function recordFailedPasswordAttempt(keyRaw: string, linkedEmail?: string) {
+      const now = Date.now();
+      const oneHourMs = 60 * 60 * 1000;
+      const threeHoursMs = 3 * 60 * 60 * 1000;
+      const targetKeys = Array.from(new Set([
+        String(keyRaw || "").trim().toLowerCase(),
+        String(linkedEmail || "").trim().toLowerCase()
+      ].filter(Boolean)));
+
+      let triggeredFreezeUntil = 0;
+      for (const k of targetKeys) {
+        const rec = getSecRecord(k);
+        rec.failTimestamps = (Array.isArray(rec.failTimestamps) ? rec.failTimestamps : [])
+          .filter((ts: number) => now - Number(ts) <= oneHourMs);
+        rec.failTimestamps.push(now);
+        if (rec.failTimestamps.length > 5) {
+          rec.frozenUntil = now + threeHoursMs;
+          triggeredFreezeUntil = Math.max(triggeredFreezeUntil, rec.frozenUntil);
+        }
+      }
+
+      if (triggeredFreezeUntil > 0) {
+        for (const k of targetKeys) {
+          getSecRecord(k).frozenUntil = triggeredFreezeUntil;
+        }
+        return {
+          frozenNow: true,
+          minutesLeft: 180,
+          error: "Too many wrong passwords (>5 in 1 hour). Account is now frozen for 3 hours — no login and no OTP allowed."
+        };
+      }
+      const leftBeforeFreeze = Math.max(0, 6 - (getSecRecord(targetKeys[0] || keyRaw).failTimestamps.length));
+      return { frozenNow: false, attemptsRemainingBeforeFreeze: leftBeforeFreeze };
+    }
+
+    if (req.method === "POST" && urlPath === "/api/auth") {
+      const body = await readJsonBody(req);
+      const step = String(body.step || body.action || "");
+
+      if (step === "admin_login") {
+        const em = String(body.email || "").trim().toLowerCase();
+        const pw = String(body.password || "");
+        const fz = checkFreezeStatus(em);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+        if (em !== "bharatpipsofficial@gmail.com" || pw !== "25097655") {
+          const failRes = recordFailedPasswordAttempt(em);
+          if (failRes.frozenNow) {
+            res.writeHead(423, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, frozen: true, error: failRes.error }));
+            return;
+          }
+          res.writeHead(401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Invalid Admin Email or Password." }));
+          return;
+        }
+        const adminUser = getOrCreateBpUser(em, "BharatPips Super Admin");
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, adminToken: "ADM-ACTIVE", email: em, bpId: adminUser.bpId, user: adminUser, users: stAuthV2.users }));
+        return;
+      }
+
+      if (step === "send_signup_otp" || step === "send_reset_otp") {
+        const purpose = step === "send_reset_otp" ? "reset_password" : "signup";
+        const idInput = String(body.identifier || body.email || body.target || "").trim();
+        const existingById = resolveUserByEmailOrBp(idInput);
+        const targetEmail = String((existingById && existingById.email) || idInput).trim().toLowerCase();
+
+        const fz = checkFreezeStatus(idInput, targetEmail);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+
+        if (!targetEmail || !targetEmail.includes("@")) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: purpose === "reset_password" ? "Enter your registered Email or BP ID." : "Enter a valid email address." }));
+          return;
+        }
+
+        if (purpose === "signup") {
+          const already = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === targetEmail);
+          if (already) {
+            res.writeHead(409, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: "This email is already registered (" + already.bpId + "). Please Sign In instead." }));
+            return;
+          }
+        } else if (!existingById) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "No account found with this Email or BP ID." }));
+          return;
+        }
+
+        const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+        const nc: any = (eval("require"))("crypto");
+        const challengeId = "OTP-" + nc.randomBytes(6).toString("hex");
+        stAuthV2.otpChallenges[challengeId] = {
+          purpose,
+          email: targetEmail,
+          name: String(body.name || "").trim(),
+          passwordHash: body.password ? hashPwV2(String(body.password)) : "",
+          code: otpCode,
+          expiresAt: Date.now() + 10 * 60 * 1000
+        };
+
+        const mailRes = await sendRealEmailOtp(targetEmail, otpCode);
+        if (!mailRes.sent) {
+          const allowFallback = String(process.env.ALLOW_OTP_FALLBACK || "true").toLowerCase() !== "false";
+          if (!allowFallback) {
+            res.writeHead(503, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: mailRes.reason }));
+            return;
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({
+            ok: true,
+            challengeId,
+            email: targetEmail,
+            fallbackMode: true,
+            smtpError: mailRes.reason,
+            devOtp: otpCode,
+            message: "OTP generated for " + targetEmail
+          }));
+          return;
+        }
+
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, challengeId, email: targetEmail, message: "OTP sent to " + targetEmail }));
+        return;
+      }
+
+      if (step === "complete_signup") {
+        const chId = String(body.challengeId || "");
+        const otpInput = String(body.otp || body.code || "").trim();
+        const ch = stAuthV2.otpChallenges[chId];
+        if (!ch || ch.purpose !== "signup") {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Please request a signup Email OTP first." }));
+          return;
+        }
+        const fz = checkFreezeStatus(ch.email);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+        if (Date.now() > Number(ch.expiresAt || 0) || ch.code !== otpInput) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Invalid or expired Email OTP." }));
+          return;
+        }
+        delete stAuthV2.otpChallenges[chId];
+        const pwToUse = body.password ? hashPwV2(String(body.password)) : ch.passwordHash;
+        if (!pwToUse) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Password is required." }));
+          return;
+        }
+        let usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
+        if (!usr) {
+          const seq = Number(stAuthV2.nextBpSeq || (stAuthV2.users.length + 1));
+          stAuthV2.nextBpSeq = seq + 1;
+          usr = {
+            bpId: "BP" + String(seq).padStart(3, "0"),
+            name: String(body.name || ch.name || ch.email.split("@")[0]).trim(),
+            email: ch.email,
+            emailLocked: true,
+            verified: true,
+            passwordHash: pwToUse,
+            role: ch.email === "bharatpipsofficial@gmail.com" ? "super_admin" : "trader",
+            status: "active",
+            createdAt: new Date().toISOString(),
+            lastActiveAt: new Date().toISOString(),
+            walletBpc: 0,
+            activeCompetition: null,
+            joinedCompetitions: [],
+            kyc: { status: "not_submitted" },
+            ledger: []
+          };
+          stAuthV2.users.push(usr);
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, user: usr, users: stAuthV2.users }));
+        return;
+      }
+
+      if (step === "login_account") {
+        const idInput = String(body.identifier || body.email || "").trim();
+        const pwInput = String(body.password || "");
+        const matched = resolveUserByEmailOrBp(idInput);
+        const fz = checkFreezeStatus(idInput, matched && matched.email);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+        if (!idInput || !pwInput) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Enter Email ID or BP ID and Password." }));
+          return;
+        }
+        if (!matched) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Account not found. Please Sign Up with Email OTP first." }));
+          return;
+        }
+        if (matched.passwordHash && matched.passwordHash !== hashPwV2(pwInput)) {
+          const failRes = recordFailedPasswordAttempt(idInput, matched.email);
+          if (failRes.frozenNow) {
+            res.writeHead(423, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, frozen: true, error: failRes.error }));
+            return;
+          }
+          res.writeHead(401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({
+            ok: false,
+            error: "Wrong password (" + failRes.attemptsRemainingBeforeFreeze + " attempts left in 1 hr before 3-hr freeze)."
+          }));
+          return;
+        }
+        if (!matched.passwordHash) matched.passwordHash = hashPwV2(pwInput);
+        matched.emailLocked = true;
+        matched.verified = true;
+        matched.lastActiveAt = new Date().toISOString();
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, user: matched, users: stAuthV2.users }));
+        return;
+      }
+
+      if (step === "reset_password_otp") {
+        const chId = String(body.challengeId || "");
+        const otpInput = String(body.otp || body.code || "").trim();
+        const newPw = String(body.newPassword || "");
+        const ch = stAuthV2.otpChallenges[chId];
+        if (!ch || ch.purpose !== "reset_password") {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Request a Password Reset OTP first." }));
+          return;
+        }
+        const fz = checkFreezeStatus(ch.email);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+        if (Date.now() > Number(ch.expiresAt || 0) || ch.code !== otpInput) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Invalid or expired Reset OTP." }));
+          return;
+        }
+        if (!newPw || newPw.length < 4) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Enter a new password." }));
+          return;
+        }
+        const usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
+        if (!usr) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "User not found." }));
+          return;
+        }
+        delete stAuthV2.otpChallenges[chId];
+        usr.passwordHash = hashPwV2(newPw);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, bpId: usr.bpId, email: usr.email, message: "Password reset successful. Sign in with your new password." }));
+        return;
+      }
+    }
+    }
+    if (req.method === "POST" && urlPath === "/api/auth") {
+      const body = await readJsonBody(req);
+      const step = String(body.step || body.action || "");
+      
+    }
   if (urlPath === "/api/auth" && req.method === "POST") {
     const body = await readJsonBody(req);
     const step = String(body.action || body.step || "");
@@ -1425,326 +1756,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     
-    const stAuthV2: any = (globalThis as any).__bpState ||= {};
-    if (!Array.isArray(stAuthV2.users)) stAuthV2.users = [];
-    if (!stAuthV2.otpChallenges || typeof stAuthV2.otpChallenges !== "object") stAuthV2.otpChallenges = {};
-    if (!stAuthV2.authSecurity || typeof stAuthV2.authSecurity !== "object") stAuthV2.authSecurity = {};
-
-    function hashPwV2(pw: string) {
-      const nc: any = (eval("require"))("crypto");
-      return nc.createHash("sha256").update(String(pw || "")).digest("hex");
-    }
-
-    function resolveUserByEmailOrBp(idInput: string) {
-      const clean = String(idInput || "").trim();
-      const low = clean.toLowerCase();
-      const upper = clean.toUpperCase();
-      return stAuthV2.users.find((u: any) =>
-        String(u.email || "").toLowerCase() === low ||
-        String(u.bpId || "").toUpperCase() === upper
-      ) || null;
-    }
-
-    function getSecRecord(keyRaw: string) {
-      const k = String(keyRaw || "").trim().toLowerCase() || "unknown";
-      if (!stAuthV2.authSecurity[k]) {
-        stAuthV2.authSecurity[k] = { failTimestamps: [], frozenUntil: 0 };
-      }
-      return stAuthV2.authSecurity[k];
-    }
-
-    function checkFreezeStatus(keyRaw: string, linkedEmail?: string) {
-      const now = Date.now();
-      const keys = [String(keyRaw || "").trim().toLowerCase()];
-      if (linkedEmail) keys.push(String(linkedEmail).trim().toLowerCase());
-      for (const k of keys) {
-        if (!k) continue;
-        const rec = getSecRecord(k);
-        if (Number(rec.frozenUntil || 0) > now) {
-          const minsLeft = Math.ceil((Number(rec.frozenUntil) - now) / 60000);
-          return {
-            frozen: true,
-            frozenUntil: Number(rec.frozenUntil),
-            minutesLeft: minsLeft,
-            error: "Account frozen for 3 hours due to more than 5 wrong password attempts in 1 hour (" + minsLeft + " min remaining). Login and OTP are blocked."
-          };
-        }
-      }
-      return { frozen: false, minutesLeft: 0 };
-    }
-
-    function recordFailedPasswordAttempt(keyRaw: string, linkedEmail?: string) {
-      const now = Date.now();
-      const oneHourMs = 60 * 60 * 1000;
-      const threeHoursMs = 3 * 60 * 60 * 1000;
-      const targetKeys = Array.from(new Set([
-        String(keyRaw || "").trim().toLowerCase(),
-        String(linkedEmail || "").trim().toLowerCase()
-      ].filter(Boolean)));
-
-      let triggeredFreezeUntil = 0;
-      for (const k of targetKeys) {
-        const rec = getSecRecord(k);
-        rec.failTimestamps = (Array.isArray(rec.failTimestamps) ? rec.failTimestamps : [])
-          .filter((ts: number) => now - Number(ts) <= oneHourMs);
-        rec.failTimestamps.push(now);
-        if (rec.failTimestamps.length > 5) {
-          rec.frozenUntil = now + threeHoursMs;
-          triggeredFreezeUntil = Math.max(triggeredFreezeUntil, rec.frozenUntil);
-        }
-      }
-
-      if (triggeredFreezeUntil > 0) {
-        for (const k of targetKeys) {
-          getSecRecord(k).frozenUntil = triggeredFreezeUntil;
-        }
-        return {
-          frozenNow: true,
-          minutesLeft: 180,
-          error: "Too many wrong passwords (>5 in 1 hour). Account is now frozen for 3 hours — no login and no OTP allowed."
-        };
-      }
-      const leftBeforeFreeze = Math.max(0, 6 - (getSecRecord(targetKeys[0] || keyRaw).failTimestamps.length));
-      return { frozenNow: false, attemptsRemainingBeforeFreeze: leftBeforeFreeze };
-    }
-
-    if (req.method === "POST" && urlPath === "/api/auth") {
-      const body = await readJsonBody(req);
-      const step = String(body.step || body.action || "");
-
-      if (step === "admin_login") {
-        const em = String(body.email || "").trim().toLowerCase();
-        const pw = String(body.password || "");
-        const fz = checkFreezeStatus(em);
-        if (fz.frozen) {
-          res.writeHead(423, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
-          return;
-        }
-        if (em !== "bharatpipsofficial@gmail.com" || pw !== "25097655") {
-          const failRes = recordFailedPasswordAttempt(em);
-          if (failRes.frozenNow) {
-            res.writeHead(423, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: false, frozen: true, error: failRes.error }));
-            return;
-          }
-          res.writeHead(401, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Invalid Admin Email or Password." }));
-          return;
-        }
-        const adminUser = getOrCreateBpUser(em, "BharatPips Super Admin");
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, adminToken: "ADM-ACTIVE", email: em, bpId: adminUser.bpId, user: adminUser, users: stAuthV2.users }));
-        return;
-      }
-
-      if (step === "send_signup_otp" || step === "send_reset_otp") {
-        const purpose = step === "send_reset_otp" ? "reset_password" : "signup";
-        const idInput = String(body.identifier || body.email || body.target || "").trim();
-        const existingById = resolveUserByEmailOrBp(idInput);
-        const targetEmail = String((existingById && existingById.email) || idInput).trim().toLowerCase();
-
-        const fz = checkFreezeStatus(idInput, targetEmail);
-        if (fz.frozen) {
-          res.writeHead(423, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
-          return;
-        }
-
-        if (!targetEmail || !targetEmail.includes("@")) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: purpose === "reset_password" ? "Enter your registered Email or BP ID." : "Enter a valid email address." }));
-          return;
-        }
-
-        if (purpose === "signup") {
-          const already = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === targetEmail);
-          if (already) {
-            res.writeHead(409, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: false, error: "This email is already registered (" + already.bpId + "). Please Sign In instead." }));
-            return;
-          }
-        } else if (!existingById) {
-          res.writeHead(404, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "No account found with this Email or BP ID." }));
-          return;
-        }
-
-        const otpCode = String(Math.floor(100000 + Math.random() * 900000));
-        const nc: any = (eval("require"))("crypto");
-        const challengeId = "OTP-" + nc.randomBytes(6).toString("hex");
-        stAuthV2.otpChallenges[challengeId] = {
-          purpose,
-          email: targetEmail,
-          name: String(body.name || "").trim(),
-          passwordHash: body.password ? hashPwV2(String(body.password)) : "",
-          code: otpCode,
-          expiresAt: Date.now() + 10 * 60 * 1000
-        };
-
-        const mailRes = await sendRealEmailOtp(targetEmail, otpCode);
-        if (!mailRes.sent) {
-          const allowFallback = String(process.env.ALLOW_OTP_FALLBACK || "true").toLowerCase() !== "false";
-          if (!allowFallback) {
-            res.writeHead(503, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: false, error: mailRes.reason }));
-            return;
-          }
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({
-            ok: true,
-            challengeId,
-            email: targetEmail,
-            fallbackMode: true,
-            smtpError: mailRes.reason,
-            devOtp: otpCode,
-            message: "OTP generated for " + targetEmail
-          }));
-          return;
-        }
-
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, challengeId, email: targetEmail, message: "OTP sent to " + targetEmail }));
-        return;
-      }
-
-      if (step === "complete_signup") {
-        const chId = String(body.challengeId || "");
-        const otpInput = String(body.otp || body.code || "").trim();
-        const ch = stAuthV2.otpChallenges[chId];
-        if (!ch || ch.purpose !== "signup") {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Please request a signup Email OTP first." }));
-          return;
-        }
-        const fz = checkFreezeStatus(ch.email);
-        if (fz.frozen) {
-          res.writeHead(423, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
-          return;
-        }
-        if (Date.now() > Number(ch.expiresAt || 0) || ch.code !== otpInput) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Invalid or expired Email OTP." }));
-          return;
-        }
-        delete stAuthV2.otpChallenges[chId];
-        const pwToUse = body.password ? hashPwV2(String(body.password)) : ch.passwordHash;
-        if (!pwToUse) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Password is required." }));
-          return;
-        }
-        let usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
-        if (!usr) {
-          const seq = Number(stAuthV2.nextBpSeq || (stAuthV2.users.length + 1));
-          stAuthV2.nextBpSeq = seq + 1;
-          usr = {
-            bpId: "BP" + String(seq).padStart(3, "0"),
-            name: String(body.name || ch.name || ch.email.split("@")[0]).trim(),
-            email: ch.email,
-            emailLocked: true,
-            verified: true,
-            passwordHash: pwToUse,
-            role: ch.email === "bharatpipsofficial@gmail.com" ? "super_admin" : "trader",
-            status: "active",
-            createdAt: new Date().toISOString(),
-            lastActiveAt: new Date().toISOString(),
-            walletBpc: 0,
-            activeCompetition: null,
-            joinedCompetitions: [],
-            kyc: { status: "not_submitted" },
-            ledger: []
-          };
-          stAuthV2.users.push(usr);
-        }
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, user: usr, users: stAuthV2.users }));
-        return;
-      }
-
-      if (step === "login_account") {
-        const idInput = String(body.identifier || body.email || "").trim();
-        const pwInput = String(body.password || "");
-        const matched = resolveUserByEmailOrBp(idInput);
-        const fz = checkFreezeStatus(idInput, matched && matched.email);
-        if (fz.frozen) {
-          res.writeHead(423, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
-          return;
-        }
-        if (!idInput || !pwInput) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Enter Email ID or BP ID and Password." }));
-          return;
-        }
-        if (!matched) {
-          res.writeHead(404, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Account not found. Please Sign Up with Email OTP first." }));
-          return;
-        }
-        if (matched.passwordHash && matched.passwordHash !== hashPwV2(pwInput)) {
-          const failRes = recordFailedPasswordAttempt(idInput, matched.email);
-          if (failRes.frozenNow) {
-            res.writeHead(423, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: false, frozen: true, error: failRes.error }));
-            return;
-          }
-          res.writeHead(401, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({
-            ok: false,
-            error: "Wrong password (" + failRes.attemptsRemainingBeforeFreeze + " attempts left in 1 hr before 3-hr freeze)."
-          }));
-          return;
-        }
-        if (!matched.passwordHash) matched.passwordHash = hashPwV2(pwInput);
-        matched.emailLocked = true;
-        matched.verified = true;
-        matched.lastActiveAt = new Date().toISOString();
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, user: matched, users: stAuthV2.users }));
-        return;
-      }
-
-      if (step === "reset_password_otp") {
-        const chId = String(body.challengeId || "");
-        const otpInput = String(body.otp || body.code || "").trim();
-        const newPw = String(body.newPassword || "");
-        const ch = stAuthV2.otpChallenges[chId];
-        if (!ch || ch.purpose !== "reset_password") {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Request a Password Reset OTP first." }));
-          return;
-        }
-        const fz = checkFreezeStatus(ch.email);
-        if (fz.frozen) {
-          res.writeHead(423, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
-          return;
-        }
-        if (Date.now() > Number(ch.expiresAt || 0) || ch.code !== otpInput) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Invalid or expired Reset OTP." }));
-          return;
-        }
-        if (!newPw || newPw.length < 4) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Enter a new password." }));
-          return;
-        }
-        const usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
-        if (!usr) {
-          res.writeHead(404, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "User not found." }));
-          return;
-        }
-        delete stAuthV2.otpChallenges[chId];
-        usr.passwordHash = hashPwV2(newPw);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, bpId: usr.bpId, email: usr.email, message: "Password reset successful. Sign in with your new password." }));
-        return;
-      }
-    }
+    
 
     if (urlPath === "/api/state" && req.method === "GET") {
     const stS: any = ((globalThis as any).__bpState ||= {});
@@ -4990,3 +5002,6 @@ const server = http.createServer(async (req, res) => {
 server.listen(port, host, () => {
   console.log(`BharatPips web app running on http://localhost:${port} (host=${host})`);
 });
+
+
+// auth-route-rev: 2026-12-04T21:24:17.374Z
