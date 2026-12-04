@@ -1267,9 +1267,9 @@ const server = http.createServer(async (req, res) => {
               <span id="btcBadge" class="badge num" style="color:#10B981;">$95,000</span>
             </div>
             <div class="controls">
-              <button type="button" class="act-btn" onclick="sendAction({action:&#39;move_price&#39;,delta: 1500 })">+$1,500</button>
-              <button type="button" class="act-btn" onclick="sendAction({action:&#39;move_price&#39;,delta: -1500 })">-$1,500</button>
-              <button type="button" class="act-btn" onclick="sendAction({action:&#39;move_price&#39;,delta: -4500 })">-$4,500</button>
+              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: 1500 })">+$1,500</button>
+              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: -1500 })">-$1,500</button>
+              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: -4500 })">-$4,500</button>
               <button type="button" class="act-btn primary" onclick="simulateLiveTick()">Pulse Live Tick</button>
             </div>
             <div style="margin-bottom:12px;">
@@ -1304,7 +1304,7 @@ const server = http.createServer(async (req, res) => {
             </div>
             <div id="compSummary" class="info-box muted"></div>
             <div class="controls">
-              <button type="button" class="act-btn primary" onclick="sendAction({ action: &#39;join_competition&#39; })">Join Competition</button>
+              <button type="button" class="act-btn primary" onclick="sendAction({action: \'join_competition\' })">Join Competition</button>
               <button type="button" class="act-btn" onclick="selectMenuItem('trade')">Open Trade Screen</button>
             </div>
             <div id="accountSummary" class="muted"></div>
@@ -1603,8 +1603,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     function submitTopup() {
-      sendAction({
-        action: "submit_topup",
+      sendAction({action: "submit_topup",
         amount: Number(document.getElementById("topAmt").value || 1000),
         utr: document.getElementById("topUtr").value,
         couponCode: document.getElementById("topCpn").value
@@ -1612,8 +1611,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     function openTrade(side) {
-      sendAction({
-        action: "open_trade",
+      sendAction({action: "open_trade",
         side,
         leverage: Number(document.getElementById("levSelect").value),
         qty: Number(document.getElementById("qtyInput").value || 1)
@@ -1621,8 +1619,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     function cashMove(kind) {
-      sendAction({
-        action: "admin_cash",
+      sendAction({action: "admin_cash",
         kind,
         amount: Number(document.getElementById("cashAmt").value || 500),
         reason: document.getElementById("cashReason").value
@@ -1630,8 +1627,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     function createTicket() {
-      sendAction({
-        action: "create_ticket",
+      sendAction({action: "create_ticket",
         subject: document.getElementById("tktSubj").value,
         message: document.getElementById("tktMsg").value
       });
@@ -1814,7 +1810,7 @@ const server = http.createServer(async (req, res) => {
         "<tr><td class='num'>" + p.id + "</td><td>" + String(p.side || "").toUpperCase() + "</td><td class='num'>1:" + p.leverage +
         "</td><td class='num'>" + p.entryPrice + "</td><td class='num'>" + (p.pnl ?? "open") +
         "</td><td>" + (p.status === "open"
-          ? "<button type='button' class='act-btn' onclick=\"sendAction({action:\x27close_trade\x27,tradeId:\x27" + p.id + "\x27})\">Close</button>"
+          ? "<button type='button' class='act-btn' data-act="close_trade" data-id="' + p.id + '">Close</button>"
           : p.status) + "</td></tr>"
       ).join("") || "<tr><td colspan='6' class='muted'>No open trades yet</td></tr>";
 
@@ -1835,7 +1831,7 @@ const server = http.createServer(async (req, res) => {
       const notifs = state.notifications || [];
       document.getElementById("notifRows").innerHTML = notifs.map(n =>
         "<tr><td><b>" + n.title + "</b></td><td class='muted'>" + n.body + "</td><td>" +
-        (n.read ? "Read" : "<button type='button' class='act-btn' onclick=\"sendAction({action:\x27mark_notif_read\x27,notificationId:\x27" + n.id + "\x27})\">Mark Read</button>") +
+        (n.read ? "Read" : "<button type='button' class='act-btn' onclick=\"sendAction({action:\'mark_notif_read\',notificationId:\'" + n.id + "\'})\">Mark Read</button>") +
         "</td></tr>"
       ).join("");
 
@@ -1844,8 +1840,8 @@ const server = http.createServer(async (req, res) => {
         "<tr><td class='num'>" + t.id + "</td><td class='num'>" + t.utr +
         "</td><td class='num'>" + t.claimedAmount + "</td><td>" + (t.duplicateFlag ? "YES" : "No") +
         "</td><td>" + t.status + "</td><td>" + (t.status === "pending"
-          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\x27approve_topup\x27,requestId:\x27" + t.id + "\x27})\">Approve</button> " +
-            "<button type='button' class='act-btn danger' onclick=\"sendAction({action:\x27reject_topup\x27,requestId:\x27" + t.id + "\x27})\">Reject</button>"
+          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\'approve_topup\',requestId:\'" + t.id + "\'})\">Approve</button> " +
+            "<button type='button' class='act-btn danger' onclick=\"sendAction({action:\'reject_topup\',requestId:\'" + t.id + "\'})\">Reject</button>"
           : "-") + "</td></tr>"
       ).join("") || "<tr><td colspan='6' class='muted'>No topup requests</td></tr>";
 
@@ -1858,15 +1854,15 @@ const server = http.createServer(async (req, res) => {
       document.getElementById("fraudRows").innerHTML = fraud.map(f =>
         "<tr><td>" + f.category + "</td><td>" + f.severity + "</td><td class='muted'>" + f.detail +
         "</td><td>" + f.status + "</td><td>" + (f.status === "open"
-          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\x27resolve_fraud_flag\x27,flagId:\x27" + f.id + "\x27,status:\x27cleared\x27,note:\x27Cleared\x27})\">Clear</button> " +
-            "<button type='button' class='act-btn danger' onclick=\"sendAction({action:\x27resolve_fraud_flag\x27,flagId:\x27" + f.id + "\x27,status:\x27confirmed_fraud\x27,note:\x27Fraud\x27})\">Flag Fraud</button>"
+          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\'resolve_fraud_flag\',flagId:\'" + f.id + "\',status:\'cleared\',note:\'Cleared\'})\">Clear</button> " +
+            "<button type='button' class='act-btn danger' onclick=\"sendAction({action:\'resolve_fraud_flag\',flagId:\'" + f.id + "\',status:\'confirmed_fraud\',note:\'Fraud\'})\">Flag Fraud</button>"
           : "-") + "</td></tr>"
       ).join("") || "<tr><td colspan='5' class='muted'>No fraud flags</td></tr>";
 
       document.getElementById("adminTicketRows").innerHTML = tickets.map(t =>
         "<tr><td class='num'>" + t.id + "</td><td>" + t.subject + "</td><td>" + t.status + "</td><td>" +
         (t.status !== "resolved"
-          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\x27resolve_ticket\x27,ticketId:\x27" + t.id + "\x27,adminNote:\x27Verified & resolved\x27})\">Resolve</button>"
+          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\'resolve_ticket\',ticketId:\'" + t.id + "\',adminNote:\'Verified & resolved\'})\">Resolve</button>"
           : "-") + "</td></tr>"
       ).join("") || "<tr><td colspan='4' class='muted'>No admin tickets</td></tr>";
     }
@@ -1879,6 +1875,30 @@ const server = http.createServer(async (req, res) => {
         if (data && (data.ok || data.wallet)) render(data);
       })
       .catch(() => {});
+    document.addEventListener("click", (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("button[data-act]") : null;
+      if (!btn) return;
+      const act = btn.getAttribute("data-act");
+      const id = btn.getAttribute("data-id") || "";
+      if (act === "close_trade") sendAction({ action: "close_trade", tradeId: id });
+      else if (act === "mark_notif_read") sendAction({ action: "mark_notif_read", notificationId: id });
+      else if (act === "approve_topup") sendAction({ action: "approve_topup", requestId: id });
+      else if (act === "reject_topup") sendAction({ action: "reject_topup", requestId: id });
+      else if (act === "resolve_fraud_flag") {
+        sendAction({
+          action: "resolve_fraud_flag",
+          flagId: id,
+          status: btn.getAttribute("data-status") || "cleared",
+          note: btn.getAttribute("data-note") || "Resolved"
+        });
+      } else if (act === "resolve_ticket") {
+        sendAction({
+          action: "resolve_ticket",
+          ticketId: id,
+          adminNote: btn.getAttribute("data-note") || "Verified & resolved"
+        });
+      }
+    });
   </script>
 </body>
 </html>`;
