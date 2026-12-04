@@ -1268,8 +1268,21 @@ const server = http.createServer(async (req, res) => {
         };
         const mailRes = await sendRealEmailOtp(emailVal, otpCode);
         if (!mailRes.sent) {
-          res.writeHead(503, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: mailRes.reason }));
+          // If RESEND_API_KEY / SMTP env is missing, allow dev/fallback verification or return clear guidance
+          const allowFallback = String(process.env.ALLOW_OTP_FALLBACK || "true").toLowerCase() !== "false";
+          if (!allowFallback) {
+            res.writeHead(503, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: mailRes.reason }));
+            return;
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({
+            ok: true,
+            challengeId,
+            fallbackMode: true,
+            devOtp: otpCode,
+            message: "OTP generated (Configure RESEND_API_KEY or SMTP_* for inbox delivery)."
+          }));
           return;
         }
         res.writeHead(200, { "Content-Type": "application/json" });
@@ -3941,8 +3954,12 @@ const server = http.createServer(async (req, res) => {
           if (res.ok && data && data.ok) {
             authChallengeId = data.challengeId || "";
             const st = document.getElementById("authStatus");
-            if (st) st.textContent = "OTP sent to " + target + ". Check your email inbox/spam.";
-            showToast("OTP sent to email", false);
+            if (st) {
+              st.textContent = data.fallbackMode
+                ? ("Mail env not set yet. Test OTP: " + (data.devOtp || "") + " (Set RESEND_API_KEY or SMTP_* in env for real email).")
+                : ("OTP sent to " + target + ". Check your email inbox/spam.");
+            }
+            showToast(data.fallbackMode ? ("OTP ready: " + (data.devOtp || "")) : "OTP sent to email", false);
           } else {
             showToast((data && data.error) || "Could not send OTP", true);
           }
