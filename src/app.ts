@@ -877,12 +877,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
     }
-    if (req.method === "POST" && urlPath === "/api/auth") {
-      const body = await readJsonBody(req);
-      const step = String(body.step || body.action || "");
-      
-    }
-  if (urlPath === "/api/auth" && req.method === "POST") {
+    if (urlPath === "/api/auth" && req.method === "POST") {
     const body = await readJsonBody(req);
     const step = String(body.action || body.step || "");
 
