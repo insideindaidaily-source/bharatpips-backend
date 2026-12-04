@@ -559,7 +559,7 @@ const server = http.createServer(async (req, res) => {
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
       const expectedEmail = String(process.env.ADMIN_EMAIL || "bharatpipsofficial@gmail.com").trim().toLowerCase();
-      const expectedPass = String(process.env.ADMIN_PASSWORD || "25097655");
+      const expectedPass = String(process.env.ADMIN_PASSWORD || "mwzcitmewkeoujba");
 
       if (email === expectedEmail && password === expectedPass) {
         const token = "adm_" + Buffer.from(email + ":" + Date.now()).toString("base64url");
