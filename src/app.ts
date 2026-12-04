@@ -1053,7 +1053,7 @@ const server = http.createServer(async (req, res) => {
         </div>
         <div id="compSummary" class="muted" style="margin-bottom:10px;"></div>
         <div class="controls">
-          <button class="primary" onclick="sendAction({ action: \'join_competition\' })">Join Competition</button>
+          <button class="primary" onclick="sendAction({ action: \\'join_competition\\' })">Join Competition</button>
         </div>
         <div id="accountSummary" class="muted"></div>
       </div>
@@ -1064,9 +1064,9 @@ const server = http.createServer(async (req, res) => {
           <span id="btcBadge" class="badge num">$95,000</span>
         </div>
         <div class="controls">
-          <button onclick="sendAction({ action: \'move_price\', delta: 1500 })">+$1,500</button>
-          <button onclick="sendAction({ action: \'move_price\', delta: -1500 })">-$1,500</button>
-          <button onclick="sendAction({ action: \'move_price\', delta: -4500 })">-$4,500</button>
+          <button onclick="sendAction({ action: \\'move_price\\', delta: 1500 })">+$1,500</button>
+          <button onclick="sendAction({ action: \\'move_price\\', delta: -1500 })">-$1,500</button>
+          <button onclick="sendAction({ action: \\'move_price\\', delta: -4500 })">-$4,500</button>
         </div>
         <div class="controls">
           <select id="levSelect">
