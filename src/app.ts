@@ -972,9 +972,20 @@ const server = http.createServer(async (req, res) => {
 </head>
 <body>
   <header class="header">
-    <div class="brand">
-      <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
-      <span id="modeLabel" class="badge">TRADER TERMINAL</span>
+        <div class="brand" style="position:relative;">
+      <button type="button" onclick="toggleLogoMenu()" style="display:flex;align-items:center;gap:8px;padding:6px 10px;">
+        <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
+        <span>BharatPips ▾</span>
+      </button>
+      <div id="logoMenu" style="display:none;position:absolute;top:46px;left:0;z-index:50;min-width:200px;background:#131820;border:1px solid #3B82F6;border-radius:12px;padding:6px;box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('dashboard')">Dashboard</button>
+        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('trade')">Chart &amp; Trade</button>
+        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('competition')">Competition</button>
+        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('wallet')">Wallet &amp; OTP</button>
+        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('settings')">Settings</button>
+        <button type="button" class="galaxy-btn" style="display:block;width:100%;text-align:left;" onclick="selectMenu('admin')">Galaxy Admin</button>
+      </div>
+      <span id="modeLabel" class="badge">DASHBOARD</span>
       <span id="notifBadge" class="badge">0 Unread</span>
     </div>
     <nav class="nav">
@@ -1341,7 +1352,50 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+        function toggleLogoMenu() {
+      const m = document.getElementById("logoMenu");
+      if (!m) return;
+      m.style.display = (m.style.display === "none" || !m.style.display) ? "block" : "none";
+    }
+
+    function selectMenu(section) {
+      const m = document.getElementById("logoMenu");
+      if (m) m.style.display = "none";
+      const traderSec = document.getElementById("traderSection");
+      const adminSec = document.getElementById("adminSection");
+      const cards = Array.from(document.querySelectorAll("#traderSection > .card"));
+
+      if (section === "admin") {
+        if (traderSec) traderSec.style.display = "none";
+        if (adminSec) adminSec.style.display = "grid";
+        document.getElementById("modeLabel").textContent = "GALAXY ADMIN";
+        return;
+      }
+
+      if (traderSec) traderSec.style.display = "grid";
+      if (adminSec) adminSec.style.display = "none";
+
+      if (section === "dashboard") {
+        document.getElementById("modeLabel").textContent = "DASHBOARD";
+        cards.forEach(c => c.style.display = "");
+      } else if (section === "trade") {
+        document.getElementById("modeLabel").textContent = "CHART & TRADE";
+        cards.forEach((c, i) => c.style.display = (i === 3 || i === 4) ? "" : "none");
+      } else if (section === "competition") {
+        document.getElementById("modeLabel").textContent = "COMPETITION";
+        cards.forEach((c, i) => c.style.display = (i === 2 || i === 4) ? "" : "none");
+      } else if (section === "wallet") {
+        document.getElementById("modeLabel").textContent = "WALLET & OTP";
+        cards.forEach((c, i) => c.style.display = (i === 0 || i === 1) ? "" : "none");
+      } else if (section === "settings") {
+        document.getElementById("modeLabel").textContent = "SETTINGS";
+        cards.forEach((c, i) => c.style.display = (i === 0 || i === 5 || i === 6) ? "" : "none");
+      }
+      setTimeout(() => drawBtcChart(window.__lastBtcPrice || 95000), 50);
+    }
+
     function render(s) {
+      window.__lastBtcPrice = s.btcPrice || 95000;
       drawBtcChart(s.btcPrice);
       if (document.getElementById("kpiWallet")) document.getElementById("kpiWallet").textContent = (s.wallet?.balanceBpc ?? 0) + " BPC";
       if (document.getElementById("kpiEquity")) document.getElementById("kpiEquity").textContent = s.tradingAccount ? ("$" + Number(s.tradingAccount.equity).toLocaleString()) : "-";
