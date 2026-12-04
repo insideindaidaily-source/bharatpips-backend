@@ -955,6 +955,8 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
 }
 
 if (urlPath === "/api/auth" && req.method === "POST") {
+    // AUTH_SAFE_TRY_CATCH
+    try {
     const body = await readJsonBody(req);
     const step = String(body.action || body.step || "");
 
@@ -1844,6 +1846,14 @@ if (urlPath === "/api/auth" && req.method === "POST") {
     }));
     return;
   }
+
+    } catch (authErr: any) {
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: authErr && authErr.message ? authErr.message : "Auth error" }));
+      }
+      return;
+    }
 
   if (urlPath === "/api/action" && req.method === "POST") {
     const state = loadState();
@@ -4566,7 +4576,10 @@ if (urlPath === "/api/auth" && req.method === "POST") {
             let data = null;
             try { data = JSON.parse(txt); } catch (e) { data = { ok: false, error: txt || ("HTTP " + res.status) }; }
             if (!res.ok || !data || !data.ok || !data.user) {
-              const msg = (data && data.error) || ("Sign in failed (" + res.status + ")");
+              let msg = (data && data.error) || ("Sign in failed (" + res.status + ")");
+            if (typeof msg === "string" && (msg.includes("<svg") || msg.includes("<html") || msg.includes("<!DOCTYPE") || res.status === 502 || res.status === 503)) {
+              msg = "Server temporarily busy/restarting (" + res.status + "). Wait 5s and click Sign In again.";
+            }
               if (stEl) stEl.textContent = msg;
               showToast(msg, true);
               return;
@@ -4582,7 +4595,10 @@ if (urlPath === "/api/auth" && req.method === "POST") {
             render(currentState);
             showToast("Signed in • ID: " + currentUserBpId, false);
           } catch (err) {
-            const errMsg = "Sign in error: " + (err && err.message ? err.message : "Network error");
+            let errMsg = "Sign in error: " + (err && err.message ? err.message : "Network error");
+            if (errMsg.includes("<svg") || errMsg.includes("<html") || errMsg.includes("<!DOCTYPE")) {
+              errMsg = "Server temporarily restarting. Wait 5s and try again.";
+            }
             if (stEl) stEl.textContent = errMsg;
             showToast(errMsg, true);
           }
