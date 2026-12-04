@@ -1831,7 +1831,7 @@ const server = http.createServer(async (req, res) => {
       const notifs = state.notifications || [];
       document.getElementById("notifRows").innerHTML = notifs.map(n =>
         "<tr><td><b>" + n.title + "</b></td><td class='muted'>" + n.body + "</td><td>" +
-        (n.read ? "Read" : "<button type='button' class='act-btn' onclick=\"sendAction({action:\'mark_notif_read\',notificationId:\'" + n.id + "\'})\">Mark Read</button>") +
+        (n.read ? "Read" : "<button type='button' class='act-btn' data-act='mark_notif_read' data-id='" + n.id + "'>Mark Read</button>") +
         "</td></tr>"
       ).join("");
 
@@ -1840,8 +1840,8 @@ const server = http.createServer(async (req, res) => {
         "<tr><td class='num'>" + t.id + "</td><td class='num'>" + t.utr +
         "</td><td class='num'>" + t.claimedAmount + "</td><td>" + (t.duplicateFlag ? "YES" : "No") +
         "</td><td>" + t.status + "</td><td>" + (t.status === "pending"
-          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\'approve_topup\',requestId:\'" + t.id + "\'})\">Approve</button> " +
-            "<button type='button' class='act-btn danger' onclick=\"sendAction({action:\'reject_topup\',requestId:\'" + t.id + "\'})\">Reject</button>"
+          ? "<button type='button' class='act-btn primary' data-act='approve_topup' data-id='" + t.id + "'>Approve</button> " +
+            "<button type='button' class='act-btn danger' data-act='reject_topup' data-id='" + t.id + "'>Reject</button>"
           : "-") + "</td></tr>"
       ).join("") || "<tr><td colspan='6' class='muted'>No topup requests</td></tr>";
 
@@ -1854,15 +1854,15 @@ const server = http.createServer(async (req, res) => {
       document.getElementById("fraudRows").innerHTML = fraud.map(f =>
         "<tr><td>" + f.category + "</td><td>" + f.severity + "</td><td class='muted'>" + f.detail +
         "</td><td>" + f.status + "</td><td>" + (f.status === "open"
-          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\'resolve_fraud_flag\',flagId:\'" + f.id + "\',status:\'cleared\',note:\'Cleared\'})\">Clear</button> " +
-            "<button type='button' class='act-btn danger' onclick=\"sendAction({action:\'resolve_fraud_flag\',flagId:\'" + f.id + "\',status:\'confirmed_fraud\',note:\'Fraud\'})\">Flag Fraud</button>"
+          ? "<button type='button' class='act-btn primary' data-act='resolve_fraud_flag' data-id='" + f.id + "' data-status='cleared' data-note='Cleared'>Clear</button> " +
+            "<button type='button' class='act-btn danger' data-act='resolve_fraud_flag' data-id='" + f.id + "' data-status='confirmed_fraud' data-note='Fraud'>Flag Fraud</button>"
           : "-") + "</td></tr>"
       ).join("") || "<tr><td colspan='5' class='muted'>No fraud flags</td></tr>";
 
       document.getElementById("adminTicketRows").innerHTML = tickets.map(t =>
         "<tr><td class='num'>" + t.id + "</td><td>" + t.subject + "</td><td>" + t.status + "</td><td>" +
         (t.status !== "resolved"
-          ? "<button type='button' class='act-btn primary' onclick=\"sendAction({action:\'resolve_ticket\',ticketId:\'" + t.id + "\',adminNote:\'Verified & resolved\'})\">Resolve</button>"
+          ? "<button type='button' class='act-btn primary' data-act='resolve_ticket' data-id='" + t.id + "' data-note='Verified & resolved'>Resolve</button>"
           : "-") + "</td></tr>"
       ).join("") || "<tr><td colspan='4' class='muted'>No admin tickets</td></tr>";
     }
