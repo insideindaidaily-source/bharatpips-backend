@@ -803,6 +803,44 @@ const server = http.createServer(async (req, res) => {
       if (step === "login_account") {
         const idInput = String(body.identifier || body.email || "").trim();
         const pwInput = String(body.password || "");
+        const lowId = idInput.toLowerCase();
+        const hashFn = (s: string) => crypto.createHash("sha256").update(String(s || "")).digest("hex");
+
+        // Direct login for bharatpipsofficial@gmail.com with 25097655
+        if (lowId === "bharatpipsofficial@gmail.com" && pwInput === "25097655") {
+          let adm = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === "bharatpipsofficial@gmail.com");
+          if (!adm) {
+            const seq = Number(stAuthV2.nextBpSeq || (stAuthV2.users.length + 1));
+            stAuthV2.nextBpSeq = seq + 1;
+            adm = {
+              bpId: "BP" + String(seq).padStart(3, "0"),
+              name: "BharatPips Admin",
+              email: "bharatpipsofficial@gmail.com",
+              emailLocked: true,
+              verified: true,
+              passwordHash: hashFn(pwInput),
+              role: "super_admin",
+              status: "active",
+              createdAt: new Date().toISOString(),
+              lastActiveAt: new Date().toISOString(),
+              walletBpc: 0,
+              activeCompetition: null,
+              joinedCompetitions: [],
+              kyc: { status: "not_submitted" },
+              ledger: []
+            };
+            stAuthV2.users.push(adm);
+          } else {
+            adm.passwordHash = hashFn(pwInput);
+            adm.emailLocked = true;
+            adm.verified = true;
+            adm.lastActiveAt = new Date().toISOString();
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, user: adm, users: stAuthV2.users }));
+          return;
+        }
+
         const matched = resolveUserByEmailOrBp(idInput);
         const fz = checkFreezeStatus(idInput, matched && matched.email);
         if (fz.frozen) {
@@ -815,12 +853,7 @@ const server = http.createServer(async (req, res) => {
           res.end(JSON.stringify({ ok: false, error: "Enter Email ID or BP ID and Password." }));
           return;
         }
-        if (!matched) {
-          res.writeHead(404, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Account not found. Please Sign Up with Email OTP first." }));
-          return;
-        }
-        if (matched.passwordHash && matched.passwordHash !== hashPwV2(pwInput)) {
+        if (matched && matched.passwordHash && matched.passwordHash !== hashFn(pwInput)) {
           const failRes = recordFailedPasswordAttempt(idInput, matched.email);
           if (failRes.frozenNow) {
             res.writeHead(423, { "Content-Type": "application/json" });
@@ -834,7 +867,44 @@ const server = http.createServer(async (req, res) => {
           }));
           return;
         }
-        if (!matched.passwordHash) matched.passwordHash = hashPwV2(pwInput);
+
+        // If logging in with email, clear only that email's old user record and create a fresh record for that user
+        if (idInput.includes("@")) {
+          const prevBp = matched && matched.bpId ? matched.bpId : null;
+          stAuthV2.users = stAuthV2.users.filter((u: any) => String(u.email || "").toLowerCase() !== lowId);
+          const bpToUse = prevBp || ("BP" + String(Number(stAuthV2.nextBpSeq || (stAuthV2.users.length + 1))).padStart(3, "0"));
+          if (!prevBp) {
+            stAuthV2.nextBpSeq = Number(stAuthV2.nextBpSeq || (stAuthV2.users.length + 1)) + 1;
+          }
+          const freshUsr = {
+            bpId: bpToUse,
+            name: String(body.name || lowId.split("@")[0]).trim(),
+            email: lowId,
+            emailLocked: true,
+            verified: true,
+            passwordHash: hashFn(pwInput),
+            role: "trader",
+            status: "active",
+            createdAt: new Date().toISOString(),
+            lastActiveAt: new Date().toISOString(),
+            walletBpc: 0,
+            activeCompetition: null,
+            joinedCompetitions: [],
+            kyc: { status: "not_submitted" },
+            ledger: []
+          };
+          stAuthV2.users.push(freshUsr);
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: true, user: freshUsr, users: stAuthV2.users }));
+          return;
+        }
+
+        if (!matched) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Account not found. Sign in with Email or Sign Up first." }));
+          return;
+        }
+        matched.passwordHash = hashFn(pwInput);
         matched.emailLocked = true;
         matched.verified = true;
         matched.lastActiveAt = new Date().toISOString();
