@@ -1810,7 +1810,7 @@ const server = http.createServer(async (req, res) => {
         "<tr><td class='num'>" + p.id + "</td><td>" + String(p.side || "").toUpperCase() + "</td><td class='num'>1:" + p.leverage +
         "</td><td class='num'>" + p.entryPrice + "</td><td class='num'>" + (p.pnl ?? "open") +
         "</td><td>" + (p.status === "open"
-          ? "<button type='button' class='act-btn' data-act=\x27close_trade\x27 data-id="' + p.id + '">Close</button>"
+          ? "<button type='button' class='act-btn' data-act='close_trade' data-id="' + p.id + '">Close</button>"
           : p.status) + "</td></tr>"
       ).join("") || "<tr><td colspan='6' class='muted'>No open trades yet</td></tr>";
 
