@@ -2553,8 +2553,6 @@ if (urlPath === "/api/auth" && req.method === "POST") {
         <input id="forgotNewPassInput" type="password" placeholder="New Password" />
         <button type="button" class="act-btn primary auth-submit-btn" data-act="do_reset_pass">Reset Password</button>
       </div>
-
-      <div id="entryAuthStatus" class="muted" style="font-size:11.5px;margin-top:12px;text-align:center;">5 wrong passwords/hr freezes account for 3 hours.</div>
     </div>
   </div>
 
