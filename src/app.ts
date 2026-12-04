@@ -1424,6 +1424,328 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    
+    const stAuthV2: any = (globalThis as any).__bpState ||= {};
+    if (!Array.isArray(stAuthV2.users)) stAuthV2.users = [];
+    if (!stAuthV2.otpChallenges || typeof stAuthV2.otpChallenges !== "object") stAuthV2.otpChallenges = {};
+    if (!stAuthV2.authSecurity || typeof stAuthV2.authSecurity !== "object") stAuthV2.authSecurity = {};
+
+    function hashPwV2(pw: string) {
+      const nc: any = (eval("require"))("crypto");
+      return nc.createHash("sha256").update(String(pw || "")).digest("hex");
+    }
+
+    function resolveUserByEmailOrBp(idInput: string) {
+      const clean = String(idInput || "").trim();
+      const low = clean.toLowerCase();
+      const upper = clean.toUpperCase();
+      return stAuthV2.users.find((u: any) =>
+        String(u.email || "").toLowerCase() === low ||
+        String(u.bpId || "").toUpperCase() === upper
+      ) || null;
+    }
+
+    function getSecRecord(keyRaw: string) {
+      const k = String(keyRaw || "").trim().toLowerCase() || "unknown";
+      if (!stAuthV2.authSecurity[k]) {
+        stAuthV2.authSecurity[k] = { failTimestamps: [], frozenUntil: 0 };
+      }
+      return stAuthV2.authSecurity[k];
+    }
+
+    function checkFreezeStatus(keyRaw: string, linkedEmail?: string) {
+      const now = Date.now();
+      const keys = [String(keyRaw || "").trim().toLowerCase()];
+      if (linkedEmail) keys.push(String(linkedEmail).trim().toLowerCase());
+      for (const k of keys) {
+        if (!k) continue;
+        const rec = getSecRecord(k);
+        if (Number(rec.frozenUntil || 0) > now) {
+          const minsLeft = Math.ceil((Number(rec.frozenUntil) - now) / 60000);
+          return {
+            frozen: true,
+            frozenUntil: Number(rec.frozenUntil),
+            minutesLeft: minsLeft,
+            error: "Account frozen for 3 hours due to more than 5 wrong password attempts in 1 hour (" + minsLeft + " min remaining). Login and OTP are blocked."
+          };
+        }
+      }
+      return { frozen: false, minutesLeft: 0 };
+    }
+
+    function recordFailedPasswordAttempt(keyRaw: string, linkedEmail?: string) {
+      const now = Date.now();
+      const oneHourMs = 60 * 60 * 1000;
+      const threeHoursMs = 3 * 60 * 60 * 1000;
+      const targetKeys = Array.from(new Set([
+        String(keyRaw || "").trim().toLowerCase(),
+        String(linkedEmail || "").trim().toLowerCase()
+      ].filter(Boolean)));
+
+      let triggeredFreezeUntil = 0;
+      for (const k of targetKeys) {
+        const rec = getSecRecord(k);
+        rec.failTimestamps = (Array.isArray(rec.failTimestamps) ? rec.failTimestamps : [])
+          .filter((ts: number) => now - Number(ts) <= oneHourMs);
+        rec.failTimestamps.push(now);
+        if (rec.failTimestamps.length > 5) {
+          rec.frozenUntil = now + threeHoursMs;
+          triggeredFreezeUntil = Math.max(triggeredFreezeUntil, rec.frozenUntil);
+        }
+      }
+
+      if (triggeredFreezeUntil > 0) {
+        for (const k of targetKeys) {
+          getSecRecord(k).frozenUntil = triggeredFreezeUntil;
+        }
+        return {
+          frozenNow: true,
+          minutesLeft: 180,
+          error: "Too many wrong passwords (>5 in 1 hour). Account is now frozen for 3 hours — no login and no OTP allowed."
+        };
+      }
+      const leftBeforeFreeze = Math.max(0, 6 - (getSecRecord(targetKeys[0] || keyRaw).failTimestamps.length));
+      return { frozenNow: false, attemptsRemainingBeforeFreeze: leftBeforeFreeze };
+    }
+
+    if (req.method === "POST" && urlPath === "/api/auth") {
+      const body = await readJsonBody(req);
+      const step = String(body.step || body.action || "");
+
+      if (step === "admin_login") {
+        const em = String(body.email || "").trim().toLowerCase();
+        const pw = String(body.password || "");
+        const fz = checkFreezeStatus(em);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+        if (em !== "bharatpipsofficial@gmail.com" || pw !== "25097655") {
+          const failRes = recordFailedPasswordAttempt(em);
+          if (failRes.frozenNow) {
+            res.writeHead(423, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, frozen: true, error: failRes.error }));
+            return;
+          }
+          res.writeHead(401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Invalid Admin Email or Password." }));
+          return;
+        }
+        const adminUser = getOrCreateBpUser(em, "BharatPips Super Admin");
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, adminToken: "ADM-ACTIVE", email: em, bpId: adminUser.bpId, user: adminUser, users: stAuthV2.users }));
+        return;
+      }
+
+      if (step === "send_signup_otp" || step === "send_reset_otp") {
+        const purpose = step === "send_reset_otp" ? "reset_password" : "signup";
+        const idInput = String(body.identifier || body.email || body.target || "").trim();
+        const existingById = resolveUserByEmailOrBp(idInput);
+        const targetEmail = String((existingById && existingById.email) || idInput).trim().toLowerCase();
+
+        const fz = checkFreezeStatus(idInput, targetEmail);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+
+        if (!targetEmail || !targetEmail.includes("@")) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: purpose === "reset_password" ? "Enter your registered Email or BP ID." : "Enter a valid email address." }));
+          return;
+        }
+
+        if (purpose === "signup") {
+          const already = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === targetEmail);
+          if (already) {
+            res.writeHead(409, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: "This email is already registered (" + already.bpId + "). Please Sign In instead." }));
+            return;
+          }
+        } else if (!existingById) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "No account found with this Email or BP ID." }));
+          return;
+        }
+
+        const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+        const nc: any = (eval("require"))("crypto");
+        const challengeId = "OTP-" + nc.randomBytes(6).toString("hex");
+        stAuthV2.otpChallenges[challengeId] = {
+          purpose,
+          email: targetEmail,
+          name: String(body.name || "").trim(),
+          passwordHash: body.password ? hashPwV2(String(body.password)) : "",
+          code: otpCode,
+          expiresAt: Date.now() + 10 * 60 * 1000
+        };
+
+        const mailRes = await sendRealEmailOtp(targetEmail, otpCode);
+        if (!mailRes.sent) {
+          const allowFallback = String(process.env.ALLOW_OTP_FALLBACK || "true").toLowerCase() !== "false";
+          if (!allowFallback) {
+            res.writeHead(503, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: mailRes.reason }));
+            return;
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({
+            ok: true,
+            challengeId,
+            email: targetEmail,
+            fallbackMode: true,
+            smtpError: mailRes.reason,
+            devOtp: otpCode,
+            message: "OTP generated for " + targetEmail
+          }));
+          return;
+        }
+
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, challengeId, email: targetEmail, message: "OTP sent to " + targetEmail }));
+        return;
+      }
+
+      if (step === "complete_signup") {
+        const chId = String(body.challengeId || "");
+        const otpInput = String(body.otp || body.code || "").trim();
+        const ch = stAuthV2.otpChallenges[chId];
+        if (!ch || ch.purpose !== "signup") {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Please request a signup Email OTP first." }));
+          return;
+        }
+        const fz = checkFreezeStatus(ch.email);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+        if (Date.now() > Number(ch.expiresAt || 0) || ch.code !== otpInput) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Invalid or expired Email OTP." }));
+          return;
+        }
+        delete stAuthV2.otpChallenges[chId];
+        const pwToUse = body.password ? hashPwV2(String(body.password)) : ch.passwordHash;
+        if (!pwToUse) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Password is required." }));
+          return;
+        }
+        let usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
+        if (!usr) {
+          const seq = Number(stAuthV2.nextBpSeq || (stAuthV2.users.length + 1));
+          stAuthV2.nextBpSeq = seq + 1;
+          usr = {
+            bpId: "BP" + String(seq).padStart(3, "0"),
+            name: String(body.name || ch.name || ch.email.split("@")[0]).trim(),
+            email: ch.email,
+            emailLocked: true,
+            verified: true,
+            passwordHash: pwToUse,
+            role: ch.email === "bharatpipsofficial@gmail.com" ? "super_admin" : "trader",
+            status: "active",
+            createdAt: new Date().toISOString(),
+            lastActiveAt: new Date().toISOString(),
+            walletBpc: 0,
+            activeCompetition: null,
+            joinedCompetitions: [],
+            kyc: { status: "not_submitted" },
+            ledger: []
+          };
+          stAuthV2.users.push(usr);
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, user: usr, users: stAuthV2.users }));
+        return;
+      }
+
+      if (step === "login_account") {
+        const idInput = String(body.identifier || body.email || "").trim();
+        const pwInput = String(body.password || "");
+        const matched = resolveUserByEmailOrBp(idInput);
+        const fz = checkFreezeStatus(idInput, matched && matched.email);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+        if (!idInput || !pwInput) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Enter Email ID or BP ID and Password." }));
+          return;
+        }
+        if (!matched) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Account not found. Please Sign Up with Email OTP first." }));
+          return;
+        }
+        if (matched.passwordHash && matched.passwordHash !== hashPwV2(pwInput)) {
+          const failRes = recordFailedPasswordAttempt(idInput, matched.email);
+          if (failRes.frozenNow) {
+            res.writeHead(423, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, frozen: true, error: failRes.error }));
+            return;
+          }
+          res.writeHead(401, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({
+            ok: false,
+            error: "Wrong password (" + failRes.attemptsRemainingBeforeFreeze + " attempts left in 1 hr before 3-hr freeze)."
+          }));
+          return;
+        }
+        if (!matched.passwordHash) matched.passwordHash = hashPwV2(pwInput);
+        matched.emailLocked = true;
+        matched.verified = true;
+        matched.lastActiveAt = new Date().toISOString();
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, user: matched, users: stAuthV2.users }));
+        return;
+      }
+
+      if (step === "reset_password_otp") {
+        const chId = String(body.challengeId || "");
+        const otpInput = String(body.otp || body.code || "").trim();
+        const newPw = String(body.newPassword || "");
+        const ch = stAuthV2.otpChallenges[chId];
+        if (!ch || ch.purpose !== "reset_password") {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Request a Password Reset OTP first." }));
+          return;
+        }
+        const fz = checkFreezeStatus(ch.email);
+        if (fz.frozen) {
+          res.writeHead(423, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
+          return;
+        }
+        if (Date.now() > Number(ch.expiresAt || 0) || ch.code !== otpInput) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Invalid or expired Reset OTP." }));
+          return;
+        }
+        if (!newPw || newPw.length < 4) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Enter a new password." }));
+          return;
+        }
+        const usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
+        if (!usr) {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "User not found." }));
+          return;
+        }
+        delete stAuthV2.otpChallenges[chId];
+        usr.passwordHash = hashPwV2(newPw);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, bpId: usr.bpId, email: usr.email, message: "Password reset successful. Sign in with your new password." }));
+        return;
+      }
+    }
+
     if (urlPath === "/api/state" && req.method === "GET") {
     const stS: any = ((globalThis as any).__bpState ||= {});
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -1953,25 +2275,64 @@ const server = http.createServer(async (req, res) => {
 <body>
   <!-- First-Time Login / Sign-In Gate (Shown only when not yet signed in; once signed in, persists without asking again) -->
   <div id="entryAuthModal" style="display:none;position:fixed;inset:0;background:rgba(5,8,17,0.94);backdrop-filter:blur(10px);z-index:200;align-items:center;justify-content:center;padding:18px;">
-    <div class="card" style="max-width:440px;width:100%;border:1px solid rgba(59,130,246,0.45);box-shadow:0 24px 60px rgba(0,0,0,0.75);">
-      <div class="card-head" style="margin-bottom:8px;">
+    <div class="card" style="max-width:460px;width:100%;border:1px solid rgba(59,130,246,0.45);box-shadow:0 24px 60px rgba(0,0,0,0.78);padding:22px;">
+      <div class="card-head" style="margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:10px;">
           <img src="/logo.png" alt="BharatPips" style="width:42px;height:42px;object-fit:contain;border-radius:8px;" />
-          <h2 class="card-title" style="font-size:18px;">BharatPips Account Access</h2>
+          <h2 class="card-title" style="font-size:18px;">BharatPips Account</h2>
         </div>
         <span class="badge">1 BP = $1</span>
       </div>
-      <p class="muted" style="margin-top:0;margin-bottom:14px;">Sign in with your registered Email &amp; Password to restore your saved BP ID, or create a new account once.</p>
-      <div class="controls" style="flex-direction:column;">
-        <input id="entryNameInput" type="text" placeholder="Full Name (for new account)" />
-        <input id="entryEmailInput" type="email" placeholder="Email Address" autocomplete="username" />
-        <input id="entryPassInput" type="password" placeholder="Password" autocomplete="current-password" />
+
+      <!-- Mode Switcher Box -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">
+        <button type="button" id="authTabSignin" class="act-btn primary" style="padding:8px;" data-act="switch_auth_box" data-box="signin">Sign In</button>
+        <button type="button" id="authTabSignup" class="act-btn" style="padding:8px;" data-act="switch_auth_box" data-box="signup">Sign Up (OTP)</button>
+        <button type="button" id="authTabForgot" class="act-btn" style="padding:8px;" data-act="switch_auth_box" data-box="forgot">Forgot Pass</button>
       </div>
-      <div class="controls" style="margin-bottom:8px;">
-        <button type="button" class="act-btn primary" style="flex:1;" data-act="entry_auth" data-mode="login">Login / Sign In</button>
-        <button type="button" class="act-btn" style="flex:1;" data-act="entry_auth" data-mode="register">Create Account</button>
+
+      <!-- Box 1: Sign In (Email ID or BP ID + Password) -->
+      <div id="authBoxSignin" style="border:1px solid var(--border);border-radius:12px;padding:14px;background:#080D1A;">
+        <div style="font-size:12px;font-weight:700;color:#CBD5E1;margin-bottom:10px;">Login with Email ID or BP ID + Password</div>
+        <div class="controls" style="flex-direction:column;margin-bottom:10px;">
+          <input id="signinIdInput" type="text" placeholder="Email ID or BP ID (e.g. BP001)" autocomplete="username" />
+          <input id="signinPassInput" type="password" placeholder="Password" autocomplete="current-password" />
+        </div>
+        <button type="button" class="act-btn primary" style="width:100%;" data-act="do_signin">Sign In to Account</button>
       </div>
-      <div id="entryAuthStatus" class="muted" style="font-size:12px;">Once logged in, your session stays active automatically.</div>
+
+      <!-- Box 2: Sign Up (Requires Email OTP) -->
+      <div id="authBoxSignup" style="display:none;border:1px solid var(--border);border-radius:12px;padding:14px;background:#080D1A;">
+        <div style="font-size:12px;font-weight:700;color:#CBD5E1;margin-bottom:10px;">New Account Registration (Email OTP Required)</div>
+        <div class="controls" style="flex-direction:column;margin-bottom:10px;">
+          <input id="signupNameInput" type="text" placeholder="Full Name" />
+          <input id="signupEmailInput" type="email" placeholder="Email Address" />
+          <input id="signupPassInput" type="password" placeholder="Create Password" />
+        </div>
+        <div class="controls" style="margin-bottom:10px;">
+          <button type="button" class="act-btn" style="flex:1;" data-act="send_signup_otp">Send Email OTP</button>
+          <input id="signupOtpInput" type="text" placeholder="6-Digit OTP" style="flex:1;" />
+        </div>
+        <button type="button" class="act-btn primary" style="width:100%;" data-act="do_signup">Verify OTP &amp; Create Account</button>
+      </div>
+
+      <!-- Box 3: Forgot Password (OTP to Email -> Reset Password) -->
+      <div id="authBoxForgot" style="display:none;border:1px solid var(--border);border-radius:12px;padding:14px;background:#080D1A;">
+        <div style="font-size:12px;font-weight:700;color:#CBD5E1;margin-bottom:10px;">Reset Password via Email OTP</div>
+        <div class="controls" style="flex-direction:column;margin-bottom:10px;">
+          <input id="forgotIdInput" type="text" placeholder="Registered Email ID or BP ID" />
+        </div>
+        <div class="controls" style="margin-bottom:10px;">
+          <button type="button" class="act-btn" style="flex:1;" data-act="send_reset_otp">Send Reset OTP</button>
+          <input id="forgotOtpInput" type="text" placeholder="6-Digit OTP" style="flex:1;" />
+        </div>
+        <div class="controls" style="margin-bottom:10px;">
+          <input id="forgotNewPassInput" type="password" placeholder="New Password" />
+        </div>
+        <button type="button" class="act-btn primary" style="width:100%;" data-act="do_reset_pass">Verify OTP &amp; Reset Password</button>
+      </div>
+
+      <div id="entryAuthStatus" class="muted" style="font-size:12px;margin-top:12px;">Max 5 wrong passwords per hour; &gt;5 freezes account for 3 hours.</div>
     </div>
   </div>
 
@@ -4032,22 +4393,29 @@ const server = http.createServer(async (req, res) => {
         if (!actEl) return;
         const act = actEl.getAttribute("data-act");
 
-        if (act === "entry_auth") {
-          const mode = actEl.getAttribute("data-mode") || "login";
-          const em = (document.getElementById("entryEmailInput") || {}).value.trim();
-          const pw = (document.getElementById("entryPassInput") || {}).value || "";
-          const nm = (document.getElementById("entryNameInput") || {}).value.trim();
+        if (act === "switch_auth_box") {
+          const box = actEl.getAttribute("data-box") || "signin";
+          if (document.getElementById("authBoxSignin")) document.getElementById("authBoxSignin").style.display = box === "signin" ? "block" : "none";
+          if (document.getElementById("authBoxSignup")) document.getElementById("authBoxSignup").style.display = box === "signup" ? "block" : "none";
+          if (document.getElementById("authBoxForgot")) document.getElementById("authBoxForgot").style.display = box === "forgot" ? "block" : "none";
+          if (document.getElementById("authTabSignin")) document.getElementById("authTabSignin").className = "act-btn" + (box === "signin" ? " primary" : "");
+          if (document.getElementById("authTabSignup")) document.getElementById("authTabSignup").className = "act-btn" + (box === "signup" ? " primary" : "");
+          if (document.getElementById("authTabForgot")) document.getElementById("authTabForgot").className = "act-btn" + (box === "forgot" ? " primary" : "");
+        } else if (act === "do_signin") {
+          const identifier = (document.getElementById("signinIdInput") || {}).value.trim();
+          const password = (document.getElementById("signinPassInput") || {}).value || "";
           const stEl = document.getElementById("entryAuthStatus");
           try {
             const res = await fetch("/api/auth", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ step: "login_or_register", email: em, password: pw, name: nm, mode })
+              body: JSON.stringify({ step: "login_account", identifier, password })
             });
             const data = await res.json();
             if (!res.ok || !data.ok || !data.user) {
-              if (stEl) stEl.textContent = (data && data.error) || "Authentication failed";
-              showToast((data && data.error) || "Authentication failed", true);
+              const msg = (data && data.error) || "Sign in failed";
+              if (stEl) stEl.textContent = msg;
+              showToast(msg, true);
               return;
             }
             isSignedIn = true;
@@ -4058,9 +4426,114 @@ const server = http.createServer(async (req, res) => {
             localStorage.setItem("bp_user_id", currentUserBpId);
             if (Array.isArray(data.users)) currentState.users = data.users;
             render(currentState);
-            showToast("Welcome back • ID: " + currentUserBpId, false);
+            showToast("Signed in • ID: " + currentUserBpId, false);
           } catch (err) {
-            showToast("Network error during login", true);
+            showToast("Network error during sign in", true);
+          }
+        } else if (act === "send_signup_otp") {
+          const name = (document.getElementById("signupNameInput") || {}).value.trim();
+          const email = (document.getElementById("signupEmailInput") || {}).value.trim();
+          const password = (document.getElementById("signupPassInput") || {}).value || "";
+          const stEl = document.getElementById("entryAuthStatus");
+          try {
+            const res = await fetch("/api/auth", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ step: "send_signup_otp", name, email, password })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+              const msg = (data && data.error) || "Could not send signup OTP";
+              if (stEl) stEl.textContent = msg;
+              showToast(msg, true);
+              return;
+            }
+            authChallengeId = data.challengeId || "";
+            const msg = data.fallbackMode
+              ? ("Backup OTP: " + (data.devOtp || "") + " (SMTP notice: " + (data.smtpError || "check mail env") + ")")
+              : ("Signup OTP sent to " + (data.email || email));
+            if (stEl) stEl.textContent = msg;
+            showToast(msg, false);
+          } catch (err) {
+            showToast("Could not send signup OTP", true);
+          }
+        } else if (act === "do_signup") {
+          const name = (document.getElementById("signupNameInput") || {}).value.trim();
+          const password = (document.getElementById("signupPassInput") || {}).value || "";
+          const otp = (document.getElementById("signupOtpInput") || {}).value.trim();
+          const stEl = document.getElementById("entryAuthStatus");
+          try {
+            const res = await fetch("/api/auth", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ step: "complete_signup", challengeId: authChallengeId, name, password, otp })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok || !data.user) {
+              const msg = (data && data.error) || "Signup OTP verification failed";
+              if (stEl) stEl.textContent = msg;
+              showToast(msg, true);
+              return;
+            }
+            isSignedIn = true;
+            currentUserEmail = data.user.email;
+            currentUserBpId = data.user.bpId;
+            localStorage.setItem("bp_signed_in", "1");
+            localStorage.setItem("bp_user_email", currentUserEmail);
+            localStorage.setItem("bp_user_id", currentUserBpId);
+            if (Array.isArray(data.users)) currentState.users = data.users;
+            render(currentState);
+            showToast("Account created • Assigned ID: " + currentUserBpId, false);
+          } catch (err) {
+            showToast("Signup error", true);
+          }
+        } else if (act === "send_reset_otp") {
+          const identifier = (document.getElementById("forgotIdInput") || {}).value.trim();
+          const stEl = document.getElementById("entryAuthStatus");
+          try {
+            const res = await fetch("/api/auth", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ step: "send_reset_otp", identifier })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+              const msg = (data && data.error) || "Could not send reset OTP";
+              if (stEl) stEl.textContent = msg;
+              showToast(msg, true);
+              return;
+            }
+            authChallengeId = data.challengeId || "";
+            const msg = data.fallbackMode
+              ? ("Reset Backup OTP: " + (data.devOtp || "") + " (" + (data.email || "") + ")")
+              : ("Reset OTP sent to " + (data.email || identifier));
+            if (stEl) stEl.textContent = msg;
+            showToast(msg, false);
+          } catch (err) {
+            showToast("Could not send reset OTP", true);
+          }
+        } else if (act === "do_reset_pass") {
+          const otp = (document.getElementById("forgotOtpInput") || {}).value.trim();
+          const newPassword = (document.getElementById("forgotNewPassInput") || {}).value || "";
+          const stEl = document.getElementById("entryAuthStatus");
+          try {
+            const res = await fetch("/api/auth", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ step: "reset_password_otp", challengeId: authChallengeId, otp, newPassword })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.ok) {
+              const msg = (data && data.error) || "Password reset failed";
+              if (stEl) stEl.textContent = msg;
+              showToast(msg, true);
+              return;
+            }
+            if (stEl) stEl.textContent = data.message || "Password reset successful!";
+            showToast("Password reset! Now Sign In.", false);
+            if (document.getElementById("authTabSignin")) document.getElementById("authTabSignin").click();
+          } catch (err) {
+            showToast("Password reset error", true);
           }
         } else if (act === "user_sign_out") {
           isSignedIn = false;
