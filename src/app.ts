@@ -1177,9 +1177,9 @@ const server = http.createServer(async (req, res) => {
       if (!cleanTo || !cleanTo.includes("@")) {
         return { sent: false, reason: "Invalid recipient email address." };
       }
-      // Option A: Resend HTTPS API if RESEND_API_KEY is configured
+
       const resendKey = process.env.RESEND_API_KEY;
-      const fromAddr = process.env.SMTP_FROM || process.env.MAIL_FROM || "BharatPips <onboarding@resend.dev>";
+      const fromAddr = process.env.SMTP_FROM || process.env.MAIL_FROM || process.env.SMTP_USER || "BharatPips <onboarding@resend.dev>";
       if (resendKey && typeof fetch === "function") {
         try {
           const r = await fetch("https://api.resend.com/emails", {
@@ -1192,7 +1192,7 @@ const server = http.createServer(async (req, res) => {
               from: fromAddr,
               to: [cleanTo],
               subject: "BharatPips Verification OTP: " + otpCode,
-              html: "<div style='font-family:sans-serif;padding:16px'><h2>BharatPips Email Verification</h2><p>Your 6-digit OTP is: <strong style='font-size:22px;letter-spacing:3px'>" + otpCode + "</strong></p><p>Valid for 10 minutes. Do not share this code.</p></div>"
+              html: "<div style='font-family:sans-serif;padding:16px'><h2>BharatPips Email Verification</h2><p>Your 6-digit OTP is: <strong style='font-size:22px;letter-spacing:3px'>" + otpCode + "</strong></p><p>Valid for 10 minutes.</p></div>"
             })
           });
           if (r.ok) return { sent: true, provider: "resend" };
@@ -1203,36 +1203,37 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      // Option B: SMTP via nodemailer if installed and SMTP_HOST is configured
-      const smtpHost = process.env.SMTP_HOST;
-      const smtpUser = process.env.SMTP_USER;
-      const smtpPass = process.env.SMTP_PASS;
+      const smtpHost = String(process.env.SMTP_HOST || "").trim();
+      const smtpUser = String(process.env.SMTP_USER || "").trim();
+      const smtpPass = String(process.env.SMTP_PASS || "").replace(/s+/g, "");
+      const smtpPort = Number(process.env.SMTP_PORT || 465);
+
       if (smtpHost && smtpUser && smtpPass) {
         try {
           const reqFn: any = eval("require");
           const nodemailer = reqFn("nodemailer");
           const transporter = nodemailer.createTransport({
             host: smtpHost,
-            port: Number(process.env.SMTP_PORT || 587),
-            secure: Number(process.env.SMTP_PORT || 587) === 465,
-            auth: { user: smtpUser, pass: smtpPass }
+            port: smtpPort,
+            secure: smtpPort === 465,
+            auth: { user: smtpUser, pass: smtpPass },
+            connectionTimeout: 10000,
+            greetingTimeout: 10000
           });
           await transporter.sendMail({
-            from: process.env.SMTP_FROM || smtpUser,
+            from: process.env.SMTP_FROM || ("BharatPips <" + smtpUser + ">"),
             to: cleanTo,
             subject: "BharatPips Verification OTP: " + otpCode,
-            text: "Your BharatPips 6-digit OTP is " + otpCode + " (valid 10 minutes)."
+            text: "Your BharatPips 6-digit OTP is " + otpCode + " (valid for 10 minutes).",
+            html: "<div style='font-family:sans-serif;padding:18px;background:#0B1120;color:#F8FAFC;border-radius:10px'><h2 style='margin:0 0 10px'>BharatPips Verification</h2><p>Your 6-digit OTP code is:</p><div style='font-size:28px;font-weight:800;letter-spacing:4px;color:#10B981;margin:12px 0'>" + otpCode + "</div><p style='color:#94A3B8;font-size:12px'>Valid for 10 minutes. Do not share this OTP.</p></div>"
           });
           return { sent: true, provider: "smtp" };
         } catch (e: any) {
-          return { sent: false, reason: "SMTP error: " + (e && e.message ? e.message : "failed") };
+          return { sent: false, reason: "SMTP failed: " + (e && e.message ? e.message : String(e)) };
         }
       }
 
-      return {
-        sent: false,
-        reason: "Email provider not configured on server. Set RESEND_API_KEY or SMTP_HOST/SMTP_USER/SMTP_PASS in environment variables."
-      };
+      return { sent: false, reason: "SMTP_HOST / SMTP_USER / SMTP_PASS missing." };
     }
 
     if (req.method === "POST" && urlPath === "/api/auth") {
@@ -1281,7 +1282,7 @@ const server = http.createServer(async (req, res) => {
             challengeId,
             fallbackMode: true,
             devOtp: otpCode,
-            message: "OTP generated (Configure RESEND_API_KEY or SMTP_* for inbox delivery)."
+            smtpError: mailRes.reason, message: "Fallback OTP active (" + mailRes.reason + ")"
           }));
           return;
         }
@@ -3956,7 +3957,7 @@ const server = http.createServer(async (req, res) => {
             const st = document.getElementById("authStatus");
             if (st) {
               st.textContent = data.fallbackMode
-                ? ("Mail env not set yet. Test OTP: " + (data.devOtp || "") + " (Set RESEND_API_KEY or SMTP_* in env for real email).")
+                ? ("SMTP Notice: " + (data.smtpError || "Mail fallback") + " • Backup OTP: " + (data.devOtp || ""))
                 : ("OTP sent to " + target + ". Check your email inbox/spam.");
             }
             showToast(data.fallbackMode ? ("OTP ready: " + (data.devOtp || "")) : "OTP sent to email", false);
