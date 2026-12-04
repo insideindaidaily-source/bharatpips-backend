@@ -522,6 +522,15 @@ function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown
 
 const authStore = createAuthSessionStore();
 
+
+// BP_PROCESS_CRASH_GUARD
+process.on("uncaughtException", (err: any) => {
+  console.error("[uncaughtException]", err && err.stack ? err.stack : err);
+});
+process.on("unhandledRejection", (reason: any) => {
+  console.error("[unhandledRejection]", reason);
+});
+
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
 
