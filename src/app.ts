@@ -2270,69 +2270,135 @@ const server = http.createServer(async (req, res) => {
     .sidebar.open { left: 0; }
     .sidebar-backdrop.open { display: block; }
   }
+
+  .auth-modal-card {
+    max-width: 400px;
+    width: 100%;
+    background: linear-gradient(180deg, #0E1629 0%, #090E1B 100%);
+    border: 1px solid rgba(59, 130, 246, 0.35);
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+  }
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: #060A14;
+    padding: 4px;
+    border-radius: 11px;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    margin-bottom: 16px;
+  }
+  .auth-tabs .act-btn {
+    padding: 7px 6px;
+    font-size: 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: #94A3B8;
+  }
+  .auth-tabs .act-btn.primary {
+    background: #10B981;
+    color: #03150E;
+    font-weight: 800;
+  }
+  .auth-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .auth-stack input {
+    width: 100%;
+    height: 42px;
+    flex: none !important;
+    padding: 0 13px;
+    font-size: 13px;
+    border-radius: 10px;
+    background: #0B1222;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    color: #F8FAFC;
+  }
+  .auth-stack input:focus {
+    border-color: #3B82F6;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+  }
+  .auth-stack input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 100px #0B1222 inset !important;
+    -webkit-text-fill-color: #F8FAFC !important;
+  }
+  .auth-otp-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .auth-otp-row .act-btn, .auth-otp-row input {
+    height: 40px;
+    margin: 0;
+  }
+  .auth-submit-btn {
+    width: 100%;
+    height: 42px;
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 800;
+    border-radius: 10px;
+  }
+
 </style>
 </head>
 <body>
   <!-- First-Time Login / Sign-In Gate (Shown only when not yet signed in; once signed in, persists without asking again) -->
-  <div id="entryAuthModal" style="display:none;position:fixed;inset:0;background:rgba(5,8,17,0.94);backdrop-filter:blur(10px);z-index:200;align-items:center;justify-content:center;padding:18px;">
-    <div class="card" style="max-width:460px;width:100%;border:1px solid rgba(59,130,246,0.45);box-shadow:0 24px 60px rgba(0,0,0,0.78);padding:22px;">
-      <div class="card-head" style="margin-bottom:12px;">
+  <div id="entryAuthModal" style="display:none;position:fixed;inset:0;background:rgba(4,7,15,0.92);backdrop-filter:blur(12px);z-index:200;align-items:center;justify-content:center;padding:16px;">
+    <div class="auth-modal-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <img src="/logo.png" alt="BharatPips" style="width:42px;height:42px;object-fit:contain;border-radius:8px;" />
-          <h2 class="card-title" style="font-size:18px;">BharatPips Account</h2>
+          <img src="/logo.png" alt="BharatPips" style="width:38px;height:38px;object-fit:contain;border-radius:8px;" />
+          <div>
+            <div style="font-weight:800;font-size:16px;color:#F8FAFC;line-height:1.2;">BharatPips</div>
+            <div style="font-size:11px;color:#94A3B8;">Institutional Prop Terminal</div>
+          </div>
         </div>
-        <span class="badge">1 BP = $1</span>
+        <span class="badge" style="font-size:11px;">1 BP = $1</span>
       </div>
 
-      <!-- Mode Switcher Box -->
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;">
-        <button type="button" id="authTabSignin" class="act-btn primary" style="padding:8px;" data-act="switch_auth_box" data-box="signin">Sign In</button>
-        <button type="button" id="authTabSignup" class="act-btn" style="padding:8px;" data-act="switch_auth_box" data-box="signup">Sign Up (OTP)</button>
-        <button type="button" id="authTabForgot" class="act-btn" style="padding:8px;" data-act="switch_auth_box" data-box="forgot">Forgot Pass</button>
+      <div class="auth-tabs">
+        <button type="button" id="authTabSignin" class="act-btn primary" data-act="switch_auth_box" data-box="signin">Sign In</button>
+        <button type="button" id="authTabSignup" class="act-btn" data-act="switch_auth_box" data-box="signup">Sign Up</button>
+        <button type="button" id="authTabForgot" class="act-btn" data-act="switch_auth_box" data-box="forgot">Forgot Pass</button>
       </div>
 
-      <!-- Box 1: Sign In (Email ID or BP ID + Password) -->
-      <div id="authBoxSignin" style="border:1px solid var(--border);border-radius:12px;padding:14px;background:#080D1A;">
-        <div style="font-size:12px;font-weight:700;color:#CBD5E1;margin-bottom:10px;">Login with Email ID or BP ID + Password</div>
-        <div class="controls" style="flex-direction:column;margin-bottom:10px;">
-          <input id="signinIdInput" type="text" placeholder="Email ID or BP ID (e.g. BP001)" autocomplete="username" />
-          <input id="signinPassInput" type="password" placeholder="Password" autocomplete="current-password" />
-        </div>
-        <button type="button" class="act-btn primary" style="width:100%;" data-act="do_signin">Sign In to Account</button>
+      <!-- Sign In -->
+      <div id="authBoxSignin" class="auth-stack">
+        <input id="signinIdInput" type="text" placeholder="Email ID or BP ID (e.g. BP001)" autocomplete="username" />
+        <input id="signinPassInput" type="password" placeholder="Password" autocomplete="current-password" />
+        <button type="button" class="act-btn primary auth-submit-btn" data-act="do_signin">Sign In</button>
       </div>
 
-      <!-- Box 2: Sign Up (Requires Email OTP) -->
-      <div id="authBoxSignup" style="display:none;border:1px solid var(--border);border-radius:12px;padding:14px;background:#080D1A;">
-        <div style="font-size:12px;font-weight:700;color:#CBD5E1;margin-bottom:10px;">New Account Registration (Email OTP Required)</div>
-        <div class="controls" style="flex-direction:column;margin-bottom:10px;">
-          <input id="signupNameInput" type="text" placeholder="Full Name" />
-          <input id="signupEmailInput" type="email" placeholder="Email Address" />
-          <input id="signupPassInput" type="password" placeholder="Create Password" />
+      <!-- Sign Up (Email OTP Required) -->
+      <div id="authBoxSignup" class="auth-stack" style="display:none;">
+        <input id="signupNameInput" type="text" placeholder="Full Name" />
+        <input id="signupEmailInput" type="email" placeholder="Email Address" />
+        <input id="signupPassInput" type="password" placeholder="Create Password" />
+        <div class="auth-otp-row">
+          <button type="button" class="act-btn" data-act="send_signup_otp">Send Email OTP</button>
+          <input id="signupOtpInput" type="text" placeholder="6-Digit OTP" />
         </div>
-        <div class="controls" style="margin-bottom:10px;">
-          <button type="button" class="act-btn" style="flex:1;" data-act="send_signup_otp">Send Email OTP</button>
-          <input id="signupOtpInput" type="text" placeholder="6-Digit OTP" style="flex:1;" />
-        </div>
-        <button type="button" class="act-btn primary" style="width:100%;" data-act="do_signup">Verify OTP &amp; Create Account</button>
+        <button type="button" class="act-btn primary auth-submit-btn" data-act="do_signup">Verify &amp; Create Account</button>
       </div>
 
-      <!-- Box 3: Forgot Password (OTP to Email -> Reset Password) -->
-      <div id="authBoxForgot" style="display:none;border:1px solid var(--border);border-radius:12px;padding:14px;background:#080D1A;">
-        <div style="font-size:12px;font-weight:700;color:#CBD5E1;margin-bottom:10px;">Reset Password via Email OTP</div>
-        <div class="controls" style="flex-direction:column;margin-bottom:10px;">
-          <input id="forgotIdInput" type="text" placeholder="Registered Email ID or BP ID" />
+      <!-- Forgot Password -->
+      <div id="authBoxForgot" class="auth-stack" style="display:none;">
+        <input id="forgotIdInput" type="text" placeholder="Registered Email ID or BP ID" />
+        <div class="auth-otp-row">
+          <button type="button" class="act-btn" data-act="send_reset_otp">Send Reset OTP</button>
+          <input id="forgotOtpInput" type="text" placeholder="6-Digit OTP" />
         </div>
-        <div class="controls" style="margin-bottom:10px;">
-          <button type="button" class="act-btn" style="flex:1;" data-act="send_reset_otp">Send Reset OTP</button>
-          <input id="forgotOtpInput" type="text" placeholder="6-Digit OTP" style="flex:1;" />
-        </div>
-        <div class="controls" style="margin-bottom:10px;">
-          <input id="forgotNewPassInput" type="password" placeholder="New Password" />
-        </div>
-        <button type="button" class="act-btn primary" style="width:100%;" data-act="do_reset_pass">Verify OTP &amp; Reset Password</button>
+        <input id="forgotNewPassInput" type="password" placeholder="New Password" />
+        <button type="button" class="act-btn primary auth-submit-btn" data-act="do_reset_pass">Reset Password</button>
       </div>
 
-      <div id="entryAuthStatus" class="muted" style="font-size:12px;margin-top:12px;">Max 5 wrong passwords per hour; &gt;5 freezes account for 3 hours.</div>
+      <div id="entryAuthStatus" class="muted" style="font-size:11.5px;margin-top:12px;text-align:center;">5 wrong passwords/hr freezes account for 3 hours.</div>
     </div>
   </div>
 
@@ -4395,9 +4461,9 @@ const server = http.createServer(async (req, res) => {
 
         if (act === "switch_auth_box") {
           const box = actEl.getAttribute("data-box") || "signin";
-          if (document.getElementById("authBoxSignin")) document.getElementById("authBoxSignin").style.display = box === "signin" ? "block" : "none";
-          if (document.getElementById("authBoxSignup")) document.getElementById("authBoxSignup").style.display = box === "signup" ? "block" : "none";
-          if (document.getElementById("authBoxForgot")) document.getElementById("authBoxForgot").style.display = box === "forgot" ? "block" : "none";
+          if (document.getElementById("authBoxSignin")) document.getElementById("authBoxSignin").style.display = box === "signin" ? "flex" : "none";
+          if (document.getElementById("authBoxSignup")) document.getElementById("authBoxSignup").style.display = box === "signup" ? "flex" : "none";
+          if (document.getElementById("authBoxForgot")) document.getElementById("authBoxForgot").style.display = box === "forgot" ? "flex" : "none";
           if (document.getElementById("authTabSignin")) document.getElementById("authTabSignin").className = "act-btn" + (box === "signin" ? " primary" : "");
           if (document.getElementById("authTabSignup")) document.getElementById("authTabSignup").className = "act-btn" + (box === "signup" ? " primary" : "");
           if (document.getElementById("authTabForgot")) document.getElementById("authTabForgot").className = "act-btn" + (box === "forgot" ? " primary" : "");
