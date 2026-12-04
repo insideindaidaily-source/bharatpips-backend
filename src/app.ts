@@ -713,7 +713,7 @@ const server = http.createServer(async (req, res) => {
           expiresAt: Date.now() + 10 * 60 * 1000
         };
 
-        let mailRes: any = await sendOtpViaSupabaseAuth(targetEmail, !isReset);
+        let mailRes: any = await sendOtpViaSupabaseAuth(targetEmail, !(typeof purpose !== "undefined" && purpose === "reset_password") && !(typeof step !== "undefined" && step === "send_reset_otp"));
       if (!mailRes.sent) {
         mailRes = await sendRealEmailOtp(targetEmail, otpCode);
       }
