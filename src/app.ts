@@ -972,20 +972,9 @@ const server = http.createServer(async (req, res) => {
 </head>
 <body>
   <header class="header">
-        <div class="brand" style="position:relative;">
-      <button type="button" onclick="toggleLogoMenu()" style="display:flex;align-items:center;gap:8px;padding:6px 10px;">
-        <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
-        <span>BharatPips ▾</span>
-      </button>
-      <div id="logoMenu" style="display:none;position:absolute;top:46px;left:0;z-index:50;min-width:200px;background:#131820;border:1px solid #3B82F6;border-radius:12px;padding:6px;box-shadow:0 10px 25px rgba(0,0,0,0.5);">
-        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('dashboard')">Dashboard</button>
-        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('trade')">Chart &amp; Trade</button>
-        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('competition')">Competition</button>
-        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('wallet')">Wallet &amp; OTP</button>
-        <button type="button" style="display:block;width:100%;text-align:left;margin-bottom:4px;" onclick="selectMenu('settings')">Settings</button>
-        <button type="button" class="galaxy-btn" style="display:block;width:100%;text-align:left;" onclick="selectMenu('admin')">Galaxy Admin</button>
-      </div>
-      <span id="modeLabel" class="badge">DASHBOARD</span>
+    <div class="brand">
+      <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
+      <span id="modeLabel" class="badge">TRADER TERMINAL</span>
       <span id="notifBadge" class="badge">0 Unread</span>
     </div>
     <nav class="nav">
@@ -996,32 +985,6 @@ const server = http.createServer(async (req, res) => {
 
   <main class="container">
     <div id="toast" class="toast"></div>
-
-    <div id="kpiBar" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
-      <div class="card" style="padding:12px;">
-        <div class="muted">Wallet Balance</div>
-        <div id="kpiWallet" class="num" style="font-size:18px;font-weight:700;margin-top:4px;">0 BPC</div>
-      </div>
-      <div class="card" style="padding:12px;">
-        <div class="muted">Account Equity</div>
-        <div id="kpiEquity" class="num" style="font-size:18px;font-weight:700;margin-top:4px;">$100,000</div>
-      </div>
-      <div class="card" style="padding:12px;">
-        <div class="muted">BTCUSD Live</div>
-        <div id="kpiBtc" class="num" style="font-size:18px;font-weight:700;color:#10B981;margin-top:4px;">$95,000</div>
-      </div>
-      <div class="card" style="padding:12px;">
-        <div class="muted">Open Positions</div>
-        <div id="kpiPos" class="num" style="font-size:18px;font-weight:700;margin-top:4px;">0</div>
-      </div>
-    </div>
-
-    <div id="appTabs" class="controls" style="margin-bottom:0;">
-      <button class="primary" onclick="filterTab('all')">All Modules</button>
-      <button onclick="filterTab('trade')">Chart &amp; Trade</button>
-      <button onclick="filterTab('wallet')">Wallet &amp; Contest</button>
-      <button onclick="filterTab('alerts')">Tickets &amp; Alerts</button>
-    </div>
 
     <section id="traderSection" class="grid">
       <div class="card">
@@ -1064,7 +1027,7 @@ const server = http.createServer(async (req, res) => {
         </div>
         <div id="compSummary" class="muted" style="margin-bottom:10px;"></div>
         <div class="controls">
-          <button class="primary" onclick="sendAction({ action: \\'join_competition\\' })">Join Competition</button>
+          <button class="primary" onclick="sendAction({ action: 'join_competition' })">Join Competition</button>
         </div>
         <div id="accountSummary" class="muted"></div>
       </div>
@@ -1075,9 +1038,9 @@ const server = http.createServer(async (req, res) => {
           <span id="btcBadge" class="badge num">$95,000</span>
         </div>
         <div class="controls">
-          <button onclick="sendAction({ action: \\'move_price\\', delta: 1500 })">+$1,500</button>
-          <button onclick="sendAction({ action: \\'move_price\\', delta: -1500 })">-$1,500</button>
-          <button onclick="sendAction({ action: \\'move_price\\', delta: -4500 })">-$4,500</button>
+          <button onclick="sendAction({ action: 'move_price', delta: 1500 })">+$1,500</button>
+          <button onclick="sendAction({ action: 'move_price', delta: -1500 })">-$1,500</button>
+          <button onclick="sendAction({ action: 'move_price', delta: -4500 })">-$4,500</button>
         </div>
         <div class="controls">
           <select id="levSelect">
@@ -1342,65 +1305,8 @@ const server = http.createServer(async (req, res) => {
       ctx.fillText("BTCUSD $" + p.toLocaleString() + " (" + priceHistory.length + " pts)", 12, 16);
     }
 
-        function filterTab(tab) {
-      const cards = Array.from(document.querySelectorAll("#traderSection > .card"));
-      cards.forEach((c, idx) => {
-        if (tab === "all") c.style.display = "";
-        else if (tab === "trade") c.style.display = (idx === 3 || idx === 4) ? "" : "none";
-        else if (tab === "wallet") c.style.display = (idx === 0 || idx === 1 || idx === 2) ? "" : "none";
-        else if (tab === "alerts") c.style.display = (idx === 5 || idx === 6) ? "" : "none";
-      });
-    }
-
-        function toggleLogoMenu() {
-      const m = document.getElementById("logoMenu");
-      if (!m) return;
-      m.style.display = (m.style.display === "none" || !m.style.display) ? "block" : "none";
-    }
-
-    function selectMenu(section) {
-      const m = document.getElementById("logoMenu");
-      if (m) m.style.display = "none";
-      const traderSec = document.getElementById("traderSection");
-      const adminSec = document.getElementById("adminSection");
-      const cards = Array.from(document.querySelectorAll("#traderSection > .card"));
-
-      if (section === "admin") {
-        if (traderSec) traderSec.style.display = "none";
-        if (adminSec) adminSec.style.display = "grid";
-        document.getElementById("modeLabel").textContent = "GALAXY ADMIN";
-        return;
-      }
-
-      if (traderSec) traderSec.style.display = "grid";
-      if (adminSec) adminSec.style.display = "none";
-
-      if (section === "dashboard") {
-        document.getElementById("modeLabel").textContent = "DASHBOARD";
-        cards.forEach(c => c.style.display = "");
-      } else if (section === "trade") {
-        document.getElementById("modeLabel").textContent = "CHART & TRADE";
-        cards.forEach((c, i) => c.style.display = (i === 3 || i === 4) ? "" : "none");
-      } else if (section === "competition") {
-        document.getElementById("modeLabel").textContent = "COMPETITION";
-        cards.forEach((c, i) => c.style.display = (i === 2 || i === 4) ? "" : "none");
-      } else if (section === "wallet") {
-        document.getElementById("modeLabel").textContent = "WALLET & OTP";
-        cards.forEach((c, i) => c.style.display = (i === 0 || i === 1) ? "" : "none");
-      } else if (section === "settings") {
-        document.getElementById("modeLabel").textContent = "SETTINGS";
-        cards.forEach((c, i) => c.style.display = (i === 0 || i === 5 || i === 6) ? "" : "none");
-      }
-      setTimeout(() => drawBtcChart(window.__lastBtcPrice || 95000), 50);
-    }
-
     function render(s) {
-      window.__lastBtcPrice = s.btcPrice || 95000;
       drawBtcChart(s.btcPrice);
-      if (document.getElementById("kpiWallet")) document.getElementById("kpiWallet").textContent = (s.wallet?.balanceBpc ?? 0) + " BPC";
-      if (document.getElementById("kpiEquity")) document.getElementById("kpiEquity").textContent = s.tradingAccount ? ("$" + Number(s.tradingAccount.equity).toLocaleString()) : "-";
-      if (document.getElementById("kpiBtc")) document.getElementById("kpiBtc").textContent = "$" + Number(s.btcPrice || 95000).toLocaleString();
-      if (document.getElementById("kpiPos")) document.getElementById("kpiPos").textContent = String((s.positions || []).filter(p => p.status === "open").length);
       document.getElementById("balBadge").textContent = s.wallet.balanceBpc + " BPC";
       document.getElementById("btcBadge").textContent = "$" + Number(s.btcPrice).toLocaleString();
       document.getElementById("compStatusBadge").textContent = String(s.competition.status || "").toUpperCase();
