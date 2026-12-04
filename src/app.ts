@@ -618,7 +618,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   
-    const stAny: any = (typeof state !== "undefined" ? state : ((globalThis as any).__bpState ||= {}));
+    const stAny: any = ((globalThis as any).__bpState ||= {});
     if (!Array.isArray(stAny.users)) {
       stAny.users = [
         {
@@ -660,7 +660,7 @@ const server = http.createServer(async (req, res) => {
       stAny.competition = null;
     }
 
-    function getOrCreateBpUser(emailRaw: string, nameRaw?: string) {
+    function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       const em = String(emailRaw || "").trim().toLowerCase() || "bharatpipsofficial@gmail.com";
       let u = stAny.users.find((x: any) => String(x.email || "").toLowerCase() === em);
       const nowIso = new Date().toISOString();
@@ -688,7 +688,7 @@ const server = http.createServer(async (req, res) => {
       return u;
     }
 
-    function refreshCompetitionLeaderboard(compId: string, participantName: string, bpId: string, startingCapital: number, equity: number, stateStr: string) {
+    function refreshCompetitionLeaderboard(compId: unknown, participantName: unknown, bpId: unknown, startingCapital: unknown, equity: unknown, stateStr: unknown) {
       const key = String(compId || "");
       if (!key) return;
       const list = Array.isArray(stAny.competitionLeaderboards[key]) ? stAny.competitionLeaderboards[key] : [];
@@ -711,12 +711,12 @@ const server = http.createServer(async (req, res) => {
       stAny.competitionLeaderboards[key] = list;
     }
 
-    if (req.method === "POST" && (url.pathname === "/api/platform/action" || url.pathname === "/api/admin/manage")) {
+    if (req.method === "POST" && (urlPath === "/api/platform/action" || urlPath === "/api/admin/manage")) {
       const body = await readJsonBody(req);
       const act = String(body.action || "");
 
       if (act === "register_or_sync_user") {
-        const u = getOrCreateBpUser(body.email, body.name);
+        const u = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, user: u, users: stAny.users }));
         return;
@@ -776,7 +776,7 @@ const server = http.createServer(async (req, res) => {
           res.end(JSON.stringify({ ok: false, error: "Competition is not published." }));
           return;
         }
-        const usr = getOrCreateBpUser(body.email, body.name);
+        const usr = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
         usr.joinedCompetitions = usr.joinedCompetitions || [];
         if (usr.joinedCompetitions.some((jc: any) => jc.competitionId === comp.id)) {
           res.writeHead(400, { "Content-Type": "application/json" });
@@ -833,7 +833,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (act === "sync_competition_progress") {
-        const usr = getOrCreateBpUser(body.email, body.name);
+        const usr = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
         const compId = String(body.competitionId || (usr.activeCompetition && usr.activeCompetition.competitionId) || "");
         const eq = Number(body.equity ?? 0);
         const stStr = String(body.state || "active");
@@ -892,7 +892,7 @@ const server = http.createServer(async (req, res) => {
         const amtBp = Number(body.amount || 0);
         const utr = String(body.utr || "").trim();
         const couponCode = String(body.couponCode || "").trim().toUpperCase();
-        const usr = getOrCreateBpUser(body.email, body.name);
+        const usr = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
         if (!amtBp || amtBp <= 0 || !utr) {
           res.writeHead(400, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: false, error: "Enter valid BP Coin amount (1 BP = $1) and UTR reference." }));
@@ -976,7 +976,7 @@ const server = http.createServer(async (req, res) => {
       if (act === "request_payout") {
         const amtBp = Number(body.amount || 0);
         const destination = String(body.destination || "").trim();
-        const usr = getOrCreateBpUser(body.email, body.name);
+        const usr = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
         const curBp = Number(usr.walletBpc || 0);
         if (!amtBp || amtBp <= 0 || !destination) {
           res.writeHead(400, { "Content-Type": "application/json" });
@@ -1103,7 +1103,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (urlPath === "/api/state" && req.method === "GET") {
-    const stS: any = (typeof state !== "undefined" ? state : ((globalThis as any).__bpState || {}));
+    const stS: any = ((globalThis as any).__bpState ||= {});
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
       ok: true,
