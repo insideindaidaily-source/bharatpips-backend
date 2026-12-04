@@ -715,6 +715,11 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const act = String(body.action || "");
 
+      const stAct: any = (globalThis as any).__bpState ||= {};
+      if (!Array.isArray(stAct.users)) stAct.users = [];
+      if (!Array.isArray(stAct.kycRequests)) stAct.kycRequests = [];
+      if (!Array.isArray(stAct.audits)) stAct.audits = [];
+
 
 
       
@@ -742,10 +747,10 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         usr.kyc = kycObj;
-        stDb.kycRequests = stDb.kycRequests.filter((k: any) => k.bpId !== usr.bpId);
-        stDb.kycRequests.unshift(kycObj);
+        stAct.kycRequests = stAct.kycRequests.filter((k: any) => k.bpId !== usr.bpId);
+        stAct.kycRequests.unshift(kycObj);
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, user: usr, users: stDb.users, kycRequests: stDb.kycRequests }));
+        res.end(JSON.stringify({ ok: true, user: usr, users: stAct.users, kycRequests: stAct.kycRequests }));
         return;
       }
 
@@ -753,8 +758,8 @@ const server = http.createServer(async (req, res) => {
         const bpId = String(body.bpId || "").trim().toUpperCase();
         const decision = body.decision === "verified" ? "verified" : "rejected";
         const reason = String(body.reason || "").trim();
-        const usr = stDb.users.find((u: any) => String(u.bpId).toUpperCase() === bpId);
-        const reqItem = stDb.kycRequests.find((k: any) => String(k.bpId).toUpperCase() === bpId);
+        const usr = stAct.users.find((u: any) => String(u.bpId).toUpperCase() === bpId);
+        const reqItem = stAct.kycRequests.find((k: any) => String(k.bpId).toUpperCase() === bpId);
         if (usr) {
           usr.kyc = Object.assign({}, usr.kyc || {}, { status: decision, reviewNote: reason, reviewedAt: new Date().toISOString() });
         }
@@ -762,10 +767,10 @@ const server = http.createServer(async (req, res) => {
           reqItem.status = decision;
           reqItem.reviewNote = reason;
         }
-        stDb.audits = stDb.audits || [];
-        stDb.audits.unshift({ action: "kyc_" + decision, reason: bpId + " KYC -> " + decision.toUpperCase() });
+        stAct.audits = stAct.audits || [];
+        stAct.audits.unshift({ action: "kyc_" + decision, reason: bpId + " KYC -> " + decision.toUpperCase() });
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, users: stDb.users, kycRequests: stDb.kycRequests, audits: stDb.audits }));
+        res.end(JSON.stringify({ ok: true, users: stAct.users, kycRequests: stAct.kycRequests, audits: stAct.audits }));
         return;
       }
 
