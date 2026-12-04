@@ -955,7 +955,6 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
 }
 
 if (urlPath === "/api/auth" && req.method === "POST") {
-    // AUTH_SAFE_TRY_CATCH
     try {
     const body = await readJsonBody(req);
     const step = String(body.action || body.step || "");
@@ -1021,7 +1020,15 @@ if (urlPath === "/api/auth" && req.method === "POST") {
     res.writeHead(out.ok ? 200 : 400, { "Content-Type": "application/json" });
     res.end(JSON.stringify(out));
     return;
-  }
+  
+    } catch (authErr: any) {
+      if (!res.headersSent) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: authErr && authErr.message ? authErr.message : "Auth error" }));
+      }
+      return;
+    }
+}
   
     const stAny: any = ((globalThis as any).__bpState ||= {});
     if (!Array.isArray(stAny.users)) {
@@ -1846,15 +1853,6 @@ if (urlPath === "/api/auth" && req.method === "POST") {
     }));
     return;
   }
-
-    } catch (authErr: any) {
-      if (!res.headersSent) {
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: false, error: authErr && authErr.message ? authErr.message : "Auth error" }));
-      }
-      return;
-    }
-
   if (urlPath === "/api/action" && req.method === "POST") {
     const state = loadState();
     const body = await readJsonBody(req);
