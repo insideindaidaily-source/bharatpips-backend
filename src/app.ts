@@ -1267,9 +1267,9 @@ const server = http.createServer(async (req, res) => {
               <span id="btcBadge" class="badge num" style="color:#10B981;">$95,000</span>
             </div>
             <div class="controls">
-              <button type="button" class="act-btn" onclick="sendAction({action:&#39;move_price&#39;,delta: 1500 })">+$1,500</button>
-              <button type="button" class="act-btn" onclick="sendAction({action:&#39;move_price&#39;,delta: -1500 })">-$1,500</button>
-              <button type="button" class="act-btn" onclick="sendAction({action:&#39;move_price&#39;,delta: -4500 })">-$4,500</button>
+              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: 1500 })">+$1,500</button>
+              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: -1500 })">-$1,500</button>
+              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: -4500 })">-$4,500</button>
               <button type="button" class="act-btn primary" onclick="simulateLiveTick()">Pulse Live Tick</button>
             </div>
             <div style="margin-bottom:12px;">
@@ -1304,7 +1304,7 @@ const server = http.createServer(async (req, res) => {
             </div>
             <div id="compSummary" class="info-box muted"></div>
             <div class="controls">
-              <button type="button" class="act-btn primary" onclick="sendAction({ action: &#39;join_competition&#39; })">Join Competition</button>
+              <button type="button" class="act-btn primary" onclick="sendAction({ action: \'join_competition\' })">Join Competition</button>
               <button type="button" class="act-btn" onclick="selectMenuItem('trade')">Open Trade Screen</button>
             </div>
             <div id="accountSummary" class="muted"></div>
