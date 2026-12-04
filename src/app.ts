@@ -852,7 +852,11 @@ const server = http.createServer(async (req, res) => {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>BharatPips — Pro Trading Terminal</title>
+  <meta name="theme-color" content="#070A0F" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="BharatPips" />
+  <title>BharatPips — Trading App</title>
+  <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22BharatPips%20Trading%22%2C%22short_name%22%3A%22BharatPips%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23070A0F%22%2C%22theme_color%22%3A%22%2310B981%22%7D" />
   <style>
     :root {
       --bg: #070A0F;
@@ -876,14 +880,6 @@ const server = http.createServer(async (req, res) => {
       0%, 100% { transform: scale(1); opacity: 1; }
       50% { transform: scale(1.35); opacity: 0.55; }
     }
-    @keyframes flashUp {
-      0% { background: rgba(16, 185, 129, 0.28); }
-      100% { background: transparent; }
-    }
-    @keyframes flashDown {
-      0% { background: rgba(239, 68, 68, 0.28); }
-      100% { background: transparent; }
-    }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -893,18 +889,18 @@ const server = http.createServer(async (req, res) => {
         var(--bg);
       color: var(--text);
       min-height: 100vh;
+      padding-bottom: 76px;
       -webkit-tap-highlight-color: transparent;
     }
     .header {
       position: sticky;
       top: 0;
-      z-index: 30;
-      background: rgba(7, 10, 15, 0.88);
+      z-index: 40;
+      background: rgba(7, 10, 15, 0.92);
       backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
       padding: 10px 16px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
@@ -914,31 +910,32 @@ const server = http.createServer(async (req, res) => {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: linear-gradient(135deg, #121A26 0%, #192536 100%);
-      border: 1px solid #2C3B52;
+      background: linear-gradient(135deg, #131D2D 0%, #1C2A3E 100%);
+      border: 1px solid #334866;
       border-radius: 12px;
-      padding: 6px 12px;
+      padding: 7px 12px;
       color: #F8FAFC;
       font-weight: 800;
+      font-size: 14px;
     }
     .logo-trigger:hover {
       border-color: var(--cyan);
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
     }
-    .logo-trigger img { height: 26px; width: auto; display: block; }
+    .logo-trigger img { height: 24px; width: auto; display: block; }
     .logo-menu {
       display: none;
       position: absolute;
       top: 48px;
       left: 0;
-      z-index: 60;
-      min-width: 220px;
-      background: #0E141E;
-      border: 1px solid #2F4058;
+      z-index: 70;
+      min-width: 240px;
+      background: #0D131D;
+      border: 1px solid #334866;
       border-radius: 14px;
       padding: 8px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
-      animation: fadeSlideUp 180ms ease;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72);
+      animation: fadeSlideUp 160ms ease;
     }
     .logo-menu button {
       display: flex;
@@ -946,11 +943,15 @@ const server = http.createServer(async (req, res) => {
       align-items: center;
       width: 100%;
       text-align: left;
-      margin-bottom: 5px;
-      background: #131C2A;
+      margin-bottom: 6px;
+      background: #141E2E;
     }
     .logo-menu button:last-child { margin-bottom: 0; }
-    .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .logo-menu button.active-item {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.14);
+    }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     button {
       background: var(--surface-2);
       color: var(--text);
@@ -960,36 +961,30 @@ const server = http.createServer(async (req, res) => {
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
     }
-    button:hover {
-      border-color: var(--cyan);
-      transform: translateY(-1px);
-      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.45);
-    }
+    button:hover { border-color: var(--cyan); transform: translateY(-1px); }
     button:active { transform: scale(0.97); }
     button.primary {
       background: linear-gradient(135deg, #10B981 0%, #059669 100%);
       color: #03150E;
       border-color: #10B981;
-      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.24);
     }
     button.danger {
       background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
       color: #FFFFFF;
       border-color: #EF4444;
-      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.24);
     }
     button.galaxy-btn {
       background: linear-gradient(135deg, #4338CA 0%, #1E1B4B 100%);
       border-color: #818CF8;
       color: #EEF2FF;
     }
-    .container { max-width: 1280px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
+      gap: 10px;
     }
     @media (min-width: 820px) {
       .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -998,36 +993,29 @@ const server = http.createServer(async (req, res) => {
       background: linear-gradient(180deg, rgba(21, 30, 44, 0.92) 0%, rgba(14, 20, 30, 0.96) 100%);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px;
-      animation: fadeSlideUp 280ms ease both;
-      transition: border-color 180ms ease, transform 180ms ease;
+      padding: 12px 14px;
+      animation: fadeSlideUp 240ms ease both;
     }
-    .kpi-card:hover { border-color: #334663; transform: translateY(-2px); }
-    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 6px; }
-    .flash-up { animation: flashUp 550ms ease; }
-    .flash-down { animation: flashDown 550ms ease; }
-    .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-    @media (min-width: 960px) {
-      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .container { padding: 20px; }
+    .kpi-val { font-size: 19px; font-weight: 800; margin-top: 4px; }
+    .single-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 920px) {
+      .single-grid.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .card {
-      background: linear-gradient(180deg, rgba(16, 23, 35, 0.95) 0%, rgba(11, 16, 25, 0.98) 100%);
+      background: linear-gradient(180deg, rgba(16, 23, 35, 0.96) 0%, rgba(11, 16, 25, 0.99) 100%);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 16px;
       min-width: 0;
-      animation: fadeSlideUp 300ms ease both;
-      transition: border-color 200ms ease;
+      animation: fadeSlideUp 260ms ease both;
     }
-    .card:hover { border-color: #2C3E58; }
     .galaxy-card {
       background: radial-gradient(circle at top right, #231F5E 0%, var(--galaxy) 72%);
       border: 1px solid #3730A3;
       border-radius: 16px;
       padding: 16px;
       min-width: 0;
-      animation: fadeSlideUp 300ms ease both;
+      animation: fadeSlideUp 260ms ease both;
     }
     .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
     .card-title { margin: 0; font-size: 16px; font-weight: 800; }
@@ -1064,11 +1052,6 @@ const server = http.createServer(async (req, res) => {
       min-width: 0;
       flex: 1 1 120px;
     }
-    input:focus, select:focus {
-      outline: none;
-      border-color: var(--cyan);
-      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
-    }
     .table-wrap { width: 100%; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -1081,42 +1064,64 @@ const server = http.createServer(async (req, res) => {
       font-weight: 700;
       background: var(--surface-2);
       border: 1px solid var(--emerald);
-      animation: fadeSlideUp 200ms ease;
     }
     .comp-box {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid #243349;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid #26364E;
       border-radius: 12px;
       padding: 12px;
       margin-bottom: 12px;
       line-height: 1.55;
+    }
+    .app-bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: rgba(7, 10, 15, 0.94);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+      padding: 6px 8px;
+    }
+    .app-bottom-nav button {
+      padding: 7px 4px;
+      font-size: 11px;
+      border-radius: 9px;
+      background: transparent;
+      border-color: transparent;
+    }
+    .app-bottom-nav button.active-tab {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: var(--emerald);
+      color: #6EE7B7;
     }
   </style>
 </head>
 <body>
   <header class="header">
     <div class="brand">
-      <button type="button" class="logo-trigger" onclick="toggleLogoMenu()">
+      <button type="button" id="logoBtn" class="logo-trigger" onclick="toggleLogoMenu(event)">
         <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
         <span>BharatPips &#9662;</span>
       </button>
       <div id="logoMenu" class="logo-menu">
-        <button type="button" onclick="selectMenu('dashboard')"><span>Dashboard</span><span>Overview</span></button>
-        <button type="button" onclick="selectMenu('trade')"><span>Chart &amp; Trade</span><span>BTCUSD</span></button>
-        <button type="button" onclick="selectMenu('competition')"><span>Competition</span><span>Cup &amp; Rules</span></button>
-        <button type="button" onclick="selectMenu('wallet')"><span>Wallet &amp; OTP</span><span>BPC &amp; Auth</span></button>
-        <button type="button" onclick="selectMenu('settings')"><span>Settings</span><span>Alerts &amp; Help</span></button>
-        <button type="button" class="galaxy-btn" onclick="selectMenu('admin')"><span>Galaxy Admin</span><span>Risk &amp; UTR</span></button>
+        <button type="button" id="menu-dashboard" class="active-item" onclick="openAppScreen('dashboard')"><span>Dashboard</span><span>App Home</span></button>
+        <button type="button" id="menu-trade" onclick="openAppScreen('trade')"><span>Chart &amp; Trade</span><span>BTCUSD</span></button>
+        <button type="button" id="menu-competition" onclick="openAppScreen('competition')"><span>Competition</span><span>Cup &amp; Rules</span></button>
+        <button type="button" id="menu-wallet" onclick="openAppScreen('wallet')"><span>Wallet &amp; OTP</span><span>BPC &amp; Auth</span></button>
+        <button type="button" id="menu-settings" onclick="openAppScreen('settings')"><span>Settings</span><span>Alerts &amp; Help</span></button>
+        <button type="button" id="menu-admin" class="galaxy-btn" onclick="openAppScreen('admin')"><span>Galaxy Admin</span><span>Risk &amp; UTR</span></button>
       </div>
       <span id="modeLabel" class="badge"><span class="live-dot"></span>DASHBOARD</span>
-      <span id="notifBadge" class="badge">0 Unread</span>
     </div>
-    <nav class="nav">
-      <button type="button" onclick="selectMenu('dashboard')">Dashboard</button>
-      <button type="button" onclick="selectMenu('trade')">Chart</button>
-      <button type="button" onclick="selectMenu('competition')">Competition</button>
-      <button type="button" class="galaxy-btn" onclick="selectMenu('admin')">Galaxy Admin</button>
-    </nav>
+    <div class="header-right">
+      <span id="notifBadge" class="badge">0 Unread</span>
+      <button type="button" class="galaxy-btn" onclick="openAppScreen('admin')">Admin</button>
+    </div>
   </header>
 
   <main class="container">
@@ -1124,15 +1129,15 @@ const server = http.createServer(async (req, res) => {
 
     <div id="kpiBar" class="kpi-grid">
       <div class="kpi-card">
-        <div class="muted">BPC Wallet Balance</div>
+        <div class="muted">Wallet Balance</div>
         <div id="kpiWallet" class="kpi-val num">2,500 BPC</div>
       </div>
       <div class="kpi-card">
-        <div class="muted">Competition Equity</div>
+        <div class="muted">Account Equity</div>
         <div id="kpiEquity" class="kpi-val num">$100,000</div>
       </div>
-      <div id="kpiBtcCard" class="kpi-card">
-        <div class="muted">BTCUSD Live Price</div>
+      <div class="kpi-card">
+        <div class="muted">BTCUSD Live</div>
         <div id="kpiBtc" class="kpi-val num" style="color:#10B981;">$95,000</div>
       </div>
       <div class="kpi-card">
@@ -1141,15 +1146,91 @@ const server = http.createServer(async (req, res) => {
       </div>
     </div>
 
-    <div id="appTabs" class="controls" style="margin-bottom:0;">
-      <button type="button" class="primary" onclick="selectMenu('dashboard')">All Modules</button>
-      <button type="button" onclick="selectMenu('trade')">Chart &amp; Trade</button>
-      <button type="button" onclick="selectMenu('competition')">Competition</button>
-      <button type="button" onclick="selectMenu('wallet')">Wallet &amp; OTP</button>
-      <button type="button" onclick="selectMenu('settings')">Tickets &amp; Alerts</button>
-    </div>
+    <!-- Screen 1: App Dashboard -->
+    <section id="screen-dashboard" class="single-grid two-col">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Quick App Launchpad</h2>
+          <span class="badge">TAP LOGO OR MODULE</span>
+        </div>
+        <p class="muted">Tap <b>BharatPips &#9662;</b> top-left or any module below to open that dedicated app view.</p>
+        <div class="controls">
+          <button type="button" class="primary" onclick="openAppScreen('trade')">Open Chart &amp; Trade</button>
+          <button type="button" onclick="openAppScreen('competition')">Open Competition</button>
+          <button type="button" onclick="openAppScreen('wallet')">Wallet &amp; OTP</button>
+          <button type="button" onclick="openAppScreen('settings')">Settings &amp; Help</button>
+        </div>
+        <div id="dashSummary" class="comp-box muted">Loading live app status...</div>
+      </div>
 
-    <section id="traderSection" class="grid">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Live Leaderboard</h2>
+          <span class="badge"><span class="live-dot"></span>LIVE</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Rank</th><th>Trader</th><th>Return %</th><th>Max DD %</th><th>State</th></tr></thead>
+            <tbody id="lbRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 2: Chart & Trade -->
+    <section id="screen-trade" class="single-grid" style="display:none;">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">BTCUSD Live Chart &amp; Execution</h2>
+          <span id="btcBadge" class="badge num" style="color:#10B981;">$95,000</span>
+        </div>
+        <div class="controls">
+          <button type="button" onclick="sendAction({ action: 'move_price', delta: 1500 })">+$1,500</button>
+          <button type="button" onclick="sendAction({ action: 'move_price', delta: -1500 })">-$1,500</button>
+          <button type="button" onclick="sendAction({ action: 'move_price', delta: -4500 })">-$4,500</button>
+          <button type="button" class="primary" onclick="simulateLiveTick()">Pulse Live Tick</button>
+        </div>
+        <div style="margin-bottom:12px;">
+          <canvas id="btcChart" height="190" style="width:100%;background:#06090E;border:1px solid #1E293B;border-radius:12px;display:block;"></canvas>
+        </div>
+        <div class="controls">
+          <select id="levSelect">
+            <option value="1">1:1</option>
+            <option value="10" selected>1:10</option>
+            <option value="50">1:50</option>
+            <option value="100">1:100</option>
+          </select>
+          <input id="qtyInput" type="number" value="1" min="1" step="1" placeholder="Qty" />
+          <button type="button" class="primary" onclick="openTrade('buy')">BUY</button>
+          <button type="button" class="danger" onclick="openTrade('sell')">SELL</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Trade</th><th>Side</th><th>Lev</th><th>Entry</th><th>P&amp;L</th><th>Status</th></tr></thead>
+            <tbody id="posRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 3: Competition -->
+    <section id="screen-competition" class="single-grid" style="display:none;">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Competition &amp; Funded Rules</h2>
+          <span id="compStatusBadge" class="badge">UPCOMING</span>
+        </div>
+        <div id="compSummary" class="comp-box muted"></div>
+        <div class="controls">
+          <button type="button" class="primary" onclick="sendAction({ action: 'join_competition' })">Join Competition</button>
+          <button type="button" onclick="openAppScreen('trade')">Go to Chart</button>
+        </div>
+        <div id="accountSummary" class="muted"></div>
+      </div>
+    </section>
+
+    <!-- Screen 4: Wallet & OTP -->
+    <section id="screen-wallet" class="single-grid two-col" style="display:none;">
       <div class="card">
         <div class="card-head">
           <h2 class="card-title">Auth &amp; OTP Session</h2>
@@ -1183,69 +1264,18 @@ const server = http.createServer(async (req, res) => {
           </table>
         </div>
       </div>
+    </section>
 
+    <!-- Screen 5: Settings, Tickets & Alerts -->
+    <section id="screen-settings" class="single-grid two-col" style="display:none;">
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">Competition &amp; Trading Account</h2>
-          <span id="compStatusBadge" class="badge">UPCOMING</span>
-        </div>
-        <div id="compSummary" class="comp-box muted"></div>
-        <div class="controls">
-          <button type="button" class="primary" onclick="sendAction({ action: \'join_competition\' })">Join Competition</button>
-          <button type="button" onclick="simulateLiveTick()">Pulse Live Tick</button>
-        </div>
-        <div id="accountSummary" class="muted"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">BTCUSD Execution &amp; Live Chart</h2>
-          <span id="btcBadge" class="badge num" style="color:#10B981;">$95,000</span>
-        </div>
-        <div class="controls">
-          <button type="button" onclick="sendAction({ action: \'move_price\', delta: 1500 })">+$1,500</button>
-          <button type="button" onclick="sendAction({ action: \'move_price\', delta: -1500 })">-$1,500</button>
-          <button type="button" onclick="sendAction({ action: \'move_price\', delta: -4500 })">-$4,500</button>
-        </div>
-        <div class="controls">
-          <select id="levSelect">
-            <option value="1">1:1</option>
-            <option value="10" selected>1:10</option>
-            <option value="50">1:50</option>
-            <option value="100">1:100</option>
-          </select>
-          <input id="qtyInput" type="number" value="1" min="1" step="1" placeholder="Qty" />
-          <button type="button" class="primary" onclick="openTrade('buy')">BUY</button>
-          <button type="button" class="danger" onclick="openTrade('sell')">SELL</button>
-        </div>
-        <div style="margin-bottom:12px;">
-          <canvas id="btcChart" height="170" style="width:100%;background:#06090E;border:1px solid #1E293B;border-radius:12px;display:block;"></canvas>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Trade</th><th>Side</th><th>Lev</th><th>Entry</th><th>P&amp;L</th><th>Status</th></tr></thead>
-            <tbody id="posRows"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Leaderboard</h2>
-          <span class="badge"><span class="live-dot"></span>LIVE</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Rank</th><th>Trader</th><th>Return %</th><th>Max DD %</th><th>State</th></tr></thead>
-            <tbody id="lbRows"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">Support Tickets</h2>
+          <h2 class="card-title">App Settings &amp; Support Tickets</h2>
           <span class="badge">HELPDESK</span>
+        </div>
+        <div class="comp-box muted">
+          <div><b>App Mode:</b> Mobile-First PWA Terminal (Play Store TWA ready)</div>
+          <div><b>Chart Engine:</b> Real-time BTCUSD Canvas + Tick Controls</div>
         </div>
         <div class="controls">
           <input id="tktSubj" type="text" placeholder="Subject" />
@@ -1274,7 +1304,8 @@ const server = http.createServer(async (req, res) => {
       </div>
     </section>
 
-    <section id="adminSection" class="grid" style="display:none;">
+    <!-- Screen 6: Galaxy Admin -->
+    <section id="screen-admin" class="single-grid two-col" style="display:none;">
       <div class="galaxy-card">
         <div class="card-head">
           <h2 class="card-title">UTR Topup Approvals</h2>
@@ -1335,11 +1366,19 @@ const server = http.createServer(async (req, res) => {
     </section>
   </main>
 
+  <nav class="app-bottom-nav" aria-label="App Navigation">
+    <button type="button" id="bnav-dashboard" class="active-tab" onclick="openAppScreen('dashboard')">Home</button>
+    <button type="button" id="bnav-trade" onclick="openAppScreen('trade')">Chart</button>
+    <button type="button" id="bnav-competition" onclick="openAppScreen('competition')">Contest</button>
+    <button type="button" id="bnav-wallet" onclick="openAppScreen('wallet')">Wallet</button>
+    <button type="button" id="bnav-settings" onclick="openAppScreen('settings')">Settings</button>
+  </nav>
+
   <script>
     let authChallengeId = "";
     let lastPrice = 95000;
     let currentState = null;
-    const priceHistory = [94450, 94720, 94580, 94910, 95140, 94980, 95220, 95090, 95310, 95000];
+    const priceHistory = [94420, 94680, 94510, 94890, 95120, 94940, 95240, 95060, 95290, 95000];
 
     const fallbackState = {
       btcPrice: 95000,
@@ -1364,7 +1403,7 @@ const server = http.createServer(async (req, res) => {
       ],
       tickets: [],
       notifications: [
-        { id: "notif_init", title: "Welcome to BharatPips", body: "Your BPC wallet and trading terminal are ready.", read: false }
+        { id: "notif_init", title: "Welcome to BharatPips", body: "Tap BharatPips logo to switch screens like a mobile app.", read: false }
       ],
       topupRequests: [],
       audits: [],
@@ -1379,11 +1418,11 @@ const server = http.createServer(async (req, res) => {
       el.textContent = msg;
     }
 
-    function toggleLogoMenu() {
+    function toggleLogoMenu(ev) {
+      if (ev) ev.stopPropagation();
       const m = document.getElementById("logoMenu");
       if (!m) return;
-      const open = m.style.display === "block";
-      m.style.display = open ? "none" : "block";
+      m.style.display = (m.style.display === "block") ? "none" : "block";
     }
 
     document.addEventListener("click", (e) => {
@@ -1394,48 +1433,43 @@ const server = http.createServer(async (req, res) => {
       }
     });
 
-    function selectMenu(section) {
+    function openAppScreen(screen) {
+      const screens = ["dashboard", "trade", "competition", "wallet", "settings", "admin"];
+      screens.forEach((s) => {
+        const el = document.getElementById("screen-" + s);
+        if (el) el.style.display = (s === screen) ? "grid" : "none";
+        const menuBtn = document.getElementById("menu-" + s);
+        if (menuBtn) {
+          if (s === screen) menuBtn.classList.add("active-item");
+          else menuBtn.classList.remove("active-item");
+        }
+        const bnavBtn = document.getElementById("bnav-" + s);
+        if (bnavBtn) {
+          if (s === screen) bnavBtn.classList.add("active-tab");
+          else bnavBtn.classList.remove("active-tab");
+        }
+      });
       const m = document.getElementById("logoMenu");
       if (m) m.style.display = "none";
-      const traderSec = document.getElementById("traderSection");
-      const adminSec = document.getElementById("adminSection");
-      const cards = Array.from(document.querySelectorAll("#traderSection > .card"));
+
       const modeEl = document.getElementById("modeLabel");
-
-      if (section === "admin") {
-        if (traderSec) traderSec.style.display = "none";
-        if (adminSec) adminSec.style.display = "grid";
-        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>GALAXY ADMIN';
-        return;
-      }
-
-      if (traderSec) traderSec.style.display = "grid";
-      if (adminSec) adminSec.style.display = "none";
-
-      if (section === "dashboard") {
-        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>DASHBOARD';
-        cards.forEach(c => c.style.display = "");
-      } else if (section === "trade") {
-        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>CHART &amp; TRADE';
-        cards.forEach((c, i) => c.style.display = (i === 3 || i === 4) ? "" : "none");
-      } else if (section === "competition") {
-        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>COMPETITION';
-        cards.forEach((c, i) => c.style.display = (i === 2 || i === 4) ? "" : "none");
-      } else if (section === "wallet") {
-        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>WALLET &amp; OTP';
-        cards.forEach((c, i) => c.style.display = (i === 0 || i === 1) ? "" : "none");
-      } else if (section === "settings") {
-        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>SETTINGS &amp; ALERTS';
-        cards.forEach((c, i) => c.style.display = (i === 0 || i === 5 || i === 6) ? "" : "none");
-      }
-      setTimeout(() => drawBtcChart((currentState && currentState.btcPrice) || lastPrice), 40);
+      const labels = {
+        dashboard: "DASHBOARD",
+        trade: "CHART & TRADE",
+        competition: "COMPETITION",
+        wallet: "WALLET & OTP",
+        settings: "SETTINGS",
+        admin: "GALAXY ADMIN"
+      };
+      if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>' + (labels[screen] || "DASHBOARD");
+      setTimeout(() => drawBtcChart((currentState && currentState.btcPrice) || lastPrice), 30);
     }
 
     function simulateLiveTick() {
       const base = (currentState && Number(currentState.btcPrice)) || lastPrice || 95000;
       const swing = Math.round((Math.random() - 0.48) * 650);
       drawBtcChart(base + swing);
-      showToast("Simulated live tick: $" + (base + swing).toLocaleString(), false);
+      showToast("Live tick: $" + (base + swing).toLocaleString(), false);
     }
 
     async function sendAction(payload) {
@@ -1548,11 +1582,11 @@ const server = http.createServer(async (req, res) => {
       if (!ctx) return;
       const rect = canvas.getBoundingClientRect();
       const w = canvas.width = Math.max(320, Math.floor(rect.width || canvas.clientWidth || 520));
-      const h = canvas.height = 170;
+      const h = canvas.height = 190;
 
       ctx.clearRect(0, 0, w, h);
 
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
       ctx.lineWidth = 1;
       for (let g = 1; g <= 3; g++) {
         const gy = Math.floor((h * g) / 4);
@@ -1608,12 +1642,6 @@ const server = http.createServer(async (req, res) => {
       const state = s || fallbackState;
       currentState = state;
       const btc = Number(state.btcPrice || 95000);
-      const btcCard = document.getElementById("kpiBtcCard");
-      if (btcCard && btc !== lastPrice) {
-        btcCard.classList.remove("flash-up", "flash-down");
-        void btcCard.offsetWidth;
-        btcCard.classList.add(btc >= lastPrice ? "flash-up" : "flash-down");
-      }
       lastPrice = btc;
 
       drawBtcChart(btc);
@@ -1626,7 +1654,6 @@ const server = http.createServer(async (req, res) => {
       if (document.getElementById("kpiEquity")) document.getElementById("kpiEquity").textContent = equityText;
       if (document.getElementById("kpiBtc")) document.getElementById("kpiBtc").textContent = "$" + btc.toLocaleString();
       if (document.getElementById("kpiPos")) document.getElementById("kpiPos").textContent = openCount;
-
       if (document.getElementById("balBadge")) document.getElementById("balBadge").textContent = walletBal + " BPC";
       if (document.getElementById("btcBadge")) document.getElementById("btcBadge").textContent = "$" + btc.toLocaleString();
       if (document.getElementById("compStatusBadge")) {
@@ -1636,25 +1663,34 @@ const server = http.createServer(async (req, res) => {
         document.getElementById("notifBadge").textContent = (state.unreadNotifications || 0) + " Unread";
       }
 
+      const comp = state.competition || fallbackState.competition;
+      const rules = comp.rules || {};
+      if (document.getElementById("dashSummary")) {
+        document.getElementById("dashSummary").innerHTML =
+          "<div><b>Active Cup:</b> " + (comp.name || "BharatPips BTC Pro Cup") + "</div>" +
+          "<div style='margin-top:4px;'><b>Wallet:</b> " + walletBal + " BPC • <b>BTCUSD:</b> $" + btc.toLocaleString() + "</div>" +
+          "<div style='margin-top:4px;'><b>Rules:</b> Daily DD " + (rules.dailyDdPct ?? 5) + "% • Max DD " + (rules.maxDdPct ?? 10) + "% • Target " + (rules.profitTargetPct ?? 10) + "%</div>";
+      }
+
+      if (document.getElementById("compSummary")) {
+        document.getElementById("compSummary").innerHTML =
+          "<div><b>" + (comp.name || "BharatPips BTC Pro Cup") + "</b></div>" +
+          "<div style='margin-top:4px;'>Entry: <span class='num'><b>" + (comp.entryPrice ?? 500) + " BPC</b></span> • Start Capital: <span class='num'><b>$" + Number(comp.startingBalance ?? 100000).toLocaleString() + "</b></span></div>" +
+          "<div style='margin-top:4px;'>Daily DD: <b>" + (rules.dailyDdPct ?? 5) + "%</b> • Max DD: <b>" + (rules.maxDdPct ?? 10) + "%</b> • Target: <b>" + (rules.profitTargetPct ?? 10) + "%</b></div>";
+      }
+
+      if (document.getElementById("accountSummary")) {
+        document.getElementById("accountSummary").innerHTML = state.tradingAccount
+          ? "<span class='badge'>" + String(state.tradingAccount.state).toUpperCase() + "</span> " +
+            "<span class='num'>Equity: " + state.tradingAccount.equity + "</span> • " +
+            "<span class='num'>Balance: " + state.tradingAccount.balance + "</span>"
+          : "Tap <b>Join Competition</b> to activate your tournament trading account.";
+      }
+
       const ledger = (state.wallet && state.wallet.ledger) || [];
       document.getElementById("ledgerRows").innerHTML = ledger.map(e =>
         "<tr><td>" + e.type + "</td><td>" + e.direction + "</td><td class='num'>" + e.amount + "</td><td class='num'>" + e.balanceAfter + "</td><td class='muted'>" + (e.note || "") + "</td></tr>"
       ).join("") || "<tr><td colspan='5' class='muted'>No wallet entries yet</td></tr>";
-
-      const comp = state.competition || fallbackState.competition;
-      const rules = comp.rules || {};
-      document.getElementById("compSummary").innerHTML =
-        "<div><b>" + (comp.name || "BharatPips BTC Pro Cup") + "</b></div>" +
-        "<div style='margin-top:4px;'>Entry: <span class='num'><b>" + (comp.entryPrice ?? 500) + " BPC</b></span> • Start Capital: <span class='num'><b>$" + Number(comp.startingBalance ?? 100000).toLocaleString() + "</b></span></div>" +
-        "<div style='margin-top:4px;'>Daily DD: <b>" + (rules.dailyDdPct ?? 5) + "%</b> • Max DD: <b>" + (rules.maxDdPct ?? 10) + "%</b> • Target: <b>" + (rules.profitTargetPct ?? 10) + "%</b></div>";
-
-      document.getElementById("accountSummary").innerHTML = state.tradingAccount
-        ? "<span class='badge'>" + String(state.tradingAccount.state).toUpperCase() + "</span> " +
-          "<span class='num'>Equity: " + state.tradingAccount.equity + "</span> • " +
-          "<span class='num'>Balance: " + state.tradingAccount.balance + "</span>" +
-          (state.tradingAccount.warning80Sent ? " <span style='color:#F59E0B;font-weight:700;'>80% DD Warning</span>" : "") +
-          (state.tradingAccount.breachReason ? "<div style='color:#EF4444;margin-top:6px;'>" + state.tradingAccount.breachReason + "</div>" : "")
-        : "Click <b>Join Competition</b> to activate your tournament trading account.";
 
       const positions = state.positions || [];
       document.getElementById("posRows").innerHTML = positions.map(p =>
@@ -1663,7 +1699,7 @@ const server = http.createServer(async (req, res) => {
         "</td><td>" + (p.status === "open"
           ? "<button type='button' onclick=\"sendAction({action:'close_trade',tradeId:'" + p.id + "'})\">Close</button>"
           : p.status) + "</td></tr>"
-      ).join("") || "<tr><td colspan='6' class='muted'>No open or closed trades yet</td></tr>";
+      ).join("") || "<tr><td colspan='6' class='muted'>No open trades yet</td></tr>";
 
       const lb = state.leaderboard || [];
       document.getElementById("lbRows").innerHTML = lb.map(r =>
@@ -1717,11 +1753,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     render(fallbackState);
+    openAppScreen("dashboard");
     fetch("/api/state")
       .then(r => r.json())
       .then(data => {
-        if (data && data.ok) render(data);
-        else if (data && data.wallet) render(data);
+        if (data && (data.ok || data.wallet)) render(data);
       })
       .catch(() => {});
   </script>
