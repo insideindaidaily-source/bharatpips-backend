@@ -1,23 +1,25 @@
-﻿{
-    "name":  "bharatpips-platform",
-    "version":  "0.1.0",
-    "private":  true,
-    "type":  "module",
-    "scripts":  {
-                    "typecheck":  "npx --no-install tsc --noEmit",
-                    "lint":  "eslint . --ext .ts,.tsx",
-                    "test":  "node --test",
-                    "start":  "node src/app.ts"
-                },
-    "devDependencies":  {
-                            "@types/node":  "^26.6.11",
-                            "@types/pg":  "^8.23.1",
-                            "typescript":  "^5.7.0"
-                        },
-    "dependencies":  {
-                         "pg":  "^8.23.1"
-                     },
-    "engines":  {
-                    "node":  ">=22.18.0"
-                }
+{
+    "name": "bharatpips-platform",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "typecheck": "npx --no-install tsc --noEmit",
+        "lint": "eslint . --ext .ts,.tsx",
+        "test": "node --test",
+        "start": "node src/app.ts"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.11",
+        "@types/nodemailer": "^8.0.2",
+        "@types/pg": "^8.23.1",
+        "typescript": "^5.7.0"
+    },
+    "dependencies": {
+        "nodemailer": "^10.6.3",
+        "pg": "^8.23.1"
+    },
+    "engines": {
+        "node": ">=22.18.0"
+    }
 }

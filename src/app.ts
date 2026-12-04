@@ -1,4 +1,5 @@
-﻿import { createAuthSessionStore, handleAuthAction } from "./auth-routes.ts";
+﻿import nodemailer from "nodemailer";
+import { createAuthSessionStore, handleAuthAction } from "./auth-routes.ts";
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -552,7 +553,66 @@ const server = http.createServer(async (req, res) => {
 
   if (urlPath === "/api/auth" && req.method === "POST") {
     const body = await readJsonBody(req);
-    const out = handleAuthAction(authStore, body);
+    const step = String(body.action || body.step || "");
+
+    if (step === "admin_login") {
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const expectedEmail = String(process.env.ADMIN_EMAIL || "bharatpipsofficial@gmail.com").trim().toLowerCase();
+      const expectedPass = String(process.env.ADMIN_PASSWORD || "25097655");
+
+      if (email === expectedEmail && password === expectedPass) {
+        const token = "adm_" + Buffer.from(email + ":" + Date.now()).toString("base64url");
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, role: "super_admin", email, adminToken: token }));
+        return;
+      }
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "Invalid Admin ID or Password" }));
+      return;
+    }
+
+    const out: any = handleAuthAction(authStore, body);
+
+    if ((step === "request_otp" || step === "send_otp") && out && out.ok) {
+      const targetEmail = String(body.target || body.identifier || "").trim();
+      const otpToSend = String(out.devCode || "");
+      if (targetEmail.includes("@") && otpToSend) {
+        const smtpHost = process.env.SMTP_HOST || "smtp.gmail.com";
+        const smtpPort = Number(process.env.SMTP_PORT || 465);
+        const smtpUser = process.env.SMTP_USER || "bharatpipsofficial@gmail.com";
+        const smtpPass = process.env.SMTP_PASS || "";
+        if (smtpPass) {
+          try {
+            const transporter = nodemailer.createTransport({
+              host: smtpHost,
+              port: smtpPort,
+              secure: smtpPort === 465,
+              auth: { user: smtpUser, pass: smtpPass }
+            });
+            await transporter.sendMail({
+              from: `"BharatPips Security" <${smtpUser}>`,
+              to: targetEmail,
+              subject: "Your BharatPips Verification OTP",
+              text: `Your BharatPips one-time verification code is ${otpToSend}. It expires in 5 minutes. Do not share this code with anyone.`,
+              html: `<div style="font-family:sans-serif;padding:20px;background:#050816;color:#f8fafc;border-radius:12px;">
+                <h2 style="margin:0 0 12px;color:#38bdf8;">BharatPips Verification</h2>
+                <p>Use the following OTP to verify your account:</p>
+                <div style="font-size:28px;font-weight:800;letter-spacing:6px;padding:12px 18px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;display:inline-block;color:#10b981;">${otpToSend}</div>
+                <p style="color:#94a3b8;font-size:12px;margin-top:14px;">Valid for 5 minutes. Never share this OTP.</p>
+              </div>`
+            });
+          } catch (mailErr) {
+            console.error("[BharatPips OTP Email Error]", mailErr);
+          }
+        } else {
+          console.log(`[BharatPips OTP Email Pending SMTP_PASS] To: ${targetEmail}`);
+        }
+      }
+      // Never expose devCode in HTTP response so OTP is never visible on the website
+      delete out.devCode;
+    }
+
     res.writeHead(out.ok ? 200 : 400, { "Content-Type": "application/json" });
     res.end(JSON.stringify(out));
     return;
@@ -858,44 +918,66 @@ const server = http.createServer(async (req, res) => {
   <meta name="apple-mobile-web-app-title" content="BharatPips" />
   <title>BharatPips — Pro Trading App</title>
   <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22BharatPips%20Trading%22%2C%22short_name%22%3A%22BharatPips%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23050816%22%2C%22theme_color%22%3A%22%232563EB%22%7D" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #050816;
-      --sidebar-bg: linear-gradient(180deg, #090F26 0%, #060918 65%, #071329 100%);
-      --surface: #0D1426;
-      --surface-2: #141E36;
-      --border: #1E2B4A;
+      --bg: #040713;
+      --sidebar-bg: linear-gradient(180deg, #091026 0%, #050918 65%, #07142D 100%);
+      --surface: rgba(13, 20, 38, 0.88);
+      --surface-2: rgba(20, 30, 54, 0.92);
+      --border: rgba(56, 189, 248, 0.16);
       --text: #F8FAFC;
       --muted: #94A3B8;
       --emerald: #10B981;
       --crimson: #EF4444;
-      --blue-active: linear-gradient(90deg, #1D4ED8 0%, #3B82F6 55%, #93C5FD 100%);
+      --blue-active: linear-gradient(90deg, #1D4ED8 0%, #3B82F6 55%, #60A5FA 100%);
       --galaxy: #070B1A;
     }
     * { box-sizing: border-box; }
     @keyframes fadeInScreen {
-      from { opacity: 0; transform: translateY(8px); }
+      from { opacity: 0; transform: translateY(14px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes cardRise {
+      from { opacity: 0; transform: translateY(18px); }
       to { opacity: 1; transform: translateY(0); }
     }
+    @keyframes auroraShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
     @keyframes pulseDot {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.35); opacity: 0.55; }
+      0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      50% { transform: scale(1.3); opacity: 0.75; box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
     }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(37, 99, 235, 0.14), transparent 38%),
+        radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.10), transparent 36%),
+        radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.12), transparent 42%),
+        var(--bg);
+      background-size: 160% 160%;
+      animation: auroraShift 18s ease infinite;
       color: var(--text);
       min-height: 100vh;
       -webkit-tap-highlight-color: transparent;
     }
     .app-shell { display: flex; min-height: 100vh; position: relative; }
     .sidebar {
-      width: 256px;
+      width: 262px;
       flex-shrink: 0;
       background: var(--sidebar-bg);
-      border-right: 1px solid #192542;
-      padding: 16px 12px;
+      border-right: 1px solid rgba(59, 130, 246, 0.18);
+      padding: 18px 13px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -905,8 +987,9 @@ const server = http.createServer(async (req, res) => {
       left: 0;
       z-index: 60;
       transform: translateX(-100%);
-      transition: transform 220ms ease;
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
       overflow-y: auto;
+      backdrop-filter: blur(16px);
     }
     .sidebar.open { transform: translateX(0); }
     @media (min-width: 900px) {
@@ -921,7 +1004,8 @@ const server = http.createServer(async (req, res) => {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.72);
+      background: rgba(2, 6, 23, 0.76);
+      backdrop-filter: blur(4px);
       z-index: 50;
     }
     .sidebar-backdrop.open { display: block; }
@@ -931,47 +1015,61 @@ const server = http.createServer(async (req, res) => {
     .side-brand {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 6px 8px 14px;
+      gap: 11px;
+      padding: 6px 8px 15px;
       border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-      margin-bottom: 12px;
+      margin-bottom: 13px;
       cursor: pointer;
+      transition: transform 180ms ease;
     }
-    .side-brand img { height: 30px; width: auto; display: block; }
-    .side-brand-title { font-size: 17px; font-weight: 800; letter-spacing: 0.2px; }
+    .side-brand:hover { transform: translateX(2px); }
+    .side-brand img { height: 32px; width: auto; display: block; }
+    .side-brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      background: linear-gradient(90deg, #FFFFFF 0%, #93C5FD 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
     .side-menu-label {
       color: var(--muted);
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
       padding: 0 10px 8px;
     }
-    .side-nav { display: flex; flex-direction: column; gap: 4px; }
+    .side-nav { display: flex; flex-direction: column; gap: 5px; }
     .side-item {
       width: 100%;
       display: flex;
       align-items: center;
       gap: 10px;
-      padding: 11px 12px;
-      border-radius: 10px;
+      padding: 11px 13px;
+      border-radius: 11px;
       border: 1px solid transparent;
       background: transparent;
       color: #CBD5E1;
+      font-family: "Plus Jakarta Sans", sans-serif;
       font-size: 14px;
       font-weight: 600;
       text-align: left;
       cursor: pointer;
-      transition: background 160ms ease, color 160ms ease, transform 140ms ease;
+      transition: all 200ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .side-item:hover {
-      background: rgba(30, 41, 59, 0.65);
+      background: rgba(30, 41, 59, 0.72);
+      border-color: rgba(96, 165, 250, 0.25);
       color: #FFFFFF;
-      transform: translateX(2px);
+      transform: translateX(4px);
     }
     .side-item.active {
       background: var(--blue-active);
       color: #FFFFFF;
       font-weight: 800;
-      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.38);
+      transform: translateX(3px);
     }
     .side-footer {
       margin-top: 16px;
@@ -983,10 +1081,10 @@ const server = http.createServer(async (req, res) => {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(5, 8, 22, 0.92);
-      backdrop-filter: blur(12px);
+      background: rgba(4, 7, 19, 0.85);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
-      padding: 10px 16px;
+      padding: 11px 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1012,18 +1110,18 @@ const server = http.createServer(async (req, res) => {
     }
     .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .screen-wrap {
-      max-width: 1140px;
+      max-width: 1160px;
       width: 100%;
       margin: 0 auto;
-      padding: 18px 16px 32px;
+      padding: 20px 18px 36px;
       display: grid;
-      gap: 16px;
+      gap: 18px;
     }
     .screen-view {
       display: none;
       grid-template-columns: 1fr;
-      gap: 16px;
-      animation: fadeInScreen 200ms ease;
+      gap: 18px;
+      animation: fadeInScreen 280ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .screen-view.two-col { grid-template-columns: 1fr; }
     @media (min-width: 920px) {
@@ -1032,7 +1130,7 @@ const server = http.createServer(async (req, res) => {
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      gap: 12px;
     }
     @media (min-width: 820px) {
       .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1040,38 +1138,63 @@ const server = http.createServer(async (req, res) => {
     .kpi-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
+      border-radius: 16px;
+      padding: 14px 16px;
+      backdrop-filter: blur(12px);
+      animation: cardRise 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
     }
-    .kpi-val { font-size: 19px; font-weight: 800; margin-top: 4px; }
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(96, 165, 250, 0.45);
+      box-shadow: 0 12px 28px rgba(2, 6, 23, 0.45);
+    }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 5px; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 18px;
+      border-radius: 18px;
+      padding: 20px;
       min-width: 0;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 14px 34px rgba(2, 6, 23, 0.42);
+      animation: cardRise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+    }
+    .card:hover {
+      border-color: rgba(96, 165, 250, 0.38);
+      box-shadow: 0 18px 40px rgba(2, 6, 23, 0.55);
     }
     .galaxy-card {
-      background: radial-gradient(circle at top right, #231F5E 0%, var(--galaxy) 75%);
-      border: 1px solid #3730A3;
-      border-radius: 16px;
-      padding: 18px;
+      background: radial-gradient(circle at top right, rgba(67, 56, 202, 0.35) 0%, var(--galaxy) 75%);
+      border: 1px solid rgba(99, 102, 241, 0.42);
+      border-radius: 18px;
+      padding: 20px;
       min-width: 0;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.6);
+      animation: cardRise 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: transform 220ms ease, border-color 220ms ease;
     }
-    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
-    .card-title { margin: 0; font-size: 17px; font-weight: 800; }
-    .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .galaxy-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(129, 140, 248, 0.72);
+    }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .card-title { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.2px; }
+    .num { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
     .muted { color: var(--muted); font-size: 13px; }
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
+      padding: 4px 11px;
       border-radius: 999px;
       background: var(--surface-2);
       border: 1px solid var(--border);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
+      letter-spacing: 0.4px;
       white-space: nowrap;
     }
     .live-dot {
@@ -1086,56 +1209,76 @@ const server = http.createServer(async (req, res) => {
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 14px;
+      border-radius: 11px;
+      padding: 10px 15px;
+      font-family: "Plus Jakarta Sans", sans-serif;
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      transition: transform 140ms ease, border-color 140ms ease;
+      transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    button.act-btn:hover { border-color: #60A5FA; transform: translateY(-1px); }
-    button.act-btn:active { transform: scale(0.97); }
+    button.act-btn:hover {
+      border-color: #60A5FA;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.25);
+    }
+    button.act-btn:active { transform: scale(0.96); }
     button.act-btn.primary {
       background: linear-gradient(135deg, #10B981 0%, #059669 100%);
       color: #03150E;
       border-color: #10B981;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+    }
+    button.act-btn.primary:hover {
+      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.42);
     }
     button.act-btn.danger {
       background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
       color: #FFFFFF;
       border-color: #EF4444;
+      box-shadow: 0 6px 18px rgba(239, 68, 68, 0.26);
     }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 13px; }
     input, select {
-      background: #070B18;
+      background: rgba(7, 11, 24, 0.92);
       color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-family: "Plus Jakarta Sans", sans-serif;
       font-size: 13px;
       min-width: 0;
-      flex: 1 1 130px;
+      flex: 1 1 140px;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: #3B82F6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
     }
     .table-wrap { width: 100%; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th { color: var(--muted); font-weight: 700; }
+    th, td { text-align: left; padding: 9px 7px; border-bottom: 1px solid rgba(30, 43, 74, 0.7); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; }
+    tbody tr { transition: background 150ms ease; }
+    tbody tr:hover { background: rgba(30, 41, 59, 0.35); }
     .toast {
       display: none;
-      padding: 11px 14px;
+      padding: 12px 15px;
       border-radius: 12px;
       font-size: 13px;
       font-weight: 700;
       background: var(--surface-2);
       border: 1px solid var(--emerald);
+      animation: toastSlide 220ms ease;
     }
     .info-box {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid #233352;
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 12px;
-      line-height: 1.55;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      border-radius: 13px;
+      padding: 13px;
+      margin-bottom: 13px;
+      line-height: 1.6;
     }
   </style>
 </head>
@@ -1344,12 +1487,12 @@ const server = http.createServer(async (req, res) => {
               <span class="badge" id="authBadge">GUEST / LOCAL</span>
             </div>
             <div class="controls">
-              <input id="authTarget" type="text" placeholder="Phone (+91...) or email" />
+              <input id="authTarget" type="text" placeholder="Enter your email address" />
               <button type="button" class="act-btn primary" data-act="request_otp">Send OTP</button>
               <input id="authOtp" type="text" placeholder="Enter OTP" />
               <button type="button" class="act-btn primary" data-act="verify_otp">Verify OTP</button>
             </div>
-            <div id="authStatus" class="muted" style="margin-top:8px;">Ready for OTP sign-in via /api/auth.</div>
+            <div id="authStatus" class="muted" style="margin-top:8px;">Enter your email to receive a 6-digit OTP in your inbox (never shown on screen).</div>
           </div>
         </section>
 
@@ -1421,63 +1564,87 @@ const server = http.createServer(async (req, res) => {
           </div>
         </section>
 
-        <!-- View 10: Galaxy Admin -->
-        <section id="view-admin" class="screen-view two-col">
-          <div class="galaxy-card">
+        <!-- View 10: Galaxy Admin (Protected by Admin ID & Password) -->
+        <section id="view-admin" class="screen-view">
+          <div id="adminLoginGate" class="galaxy-card" style="max-width:520px;margin:0 auto;width:100%;">
             <div class="card-head">
-              <h2 class="card-title">UTR Topup Approvals</h2>
-              <span class="badge">ADMIN</span>
+              <h2 class="card-title">Galaxy Admin Access</h2>
+              <span class="badge">RESTRICTED</span>
             </div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>ID</th><th>UTR</th><th>Amount</th><th>Dup</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody id="adminTopupRows"></tbody>
-              </table>
+            <p class="muted" style="margin-top:0;">Enter your Admin Email ID and Password to unlock the Super Admin control panel.</p>
+            <div class="controls" style="flex-direction:column;">
+              <input id="adminEmailInput" type="email" placeholder="Admin Email ID" autocomplete="username" />
+              <input id="adminPassInput" type="password" placeholder="Admin Password" autocomplete="current-password" />
+              <button type="button" class="act-btn primary" data-act="admin_login">Unlock Galaxy Admin</button>
             </div>
+            <div id="adminGateStatus" class="muted">Locked • Authorized admin credentials required.</div>
           </div>
 
-          <div class="galaxy-card">
-            <div class="card-head">
-              <h2 class="card-title">Cash-In / Cash-Out &amp; Audit</h2>
-              <span class="badge">SUPER ADMIN</span>
+          <div id="adminProtectedArea" style="display:none;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
+            <div class="galaxy-card" style="grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+              <div>
+                <div style="font-weight:800;font-size:15px;">Super Admin Authenticated</div>
+                <div id="adminSessionLabel" class="muted">Logged in</div>
+              </div>
+              <button type="button" class="act-btn danger" data-act="admin_logout">Lock / Logout Admin</button>
             </div>
-            <div class="controls">
-              <input id="cashAmt" type="number" value="500" min="1" placeholder="BPC Amount" />
-              <input id="cashReason" type="text" value="Manual BPC adjustment" placeholder="Mandatory reason" />
-              <button type="button" class="act-btn primary" data-act="admin_cash" data-kind="in">Cash In</button>
-              <button type="button" class="act-btn danger" data-act="admin_cash" data-kind="out">Cash Out</button>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Action</th><th>Reason</th></tr></thead>
-                <tbody id="auditRows"></tbody>
-              </table>
-            </div>
-          </div>
 
-          <div class="galaxy-card">
-            <div class="card-head">
-              <h2 class="card-title">Fraud Flags</h2>
-              <span class="badge">RISK</span>
+            <div class="galaxy-card">
+              <div class="card-head">
+                <h2 class="card-title">UTR Topup Approvals</h2>
+                <span class="badge">ADMIN</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>UTR</th><th>Amount</th><th>Dup</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody id="adminTopupRows"></tbody>
+                </table>
+              </div>
             </div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Category</th><th>Severity</th><th>Detail</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody id="fraudRows"></tbody>
-              </table>
-            </div>
-          </div>
 
-          <div class="galaxy-card">
-            <div class="card-head">
-              <h2 class="card-title">Admin Ticket Queue</h2>
-              <span class="badge">SUPPORT</span>
+            <div class="galaxy-card">
+              <div class="card-head">
+                <h2 class="card-title">Cash-In / Cash-Out &amp; Audit</h2>
+                <span class="badge">SUPER ADMIN</span>
+              </div>
+              <div class="controls">
+                <input id="cashAmt" type="number" value="500" min="1" placeholder="BPC Amount" />
+                <input id="cashReason" type="text" value="Manual BPC adjustment" placeholder="Mandatory reason" />
+                <button type="button" class="act-btn primary" data-act="admin_cash" data-kind="in">Cash In</button>
+                <button type="button" class="act-btn danger" data-act="admin_cash" data-kind="out">Cash Out</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Action</th><th>Reason</th></tr></thead>
+                  <tbody id="auditRows"></tbody>
+                </table>
+              </div>
             </div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>ID</th><th>Subject</th><th>Status</th><th>Action</th></tr></thead>
-                <tbody id="adminTicketRows"></tbody>
-              </table>
+
+            <div class="galaxy-card">
+              <div class="card-head">
+                <h2 class="card-title">Fraud Flags</h2>
+                <span class="badge">RISK</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Category</th><th>Severity</th><th>Detail</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody id="fraudRows"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="galaxy-card">
+              <div class="card-head">
+                <h2 class="card-title">Admin Ticket Queue</h2>
+                <span class="badge">SUPPORT</span>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>ID</th><th>Subject</th><th>Status</th><th>Action</th></tr></thead>
+                  <tbody id="adminTicketRows"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
@@ -1886,8 +2053,7 @@ const server = http.createServer(async (req, res) => {
             authChallengeId = data.challengeId || data.id || "";
             const st = document.getElementById("authStatus");
             if (st) {
-              st.textContent = "OTP sent" + (data.devCode ? " (dev code: " + data.devCode + ")" : "") +
-                (authChallengeId ? " • challenge: " + authChallengeId : "");
+              st.textContent = "OTP sent to " + target + ". Please check your email inbox/spam.";
             }
             showToast("OTP requested", false);
             return;
@@ -2431,6 +2597,47 @@ const server = http.createServer(async (req, res) => {
             subject: (document.getElementById("tktSubj") || {}).value || "",
             message: (document.getElementById("tktMsg") || {}).value || ""
           });
+                } else if (act === "admin_login") {
+          const emailEl = document.getElementById("adminEmailInput");
+          const passEl = document.getElementById("adminPassInput");
+          const emailVal = emailEl ? emailEl.value.trim() : "";
+          const passVal = passEl ? passEl.value : "";
+          fetch("/api/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "admin_login", step: "admin_login", email: emailVal, password: passVal })
+          })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+            .then(function (resObj) {
+              if (resObj.ok && resObj.data && resObj.data.ok) {
+                sessionStorage.setItem("bp_admin_token", resObj.data.adminToken || "active");
+                sessionStorage.setItem("bp_admin_email", emailVal);
+                const gate = document.getElementById("adminLoginGate");
+                const area = document.getElementById("adminProtectedArea");
+                const lbl = document.getElementById("adminSessionLabel");
+                if (gate) gate.style.display = "none";
+                if (area) area.style.display = "grid";
+                if (lbl) lbl.textContent = "Authenticated as " + emailVal;
+                showToast("Galaxy Admin unlocked", false);
+              } else {
+                const st = document.getElementById("adminGateStatus");
+                if (st) st.textContent = (resObj.data && resObj.data.error) || "Invalid Admin ID or Password";
+                showToast("Invalid Admin ID or Password", true);
+              }
+            })
+            .catch(function () {
+              showToast("Admin authentication error", true);
+            });
+        } else if (act === "admin_logout") {
+          sessionStorage.removeItem("bp_admin_token");
+          sessionStorage.removeItem("bp_admin_email");
+          const gate = document.getElementById("adminLoginGate");
+          const area = document.getElementById("adminProtectedArea");
+          const passEl = document.getElementById("adminPassInput");
+          if (passEl) passEl.value = "";
+          if (area) area.style.display = "none";
+          if (gate) gate.style.display = "block";
+          showToast("Galaxy Admin locked", false);
         } else if (act === "admin_cash") {
           sendAction({
             action: "admin_cash",
