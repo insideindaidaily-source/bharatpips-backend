@@ -1072,6 +1072,40 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      if (act === "toggle_user_status") {
+        const bpId = String(body.bpId || "").trim().toUpperCase();
+        const usr = stAny.users.find((u: any) => String(u.bpId).toUpperCase() === bpId);
+        if (usr && usr.bpId !== "BP001") {
+          usr.status = usr.status === "suspended" ? "active" : "suspended";
+          stAny.audits.unshift({ action: "user_status", reason: bpId + " -> " + usr.status });
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, users: stAny.users, audits: stAny.audits }));
+        return;
+      }
+    }
+
+    
+    if (urlPath === "/pytm.jpg" && req.method === "GET") {
+      const candidatePaths = [
+        path.join(process.cwd(), "public", "pytm.jpg"),
+        path.join(process.cwd(), "dist", "public", "pytm.jpg")
+      ];
+      const foundPath = candidatePaths.find((p) => fs.existsSync(p));
+      if (foundPath) {
+        res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-cache" });
+        fs.createReadStream(foundPath).pipe(res);
+        return;
+      }
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "pytm.jpg not found in public/" }));
+      return;
+    }
+
+    
+    const stDb: any = (globalThis as any).__bpState ||= {};
+
+
       
       if (act === "submit_kyc") {
         const usr = getOrCreateBpUser(body.email, body.fullName || body.name);
@@ -1123,45 +1157,13 @@ const server = http.createServer(async (req, res) => {
         res.end(JSON.stringify({ ok: true, users: stDb.users, kycRequests: stDb.kycRequests, audits: stDb.audits }));
         return;
       }
-
-      if (act === "toggle_user_status") {
-        const bpId = String(body.bpId || "").trim().toUpperCase();
-        const usr = stAny.users.find((u: any) => String(u.bpId).toUpperCase() === bpId);
-        if (usr && usr.bpId !== "BP001") {
-          usr.status = usr.status === "suspended" ? "active" : "suspended";
-          stAny.audits.unshift({ action: "user_status", reason: bpId + " -> " + usr.status });
-        }
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, users: stAny.users, audits: stAny.audits }));
-        return;
-      }
-    }
-
-    
-    if (urlPath === "/pytm.jpg" && req.method === "GET") {
-      const candidatePaths = [
-        path.join(process.cwd(), "public", "pytm.jpg"),
-        path.join(process.cwd(), "dist", "public", "pytm.jpg")
-      ];
-      const foundPath = candidatePaths.find((p) => fs.existsSync(p));
-      if (foundPath) {
-        res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-cache" });
-        fs.createReadStream(foundPath).pipe(res);
-        return;
-      }
-      res.writeHead(404, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ ok: false, error: "pytm.jpg not found in public/" }));
-      return;
-    }
-
-    
-    const stDb: any = (globalThis as any).__bpState ||= {};
     if (!Array.isArray(stDb.users)) stDb.users = [];
     if (!Array.isArray(stDb.kycRequests)) stDb.kycRequests = [];
     if (!stDb.otpChallenges || typeof stDb.otpChallenges !== "object") stDb.otpChallenges = {};
 
     function hashPassword(pw: string) {
-      return crypto.createHash("sha256").update(String(pw || "")).digest("hex");
+      const nodeCrypto: any = (eval("require"))("crypto");
+      return nodeCrypto.createHash("sha256").update(String(pw || "")).digest("hex");
     }
 
     async function sendRealEmailOtp(toEmail: string, otpCode: string) {
@@ -1249,7 +1251,7 @@ const server = http.createServer(async (req, res) => {
           }
         }
         const otpCode = String(Math.floor(100000 + Math.random() * 900000));
-        const challengeId = "OTP-" + crypto.randomBytes(6).toString("hex");
+        const challengeId = "OTP-" + (() => { const nodeCrypto: any = (eval("require"))("crypto"); return nodeCrypto.randomBytes(6).toString("hex"); })();
         stDb.otpChallenges[challengeId] = {
           email: emailVal,
           name: nameVal,
