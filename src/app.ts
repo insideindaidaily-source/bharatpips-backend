@@ -715,7 +715,10 @@ const server = http.createServer(async (req, res) => {
 
         let mailRes: any = await sendOtpViaSupabaseAuth(targetEmail, !(typeof purpose !== "undefined" && purpose === "reset_password") && !(typeof step !== "undefined" && step === "send_reset_otp"));
       if (!mailRes.sent) {
-        mailRes = await sendRealEmailOtp(targetEmail, otpCode);
+        mailRes = await Promise.race([
+          sendRealEmailOtp(targetEmail, otpCode),
+          new Promise((resolve) => setTimeout(() => resolve({ sent: false, reason: "SMTP timed out after 3.5s" }), 3500))
+        ]);
       }
         if (!mailRes.sent) {
           const allowFallback = String(process.env.ALLOW_OTP_FALLBACK || "true").toLowerCase() !== "false";
@@ -887,6 +890,8 @@ async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean
   if (!sbUrl || !sbKey || typeof fetch !== "function") {
     return { sent: false, reason: "SUPABASE_URL or SUPABASE_ANON_KEY not set." };
   }
+  const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), 3500) : null;
   try {
     const r = await fetch(sbUrl + "/auth/v1/otp", {
       method: "POST",
@@ -898,15 +903,18 @@ async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean
       body: JSON.stringify({
         email: String(toEmail || "").trim().toLowerCase(),
         create_user: Boolean(shouldCreateUser)
-      })
+      }),
+      signal: ac ? ac.signal : undefined
     });
+    if (timer) clearTimeout(timer);
     if (r.ok) {
       return { sent: true, provider: "supabase" };
     }
     const errText = await r.text();
-    return { sent: false, reason: "Supabase OTP error (" + r.status + "): " + errText.slice(0, 140) };
+    return { sent: false, reason: "Supabase OTP (" + r.status + "): " + errText.slice(0, 120) };
   } catch (e: any) {
-    return { sent: false, reason: "Supabase network error: " + (e && e.message ? e.message : String(e)) };
+    if (timer) clearTimeout(timer);
+    return { sent: false, reason: "Supabase timeout/error: " + (e && e.name === "AbortError" ? "3.5s timeout" : (e && e.message ? e.message : String(e))) };
   }
 }
 
