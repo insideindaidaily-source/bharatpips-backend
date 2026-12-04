@@ -852,45 +852,105 @@ const server = http.createServer(async (req, res) => {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>BharatPips</title>
+  <title>BharatPips — Pro Trading Terminal</title>
   <style>
     :root {
-      --bg: #0B0E11;
-      --surface: #131820;
-      --surface-2: #19202B;
-      --border: #242C38;
+      --bg: #070A0F;
+      --surface: #0E141E;
+      --surface-2: #151E2C;
+      --border: #1F2A3D;
       --text: #F8FAFC;
       --muted: #94A3B8;
       --emerald: #10B981;
       --crimson: #EF4444;
       --amber: #F59E0B;
+      --cyan: #38BDF8;
       --galaxy: #070B1A;
     }
     * { box-sizing: border-box; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+    @keyframes flashUp {
+      0% { background: rgba(16, 185, 129, 0.28); }
+      100% { background: transparent; }
+    }
+    @keyframes flashDown {
+      0% { background: rgba(239, 68, 68, 0.28); }
+      100% { background: transparent; }
+    }
     body {
       margin: 0;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.09), transparent 36%),
+        radial-gradient(circle at 88% 8%, rgba(56, 189, 248, 0.09), transparent 38%),
+        var(--bg);
       color: var(--text);
+      min-height: 100vh;
       -webkit-tap-highlight-color: transparent;
     }
     .header {
       position: sticky;
       top: 0;
-      z-index: 20;
-      background: rgba(11, 14, 17, 0.92);
-      backdrop-filter: blur(10px);
+      z-index: 30;
+      background: rgba(7, 10, 15, 0.88);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
-      padding: 12px 16px;
+      padding: 10px 16px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand img { height: 32px; width: auto; display: block; }
-    .nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; position: relative; }
+    .logo-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #121A26 0%, #192536 100%);
+      border: 1px solid #2C3B52;
+      border-radius: 12px;
+      padding: 6px 12px;
+      color: #F8FAFC;
+      font-weight: 800;
+    }
+    .logo-trigger:hover {
+      border-color: var(--cyan);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.22);
+    }
+    .logo-trigger img { height: 26px; width: auto; display: block; }
+    .logo-menu {
+      display: none;
+      position: absolute;
+      top: 48px;
+      left: 0;
+      z-index: 60;
+      min-width: 220px;
+      background: #0E141E;
+      border: 1px solid #2F4058;
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+      animation: fadeSlideUp 180ms ease;
+    }
+    .logo-menu button {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      margin-bottom: 5px;
+      background: #131C2A;
+    }
+    .logo-menu button:last-child { margin-bottom: 0; }
+    .nav { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     button {
       background: var(--surface-2);
       color: var(--text);
@@ -898,44 +958,85 @@ const server = http.createServer(async (req, res) => {
       border-radius: 10px;
       padding: 9px 13px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
-      transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+      transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
     }
-    button:hover { border-color: #3B82F6; transform: translateY(-1px); }
-    button:active { transform: scale(0.98); }
-    button.primary { background: var(--emerald); color: #04130D; border-color: var(--emerald); }
-    button.danger { background: var(--crimson); color: #FFFFFF; border-color: var(--crimson); }
+    button:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.45);
+    }
+    button:active { transform: scale(0.97); }
+    button.primary {
+      background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+      color: #03150E;
+      border-color: #10B981;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.24);
+    }
+    button.danger {
+      background: linear-gradient(135deg, #EF4444 0%, #DC2626 100%);
+      color: #FFFFFF;
+      border-color: #EF4444;
+      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.24);
+    }
     button.galaxy-btn {
-      background: linear-gradient(135deg, #312E81 0%, #1E1B4B 100%);
-      border-color: #6366F1;
+      background: linear-gradient(135deg, #4338CA 0%, #1E1B4B 100%);
+      border-color: #818CF8;
       color: #EEF2FF;
     }
-    .container { max-width: 1240px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (min-width: 820px) {
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    .kpi-card {
+      background: linear-gradient(180deg, rgba(21, 30, 44, 0.92) 0%, rgba(14, 20, 30, 0.96) 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      animation: fadeSlideUp 280ms ease both;
+      transition: border-color 180ms ease, transform 180ms ease;
+    }
+    .kpi-card:hover { border-color: #334663; transform: translateY(-2px); }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 6px; }
+    .flash-up { animation: flashUp 550ms ease; }
+    .flash-down { animation: flashDown 550ms ease; }
     .grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-    @media (min-width: 900px) {
+    @media (min-width: 960px) {
       .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .container { padding: 20px; }
     }
     .card {
-      background: var(--surface);
+      background: linear-gradient(180deg, rgba(16, 23, 35, 0.95) 0%, rgba(11, 16, 25, 0.98) 100%);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 16px;
       padding: 16px;
       min-width: 0;
+      animation: fadeSlideUp 300ms ease both;
+      transition: border-color 200ms ease;
     }
+    .card:hover { border-color: #2C3E58; }
     .galaxy-card {
-      background: radial-gradient(circle at top right, #1C194A 0%, var(--galaxy) 72%);
-      border: 1px solid #312E81;
-      border-radius: 14px;
+      background: radial-gradient(circle at top right, #231F5E 0%, var(--galaxy) 72%);
+      border: 1px solid #3730A3;
+      border-radius: 16px;
       padding: 16px;
       min-width: 0;
+      animation: fadeSlideUp 300ms ease both;
     }
-    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
-    .card-title { margin: 0; font-size: 16px; font-weight: 700; }
+    .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .card-title { margin: 0; font-size: 16px; font-weight: 800; }
     .num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
     .muted { color: var(--muted); font-size: 13px; }
     .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       padding: 4px 10px;
       border-radius: 999px;
       background: var(--surface-2);
@@ -944,9 +1045,17 @@ const server = http.createServer(async (req, res) => {
       font-weight: 700;
       white-space: nowrap;
     }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      display: inline-block;
+      animation: pulseDot 1.6s infinite;
+    }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
     input, select {
-      background: var(--bg);
+      background: #080C12;
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -955,36 +1064,90 @@ const server = http.createServer(async (req, res) => {
       min-width: 0;
       flex: 1 1 120px;
     }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16);
+    }
     .table-wrap { width: 100%; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-    th { color: var(--muted); font-weight: 600; }
+    th { color: var(--muted); font-weight: 700; }
     .toast {
       display: none;
       padding: 11px 14px;
       border-radius: 12px;
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 700;
       background: var(--surface-2);
       border: 1px solid var(--emerald);
+      animation: fadeSlideUp 200ms ease;
+    }
+    .comp-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid #243349;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      line-height: 1.55;
     }
   </style>
 </head>
 <body>
   <header class="header">
     <div class="brand">
-      <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
-      <span id="modeLabel" class="badge">TRADER TERMINAL</span>
+      <button type="button" class="logo-trigger" onclick="toggleLogoMenu()">
+        <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
+        <span>BharatPips &#9662;</span>
+      </button>
+      <div id="logoMenu" class="logo-menu">
+        <button type="button" onclick="selectMenu('dashboard')"><span>Dashboard</span><span>Overview</span></button>
+        <button type="button" onclick="selectMenu('trade')"><span>Chart &amp; Trade</span><span>BTCUSD</span></button>
+        <button type="button" onclick="selectMenu('competition')"><span>Competition</span><span>Cup &amp; Rules</span></button>
+        <button type="button" onclick="selectMenu('wallet')"><span>Wallet &amp; OTP</span><span>BPC &amp; Auth</span></button>
+        <button type="button" onclick="selectMenu('settings')"><span>Settings</span><span>Alerts &amp; Help</span></button>
+        <button type="button" class="galaxy-btn" onclick="selectMenu('admin')"><span>Galaxy Admin</span><span>Risk &amp; UTR</span></button>
+      </div>
+      <span id="modeLabel" class="badge"><span class="live-dot"></span>DASHBOARD</span>
       <span id="notifBadge" class="badge">0 Unread</span>
     </div>
     <nav class="nav">
-      <button onclick="setView('trader')">Trader</button>
-      <button class="galaxy-btn" onclick="setView('admin')">Galaxy Admin</button>
+      <button type="button" onclick="selectMenu('dashboard')">Dashboard</button>
+      <button type="button" onclick="selectMenu('trade')">Chart</button>
+      <button type="button" onclick="selectMenu('competition')">Competition</button>
+      <button type="button" class="galaxy-btn" onclick="selectMenu('admin')">Galaxy Admin</button>
     </nav>
   </header>
 
   <main class="container">
     <div id="toast" class="toast"></div>
+
+    <div id="kpiBar" class="kpi-grid">
+      <div class="kpi-card">
+        <div class="muted">BPC Wallet Balance</div>
+        <div id="kpiWallet" class="kpi-val num">2,500 BPC</div>
+      </div>
+      <div class="kpi-card">
+        <div class="muted">Competition Equity</div>
+        <div id="kpiEquity" class="kpi-val num">$100,000</div>
+      </div>
+      <div id="kpiBtcCard" class="kpi-card">
+        <div class="muted">BTCUSD Live Price</div>
+        <div id="kpiBtc" class="kpi-val num" style="color:#10B981;">$95,000</div>
+      </div>
+      <div class="kpi-card">
+        <div class="muted">Open Positions</div>
+        <div id="kpiPos" class="kpi-val num">0</div>
+      </div>
+    </div>
+
+    <div id="appTabs" class="controls" style="margin-bottom:0;">
+      <button type="button" class="primary" onclick="selectMenu('dashboard')">All Modules</button>
+      <button type="button" onclick="selectMenu('trade')">Chart &amp; Trade</button>
+      <button type="button" onclick="selectMenu('competition')">Competition</button>
+      <button type="button" onclick="selectMenu('wallet')">Wallet &amp; OTP</button>
+      <button type="button" onclick="selectMenu('settings')">Tickets &amp; Alerts</button>
+    </div>
 
     <section id="traderSection" class="grid">
       <div class="card">
@@ -994,23 +1157,24 @@ const server = http.createServer(async (req, res) => {
         </div>
         <div class="controls">
           <input id="authTarget" type="text" placeholder="Phone (+91...) or email" />
-          <button class="primary" onclick="requestOtp()">Send OTP</button>
+          <button type="button" class="primary" onclick="requestOtp()">Send OTP</button>
           <input id="authOtp" type="text" placeholder="Enter OTP" />
-          <button class="primary" onclick="verifyOtp()">Verify OTP</button>
+          <button type="button" class="primary" onclick="verifyOtp()">Verify OTP</button>
         </div>
         <div id="authStatus" class="muted" style="margin-top:8px;">Ready for OTP sign-in via /api/auth.</div>
       </div>
+
       <div class="card">
         <div class="card-head">
           <h2 class="card-title">BPC Wallet &amp; UTR Topup</h2>
-          <span id="balBadge" class="badge num">0 BPC</span>
+          <span id="balBadge" class="badge num">2500 BPC</span>
         </div>
         <p class="muted">Enter UTR &amp; amount (optional coupon: <b>BHARAT20</b>).</p>
         <div class="controls">
           <input id="topAmt" type="number" value="1000" min="1" placeholder="Amount (BPC)" />
           <input id="topUtr" type="text" placeholder="UTR Reference" />
           <input id="topCpn" type="text" placeholder="Coupon code" />
-          <button class="primary" onclick="submitTopup()">Add Funds</button>
+          <button type="button" class="primary" onclick="submitTopup()">Add Funds</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -1025,22 +1189,23 @@ const server = http.createServer(async (req, res) => {
           <h2 class="card-title">Competition &amp; Trading Account</h2>
           <span id="compStatusBadge" class="badge">UPCOMING</span>
         </div>
-        <div id="compSummary" class="muted" style="margin-bottom:10px;"></div>
+        <div id="compSummary" class="comp-box muted"></div>
         <div class="controls">
-          <button class="primary" onclick="sendAction({ action: 'join_competition' })">Join Competition</button>
+          <button type="button" class="primary" onclick="sendAction({ action: 'join_competition' })">Join Competition</button>
+          <button type="button" onclick="simulateLiveTick()">Pulse Live Tick</button>
         </div>
         <div id="accountSummary" class="muted"></div>
       </div>
 
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">BTCUSD Execution &amp; Rules</h2>
-          <span id="btcBadge" class="badge num">$95,000</span>
+          <h2 class="card-title">BTCUSD Execution &amp; Live Chart</h2>
+          <span id="btcBadge" class="badge num" style="color:#10B981;">$95,000</span>
         </div>
         <div class="controls">
-          <button onclick="sendAction({ action: 'move_price', delta: 1500 })">+$1,500</button>
-          <button onclick="sendAction({ action: 'move_price', delta: -1500 })">-$1,500</button>
-          <button onclick="sendAction({ action: 'move_price', delta: -4500 })">-$4,500</button>
+          <button type="button" onclick="sendAction({ action: 'move_price', delta: 1500 })">+$1,500</button>
+          <button type="button" onclick="sendAction({ action: 'move_price', delta: -1500 })">-$1,500</button>
+          <button type="button" onclick="sendAction({ action: 'move_price', delta: -4500 })">-$4,500</button>
         </div>
         <div class="controls">
           <select id="levSelect">
@@ -1050,8 +1215,11 @@ const server = http.createServer(async (req, res) => {
             <option value="100">1:100</option>
           </select>
           <input id="qtyInput" type="number" value="1" min="1" step="1" placeholder="Qty" />
-          <button class="primary" onclick="openTrade('buy')">BUY</button>
-          <button class="danger" onclick="openTrade('sell')">SELL</button>
+          <button type="button" class="primary" onclick="openTrade('buy')">BUY</button>
+          <button type="button" class="danger" onclick="openTrade('sell')">SELL</button>
+        </div>
+        <div style="margin-bottom:12px;">
+          <canvas id="btcChart" height="170" style="width:100%;background:#06090E;border:1px solid #1E293B;border-radius:12px;display:block;"></canvas>
         </div>
         <div class="table-wrap">
           <table>
@@ -1059,15 +1227,12 @@ const server = http.createServer(async (req, res) => {
             <tbody id="posRows"></tbody>
           </table>
         </div>
-        <div style="margin-top:12px;">
-          <canvas id="btcChart" height="120" style="width:100%;background:#070A0D;border:1px solid #1E2630;border-radius:8px;"></canvas>
-        </div>
       </div>
 
       <div class="card">
         <div class="card-head">
           <h2 class="card-title">Leaderboard</h2>
-          <span class="badge">LIVE</span>
+          <span class="badge"><span class="live-dot"></span>LIVE</span>
         </div>
         <div class="table-wrap">
           <table>
@@ -1085,7 +1250,7 @@ const server = http.createServer(async (req, res) => {
         <div class="controls">
           <input id="tktSubj" type="text" placeholder="Subject" />
           <input id="tktMsg" type="text" placeholder="Describe issue..." />
-          <button class="primary" onclick="createTicket()">Raise Ticket</button>
+          <button type="button" class="primary" onclick="createTicket()">Raise Ticket</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -1131,8 +1296,8 @@ const server = http.createServer(async (req, res) => {
         <div class="controls">
           <input id="cashAmt" type="number" value="500" min="1" placeholder="BPC Amount" />
           <input id="cashReason" type="text" value="Manual BPC adjustment" placeholder="Mandatory reason" />
-          <button class="primary" onclick="cashMove('in')">Cash In</button>
-          <button class="danger" onclick="cashMove('out')">Cash Out</button>
+          <button type="button" class="primary" onclick="cashMove('in')">Cash In</button>
+          <button type="button" class="danger" onclick="cashMove('out')">Cash Out</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -1172,35 +1337,124 @@ const server = http.createServer(async (req, res) => {
 
   <script>
     let authChallengeId = "";
-    const priceHistory = [95000];
+    let lastPrice = 95000;
+    let currentState = null;
+    const priceHistory = [94450, 94720, 94580, 94910, 95140, 94980, 95220, 95090, 95310, 95000];
+
+    const fallbackState = {
+      btcPrice: 95000,
+      unreadNotifications: 1,
+      wallet: {
+        balanceBpc: 2500,
+        ledger: [
+          { type: "topup_credit", direction: "credit", amount: 2500, balanceAfter: 2500, note: "Starting BPC wallet balance" }
+        ]
+      },
+      competition: {
+        name: "BharatPips BTC Pro Cup",
+        entryPrice: 500,
+        startingBalance: 100000,
+        status: "upcoming",
+        rules: { dailyDdPct: 5, maxDdPct: 10, profitTargetPct: 10, durationDays: 7 }
+      },
+      tradingAccount: null,
+      positions: [],
+      leaderboard: [
+        { rank: 1, displayName: "Aarav FX", pnlPct: 4.5, maxDrawdownPctUsed: 1.1, state: "active" }
+      ],
+      tickets: [],
+      notifications: [
+        { id: "notif_init", title: "Welcome to BharatPips", body: "Your BPC wallet and trading terminal are ready.", read: false }
+      ],
+      topupRequests: [],
+      audits: [],
+      fraudFlags: []
+    };
 
     function showToast(msg, isError) {
       const el = document.getElementById("toast");
+      if (!el) return;
       el.style.display = "block";
       el.style.borderColor = isError ? "#EF4444" : "#10B981";
       el.textContent = msg;
     }
 
-    function setView(view) {
-      const isAdmin = view === "admin";
-      document.getElementById("traderSection").style.display = isAdmin ? "none" : "grid";
-      document.getElementById("adminSection").style.display = isAdmin ? "grid" : "none";
-      document.getElementById("modeLabel").textContent = isAdmin ? "GALAXY ADMIN" : "TRADER TERMINAL";
+    function toggleLogoMenu() {
+      const m = document.getElementById("logoMenu");
+      if (!m) return;
+      const open = m.style.display === "block";
+      m.style.display = open ? "none" : "block";
+    }
+
+    document.addEventListener("click", (e) => {
+      const m = document.getElementById("logoMenu");
+      const brand = document.querySelector(".brand");
+      if (m && brand && !brand.contains(e.target)) {
+        m.style.display = "none";
+      }
+    });
+
+    function selectMenu(section) {
+      const m = document.getElementById("logoMenu");
+      if (m) m.style.display = "none";
+      const traderSec = document.getElementById("traderSection");
+      const adminSec = document.getElementById("adminSection");
+      const cards = Array.from(document.querySelectorAll("#traderSection > .card"));
+      const modeEl = document.getElementById("modeLabel");
+
+      if (section === "admin") {
+        if (traderSec) traderSec.style.display = "none";
+        if (adminSec) adminSec.style.display = "grid";
+        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>GALAXY ADMIN';
+        return;
+      }
+
+      if (traderSec) traderSec.style.display = "grid";
+      if (adminSec) adminSec.style.display = "none";
+
+      if (section === "dashboard") {
+        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>DASHBOARD';
+        cards.forEach(c => c.style.display = "");
+      } else if (section === "trade") {
+        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>CHART &amp; TRADE';
+        cards.forEach((c, i) => c.style.display = (i === 3 || i === 4) ? "" : "none");
+      } else if (section === "competition") {
+        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>COMPETITION';
+        cards.forEach((c, i) => c.style.display = (i === 2 || i === 4) ? "" : "none");
+      } else if (section === "wallet") {
+        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>WALLET &amp; OTP';
+        cards.forEach((c, i) => c.style.display = (i === 0 || i === 1) ? "" : "none");
+      } else if (section === "settings") {
+        if (modeEl) modeEl.innerHTML = '<span class="live-dot"></span>SETTINGS &amp; ALERTS';
+        cards.forEach((c, i) => c.style.display = (i === 0 || i === 5 || i === 6) ? "" : "none");
+      }
+      setTimeout(() => drawBtcChart((currentState && currentState.btcPrice) || lastPrice), 40);
+    }
+
+    function simulateLiveTick() {
+      const base = (currentState && Number(currentState.btcPrice)) || lastPrice || 95000;
+      const swing = Math.round((Math.random() - 0.48) * 650);
+      drawBtcChart(base + swing);
+      showToast("Simulated live tick: $" + (base + swing).toLocaleString(), false);
     }
 
     async function sendAction(payload) {
-      const res = await fetch("/api/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!data.ok && data.error) {
-        showToast(data.error, true);
-      } else if (payload.action) {
-        showToast("Updated: " + payload.action, false);
+      try {
+        const res = await fetch("/api/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || (!data.ok && data.error)) {
+          showToast(data.error || "Action failed", true);
+        } else if (payload.action) {
+          showToast("Updated: " + payload.action, false);
+        }
+        if (data.state) render(data.state);
+      } catch (err) {
+        showToast("Network error while sending action", true);
       }
-      if (data.state) render(data.state);
     }
 
     function submitTopup() {
@@ -1240,38 +1494,46 @@ const server = http.createServer(async (req, res) => {
 
     async function requestOtp() {
       const target = document.getElementById("authTarget").value.trim();
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "request_otp", channel: "sms", target })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        showToast(data.error || "OTP request failed", true);
-        return;
+      try {
+        const res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "request_otp", channel: "sms", target })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          showToast(data.error || "OTP request failed", true);
+          return;
+        }
+        authChallengeId = data.challengeId || data.id || "";
+        document.getElementById("authStatus").textContent =
+          "OTP sent" + (data.devCode ? " (dev code: " + data.devCode + ")" : "") +
+          (authChallengeId ? " • challenge: " + authChallengeId : "");
+        showToast("OTP requested", false);
+      } catch (err) {
+        showToast("OTP request network error", true);
       }
-      authChallengeId = data.challengeId || data.id || "";
-      document.getElementById("authStatus").textContent =
-        "OTP sent" + (data.devCode ? " (dev code: " + data.devCode + ")" : "") +
-        (authChallengeId ? " • challenge: " + authChallengeId : "");
-      showToast("OTP requested", false);
     }
 
     async function verifyOtp() {
       const code = document.getElementById("authOtp").value.trim();
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "verify_otp", challengeId: authChallengeId, code })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        showToast(data.error || "OTP verify failed", true);
-        return;
+      try {
+        const res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "verify_otp", challengeId: authChallengeId, code })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          showToast(data.error || "OTP verify failed", true);
+          return;
+        }
+        document.getElementById("authBadge").textContent = "VERIFIED";
+        document.getElementById("authStatus").textContent = "Signed in (" + (data.role || "trader") + ")";
+        showToast("OTP verified", false);
+      } catch (err) {
+        showToast("OTP verify network error", true);
       }
-      document.getElementById("authBadge").textContent = "VERIFIED";
-      document.getElementById("authStatus").textContent = "Signed in (" + (data.role || "trader") + ")";
-      showToast("OTP verified", false);
     }
 
     function drawBtcChart(price) {
@@ -1280,109 +1542,188 @@ const server = http.createServer(async (req, res) => {
       const p = Number(price || 95000);
       if (priceHistory[priceHistory.length - 1] !== p) {
         priceHistory.push(p);
-        if (priceHistory.length > 30) priceHistory.shift();
+        if (priceHistory.length > 36) priceHistory.shift();
       }
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
-      const w = canvas.width = canvas.clientWidth || 400;
-      const h = canvas.height = 120;
+      const rect = canvas.getBoundingClientRect();
+      const w = canvas.width = Math.max(320, Math.floor(rect.width || canvas.clientWidth || 520));
+      const h = canvas.height = 170;
+
       ctx.clearRect(0, 0, w, h);
-      const minP = Math.min(...priceHistory) - 250;
-      const maxP = Math.max(...priceHistory) + 250;
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.12)";
+      ctx.lineWidth = 1;
+      for (let g = 1; g <= 3; g++) {
+        const gy = Math.floor((h * g) / 4);
+        ctx.beginPath();
+        ctx.moveTo(10, gy);
+        ctx.lineTo(w - 10, gy);
+        ctx.stroke();
+      }
+
+      const minP = Math.min(...priceHistory) - 200;
+      const maxP = Math.max(...priceHistory) + 200;
       const span = Math.max(1, maxP - minP);
-      ctx.strokeStyle = "#10B981";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      priceHistory.forEach((val, i) => {
-        const x = priceHistory.length === 1 ? w / 2 : (i / (priceHistory.length - 1)) * (w - 24) + 12;
-        const y = h - 16 - ((val - minP) / span) * (h - 32);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      const isUp = priceHistory.length < 2 || priceHistory[priceHistory.length - 1] >= priceHistory[priceHistory.length - 2];
+      const strokeColor = isUp ? "#10B981" : "#EF4444";
+
+      const pts = priceHistory.map((val, i) => {
+        const x = priceHistory.length === 1 ? w / 2 : (i / (priceHistory.length - 1)) * (w - 32) + 16;
+        const y = h - 22 - ((val - minP) / span) * (h - 46);
+        return { x, y, val };
       });
+
+      const grad = ctx.createLinearGradient(0, 20, 0, h);
+      grad.addColorStop(0, isUp ? "rgba(16, 185, 129, 0.28)" : "rgba(239, 68, 68, 0.28)");
+      grad.addColorStop(1, "rgba(6, 9, 14, 0.0)");
+
+      ctx.beginPath();
+      pts.forEach((pt, i) => {
+        if (i === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      });
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
-      ctx.fillStyle = "#9CA3AF";
-      ctx.font = "11px monospace";
-      ctx.fillText("BTCUSD $" + p.toLocaleString() + " (" + priceHistory.length + " pts)", 12, 16);
+
+      ctx.lineTo(pts[pts.length - 1].x, h - 12);
+      ctx.lineTo(pts[0].x, h - 12);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      const lastPt = pts[pts.length - 1];
+      ctx.beginPath();
+      ctx.arc(lastPt.x, lastPt.y, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = strokeColor;
+      ctx.fill();
+
+      ctx.fillStyle = "#E2E8F0";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText("BTCUSD $" + p.toLocaleString() + " • " + priceHistory.length + " ticks", 14, 18);
     }
 
     function render(s) {
-      drawBtcChart(s.btcPrice);
-      document.getElementById("balBadge").textContent = s.wallet.balanceBpc + " BPC";
-      document.getElementById("btcBadge").textContent = "$" + Number(s.btcPrice).toLocaleString();
-      document.getElementById("compStatusBadge").textContent = String(s.competition.status || "").toUpperCase();
-      document.getElementById("notifBadge").textContent = (s.unreadNotifications || 0) + " Unread";
+      const state = s || fallbackState;
+      currentState = state;
+      const btc = Number(state.btcPrice || 95000);
+      const btcCard = document.getElementById("kpiBtcCard");
+      if (btcCard && btc !== lastPrice) {
+        btcCard.classList.remove("flash-up", "flash-down");
+        void btcCard.offsetWidth;
+        btcCard.classList.add(btc >= lastPrice ? "flash-up" : "flash-down");
+      }
+      lastPrice = btc;
 
-      document.getElementById("ledgerRows").innerHTML = s.wallet.ledger.map(e =>
+      drawBtcChart(btc);
+
+      const walletBal = (state.wallet && state.wallet.balanceBpc != null) ? state.wallet.balanceBpc : 0;
+      const equityText = state.tradingAccount ? ("$" + Number(state.tradingAccount.equity).toLocaleString()) : "$100,000";
+      const openCount = String((state.positions || []).filter(p => p.status === "open").length);
+
+      if (document.getElementById("kpiWallet")) document.getElementById("kpiWallet").textContent = walletBal + " BPC";
+      if (document.getElementById("kpiEquity")) document.getElementById("kpiEquity").textContent = equityText;
+      if (document.getElementById("kpiBtc")) document.getElementById("kpiBtc").textContent = "$" + btc.toLocaleString();
+      if (document.getElementById("kpiPos")) document.getElementById("kpiPos").textContent = openCount;
+
+      if (document.getElementById("balBadge")) document.getElementById("balBadge").textContent = walletBal + " BPC";
+      if (document.getElementById("btcBadge")) document.getElementById("btcBadge").textContent = "$" + btc.toLocaleString();
+      if (document.getElementById("compStatusBadge")) {
+        document.getElementById("compStatusBadge").textContent = String((state.competition && state.competition.status) || "UPCOMING").toUpperCase();
+      }
+      if (document.getElementById("notifBadge")) {
+        document.getElementById("notifBadge").textContent = (state.unreadNotifications || 0) + " Unread";
+      }
+
+      const ledger = (state.wallet && state.wallet.ledger) || [];
+      document.getElementById("ledgerRows").innerHTML = ledger.map(e =>
         "<tr><td>" + e.type + "</td><td>" + e.direction + "</td><td class='num'>" + e.amount + "</td><td class='num'>" + e.balanceAfter + "</td><td class='muted'>" + (e.note || "") + "</td></tr>"
-      ).join("");
+      ).join("") || "<tr><td colspan='5' class='muted'>No wallet entries yet</td></tr>";
 
+      const comp = state.competition || fallbackState.competition;
+      const rules = comp.rules || {};
       document.getElementById("compSummary").innerHTML =
-        "<b>" + s.competition.name + "</b> — Entry: <span class='num'>" + s.competition.entryPrice +
-        " BPC</span> • Start Capital: <span class='num'>" + s.competition.startingBalance +
-        "</span> • Daily DD: " + s.competition.rules.dailyDdPct + "% • Max DD: " + s.competition.rules.maxDdPct + "%";
+        "<div><b>" + (comp.name || "BharatPips BTC Pro Cup") + "</b></div>" +
+        "<div style='margin-top:4px;'>Entry: <span class='num'><b>" + (comp.entryPrice ?? 500) + " BPC</b></span> • Start Capital: <span class='num'><b>$" + Number(comp.startingBalance ?? 100000).toLocaleString() + "</b></span></div>" +
+        "<div style='margin-top:4px;'>Daily DD: <b>" + (rules.dailyDdPct ?? 5) + "%</b> • Max DD: <b>" + (rules.maxDdPct ?? 10) + "%</b> • Target: <b>" + (rules.profitTargetPct ?? 10) + "%</b></div>";
 
-      document.getElementById("accountSummary").innerHTML = s.tradingAccount
-        ? "<span class='badge'>" + String(s.tradingAccount.state).toUpperCase() + "</span> " +
-          "<span class='num'>Equity: " + s.tradingAccount.equity + "</span> • " +
-          "<span class='num'>Balance: " + s.tradingAccount.balance + "</span>" +
-          (s.tradingAccount.warning80Sent ? " <span style='color:#F59E0B;font-weight:700;'>80% DD Warning</span>" : "") +
-          (s.tradingAccount.breachReason ? "<div style='color:#EF4444;margin-top:6px;'>" + s.tradingAccount.breachReason + "</div>" : "")
-        : "No active competition account yet.";
+      document.getElementById("accountSummary").innerHTML = state.tradingAccount
+        ? "<span class='badge'>" + String(state.tradingAccount.state).toUpperCase() + "</span> " +
+          "<span class='num'>Equity: " + state.tradingAccount.equity + "</span> • " +
+          "<span class='num'>Balance: " + state.tradingAccount.balance + "</span>" +
+          (state.tradingAccount.warning80Sent ? " <span style='color:#F59E0B;font-weight:700;'>80% DD Warning</span>" : "") +
+          (state.tradingAccount.breachReason ? "<div style='color:#EF4444;margin-top:6px;'>" + state.tradingAccount.breachReason + "</div>" : "")
+        : "Click <b>Join Competition</b> to activate your tournament trading account.";
 
-      document.getElementById("posRows").innerHTML = s.positions.map(p =>
-        "<tr><td class='num'>" + p.id + "</td><td>" + p.side.toUpperCase() + "</td><td class='num'>1:" + p.leverage +
+      const positions = state.positions || [];
+      document.getElementById("posRows").innerHTML = positions.map(p =>
+        "<tr><td class='num'>" + p.id + "</td><td>" + String(p.side || "").toUpperCase() + "</td><td class='num'>1:" + p.leverage +
         "</td><td class='num'>" + p.entryPrice + "</td><td class='num'>" + (p.pnl ?? "open") +
         "</td><td>" + (p.status === "open"
-          ? "<button onclick=\"sendAction({action:'close_trade',tradeId:'" + p.id + "'})\">Close</button>"
+          ? "<button type='button' onclick=\"sendAction({action:'close_trade',tradeId:'" + p.id + "'})\">Close</button>"
           : p.status) + "</td></tr>"
-      ).join("");
+      ).join("") || "<tr><td colspan='6' class='muted'>No open or closed trades yet</td></tr>";
 
-      document.getElementById("lbRows").innerHTML = s.leaderboard.map(r =>
+      const lb = state.leaderboard || [];
+      document.getElementById("lbRows").innerHTML = lb.map(r =>
         "<tr><td class='num'>#" + r.rank + "</td><td>" + r.displayName +
         "</td><td class='num'>" + Number(r.pnlPct).toFixed(2) + "%</td><td class='num'>" +
         Number(r.maxDrawdownPctUsed).toFixed(2) + "%</td><td>" + r.state + "</td></tr>"
       ).join("");
 
-      document.getElementById("ticketRows").innerHTML = s.tickets.map(t =>
+      const tickets = state.tickets || [];
+      document.getElementById("ticketRows").innerHTML = tickets.map(t =>
         "<tr><td class='num'>" + t.id + "</td><td>" + t.subject + "</td><td>" + t.status + "</td><td class='muted'>" + (t.adminNote || "") + "</td></tr>"
-      ).join("");
+      ).join("") || "<tr><td colspan='4' class='muted'>No support tickets yet</td></tr>";
 
-      document.getElementById("notifRows").innerHTML = s.notifications.map(n =>
+      const notifs = state.notifications || [];
+      document.getElementById("notifRows").innerHTML = notifs.map(n =>
         "<tr><td><b>" + n.title + "</b></td><td class='muted'>" + n.body + "</td><td>" +
-        (n.read ? "Read" : "<button onclick=\"sendAction({action:'mark_notif_read',notificationId:'" + n.id + "'})\">Mark Read</button>") +
+        (n.read ? "Read" : "<button type='button' onclick=\"sendAction({action:'mark_notif_read',notificationId:'" + n.id + "'})\">Mark Read</button>") +
         "</td></tr>"
       ).join("");
 
-      document.getElementById("adminTopupRows").innerHTML = s.topupRequests.map(t =>
+      const topups = state.topupRequests || [];
+      document.getElementById("adminTopupRows").innerHTML = topups.map(t =>
         "<tr><td class='num'>" + t.id + "</td><td class='num'>" + t.utr +
         "</td><td class='num'>" + t.claimedAmount + "</td><td>" + (t.duplicateFlag ? "YES" : "No") +
         "</td><td>" + t.status + "</td><td>" + (t.status === "pending"
-          ? "<button class='primary' onclick=\"sendAction({action:'approve_topup',requestId:'" + t.id + "'})\">Approve</button> " +
-            "<button class='danger' onclick=\"sendAction({action:'reject_topup',requestId:'" + t.id + "'})\">Reject</button>"
+          ? "<button type='button' class='primary' onclick=\"sendAction({action:'approve_topup',requestId:'" + t.id + "'})\">Approve</button> " +
+            "<button type='button' class='danger' onclick=\"sendAction({action:'reject_topup',requestId:'" + t.id + "'})\">Reject</button>"
           : "-") + "</td></tr>"
-      ).join("");
+      ).join("") || "<tr><td colspan='6' class='muted'>No topup requests</td></tr>";
 
-      document.getElementById("auditRows").innerHTML = s.audits.map(a =>
+      const audits = state.audits || [];
+      document.getElementById("auditRows").innerHTML = audits.map(a =>
         "<tr><td>" + a.action + "</td><td class='muted'>" + a.reason + "</td></tr>"
-      ).join("");
+      ).join("") || "<tr><td colspan='2' class='muted'>No audit logs</td></tr>";
 
-      document.getElementById("fraudRows").innerHTML = s.fraudFlags.map(f =>
+      const fraud = state.fraudFlags || [];
+      document.getElementById("fraudRows").innerHTML = fraud.map(f =>
         "<tr><td>" + f.category + "</td><td>" + f.severity + "</td><td class='muted'>" + f.detail +
         "</td><td>" + f.status + "</td><td>" + (f.status === "open"
-          ? "<button class='primary' onclick=\"sendAction({action:'resolve_fraud_flag',flagId:'" + f.id + "',status:'cleared',note:'Cleared'})\">Clear</button> " +
-            "<button class='danger' onclick=\"sendAction({action:'resolve_fraud_flag',flagId:'" + f.id + "',status:'confirmed_fraud',note:'Fraud'})\">Flag Fraud</button>"
+          ? "<button type='button' class='primary' onclick=\"sendAction({action:'resolve_fraud_flag',flagId:'" + f.id + "',status:'cleared',note:'Cleared'})\">Clear</button> " +
+            "<button type='button' class='danger' onclick=\"sendAction({action:'resolve_fraud_flag',flagId:'" + f.id + "',status:'confirmed_fraud',note:'Fraud'})\">Flag Fraud</button>"
           : "-") + "</td></tr>"
-      ).join("");
+      ).join("") || "<tr><td colspan='5' class='muted'>No fraud flags</td></tr>";
 
-      document.getElementById("adminTicketRows").innerHTML = s.tickets.map(t =>
+      document.getElementById("adminTicketRows").innerHTML = tickets.map(t =>
         "<tr><td class='num'>" + t.id + "</td><td>" + t.subject + "</td><td>" + t.status + "</td><td>" +
         (t.status !== "resolved"
-          ? "<button class='primary' onclick=\"sendAction({action:'resolve_ticket',ticketId:'" + t.id + "',adminNote:'Verified & resolved'})\">Resolve</button>"
+          ? "<button type='button' class='primary' onclick=\"sendAction({action:'resolve_ticket',ticketId:'" + t.id + "',adminNote:'Verified & resolved'})\">Resolve</button>"
           : "-") + "</td></tr>"
-      ).join("");
+      ).join("") || "<tr><td colspan='4' class='muted'>No admin tickets</td></tr>";
     }
 
-    fetch("/api/state").then(r => r.json()).then(render);
+    render(fallbackState);
+    fetch("/api/state")
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.ok) render(data);
+        else if (data && data.wallet) render(data);
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>`;
