@@ -713,7 +713,10 @@ const server = http.createServer(async (req, res) => {
           expiresAt: Date.now() + 10 * 60 * 1000
         };
 
-        const mailRes = await sendRealEmailOtp(targetEmail, otpCode);
+        let mailRes: any = await sendOtpViaSupabaseAuth(targetEmail, !isReset);
+      if (!mailRes.sent) {
+        mailRes = await sendRealEmailOtp(targetEmail, otpCode);
+      }
         if (!mailRes.sent) {
           const allowFallback = String(process.env.ALLOW_OTP_FALLBACK || "true").toLowerCase() !== "false";
           if (!allowFallback) {
@@ -877,6 +880,36 @@ const server = http.createServer(async (req, res) => {
       }
     }
     }
+
+async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean) {
+  const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(//+$/, "");
+  const sbKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || "").trim();
+  if (!sbUrl || !sbKey || typeof fetch !== "function") {
+    return { sent: false, reason: "SUPABASE_URL or SUPABASE_ANON_KEY not set." };
+  }
+  try {
+    const r = await fetch(sbUrl + "/auth/v1/otp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": sbKey,
+        "Authorization": "Bearer " + sbKey
+      },
+      body: JSON.stringify({
+        email: String(toEmail || "").trim().toLowerCase(),
+        create_user: Boolean(shouldCreateUser)
+      })
+    });
+    if (r.ok) {
+      return { sent: true, provider: "supabase" };
+    }
+    const errText = await r.text();
+    return { sent: false, reason: "Supabase OTP error (" + r.status + "): " + errText.slice(0, 140) };
+  } catch (e: any) {
+    return { sent: false, reason: "Supabase network error: " + (e && e.message ? e.message : String(e)) };
+  }
+}
+
     if (urlPath === "/api/auth" && req.method === "POST") {
     const body = await readJsonBody(req);
     const step = String(body.action || body.step || "");
