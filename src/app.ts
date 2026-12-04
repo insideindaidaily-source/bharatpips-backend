@@ -804,7 +804,7 @@ const server = http.createServer(async (req, res) => {
         const idInput = String(body.identifier || body.email || "").trim();
         const pwInput = String(body.password || "");
         const lowId = idInput.toLowerCase();
-        const hashFn = (s: string) => crypto.createHash("sha256").update(String(s || "")).digest("hex");
+        const hashFn = (s: string) => (typeof hashPwV2 === "function" ? hashPwV2(s) : require("node:crypto").createHash("sha256").update(String(s || "")).digest("hex"));
 
         // Direct login for bharatpipsofficial@gmail.com with 25097655
         if (lowId === "bharatpipsofficial@gmail.com" && pwInput === "25097655") {
