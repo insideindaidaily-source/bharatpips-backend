@@ -618,7 +618,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (urlPath === "/api/state" && req.method === "GET") {
-    const stAny = state as any;
+    const stAny: any = (globalThis as any).__bpState || {};
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
       ok: true,
