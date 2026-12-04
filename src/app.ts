@@ -1248,7 +1248,7 @@ const server = http.createServer(async (req, res) => {
         <section id="view-trade" class="screen-view">
           <div class="card">
             <div class="card-head">
-              <h2 class="card-title">BTCUSD Live Chart &amp; Execution</h2>
+              <h2 class="card-title">Live Multi-Pair Candlestick Chart &amp; Execution</h2>
               <span id="btcBadge" class="badge num" style="color:#10B981;">$95,000</span>
             </div>
             <div class="controls">
@@ -1258,7 +1258,24 @@ const server = http.createServer(async (req, res) => {
               <button type="button" class="act-btn primary" data-act="pulse_tick">Pulse Live Tick</button>
             </div>
             <div style="margin-bottom:12px;">
-              <canvas id="btcChart" height="220" style="width:100%;height:220px;background:#06090E;border:1px solid #1E293B;border-radius:12px;display:block;"></canvas>
+              <div class="controls" style="margin-bottom:10px;">
+                <select id="pairSelect">
+                  <option value="BTCUSDT" selected>BTC / USD (Bitcoin)</option>
+                  <option value="ETHUSDT">ETH / USD (Ethereum)</option>
+                  <option value="SOLUSDT">SOL / USD (Solana)</option>
+                  <option value="BNBUSDT">BNB / USD (BNB)</option>
+                  <option value="XRPUSDT">XRP / USD (Ripple)</option>
+                </select>
+                <select id="tfSelect">
+                  <option value="1m" selected>1m Candle</option>
+                  <option value="5m">5m Candle</option>
+                  <option value="15m">15m Candle</option>
+                  <option value="1h">1h Candle</option>
+                  <option value="4h">4h Candle</option>
+                </select>
+                <span id="feedSourceBadge" class="badge">FEED: CONNECTING...</span>
+              </div>
+              <canvas id="btcChart" height="270" style="width:100%;height:270px;background:#06090E;border:1px solid #1E293B;border-radius:12px;display:block;"></canvas>
             </div>
             <div class="controls">
               <select id="levSelect">
@@ -1612,7 +1629,7 @@ const server = http.createServer(async (req, res) => {
           const res = await fetch("/api/auth", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "request_otp", channel: "sms", target: target })
+            body: JSON.stringify({ step: 'request_otp', action: 'request_otp', channel: target.includes('@') ? 'email' : 'sms', target: target, identifier: target })
           });
           const data = await res.json();
           if (!res.ok || !data.ok) {
@@ -1638,7 +1655,7 @@ const server = http.createServer(async (req, res) => {
           const res = await fetch("/api/auth", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "verify_otp", challengeId: authChallengeId, code: code })
+            body: JSON.stringify({ step: 'verify_otp', action: 'verify_otp', challengeId: authChallengeId, code: code, otp: code })
           });
           const data = await res.json();
           if (!res.ok || !data.ok) {
@@ -1655,73 +1672,179 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
+            let selectedPair = "BTCUSDT";
+      let selectedTf = "1m";
+      let candleSeries = [];
+      let liveFeedSource = "CONNECTING";
+
+      function formatPairPrice(pair, val) {
+        const n = Number(val || 0);
+        if (pair === "XRPUSDT") return "$" + n.toFixed(4);
+        if (n >= 1000) return "$" + n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return "$" + n.toFixed(2);
+      }
+
+      async function fetchLiveCandles(syncBackend) {
+        try {
+          const res = await fetch("/api/market/candles?pair=" + encodeURIComponent(selectedPair) + "&interval=" + encodeURIComponent(selectedTf));
+          const data = await res.json();
+          if (data && data.ok && Array.isArray(data.candles) && data.candles.length) {
+            candleSeries = data.candles;
+            liveFeedSource = String(data.source || "LIVE").toUpperCase();
+            const latest = Number(data.price || candleSeries[candleSeries.length - 1].c);
+            if (selectedPair === "BTCUSDT") {
+              lastPrice = latest;
+              if (currentState) currentState.btcPrice = latest;
+              if (document.getElementById("kpiBtc")) document.getElementById("kpiBtc").textContent = formatPairPrice("BTCUSDT", latest);
+              if (syncBackend && currentState && Array.isArray(currentState.positions) && currentState.positions.some(function (p) { return p.status === "open"; })) {
+                fetch("/api/action", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "set_price", price: latest })
+                }).then(function (r) { return r.json(); }).then(function (d) {
+                  if (d && d.state) render(d.state);
+                }).catch(function () {});
+              }
+            }
+            if (document.getElementById("btcBadge")) {
+              document.getElementById("btcBadge").textContent = selectedPair.replace("USDT", "/USD") + " " + formatPairPrice(selectedPair, latest);
+            }
+            if (document.getElementById("feedSourceBadge")) {
+              document.getElementById("feedSourceBadge").textContent = "FEED: " + liveFeedSource;
+            }
+            drawBtcChart(latest);
+          }
+        } catch (e) {}
+      }
+
       function drawBtcChart(price) {
         const canvas = document.getElementById("btcChart");
         if (!canvas) return;
-        const p = Number(price || 95000);
-        if (priceHistory[priceHistory.length - 1] !== p) {
-          priceHistory.push(p);
-          if (priceHistory.length > 36) priceHistory.shift();
+        const p = Number(price || lastPrice || 95000);
+
+        if (!candleSeries.length) {
+          const now = Date.now();
+          let cur = p;
+          for (let i = 39; i >= 0; i--) {
+            const d = Math.sin(i * 0.5) * (p * 0.0018);
+            const o = cur;
+            const c = Math.max(0.0001, o + d);
+            const h = Math.max(o, c) + Math.abs(d) * 0.5;
+            const l = Math.max(0.0001, Math.min(o, c) - Math.abs(d) * 0.5);
+            candleSeries.push({ t: now - i * 60000, o: o, h: h, l: l, c: c });
+            cur = c;
+          }
+        } else {
+          const lastC = candleSeries[candleSeries.length - 1];
+          lastC.c = p;
+          if (p > lastC.h) lastC.h = p;
+          if (p < lastC.l) lastC.l = p;
         }
+
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
         const parentW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
         const rectW = canvas.getBoundingClientRect().width;
-        const w = canvas.width = Math.max(320, Math.floor(rectW || parentW || 640));
-        const h = canvas.height = 220;
+        const w = canvas.width = Math.max(320, Math.floor(rectW || parentW || 680));
+        const h = canvas.height = 270;
 
         ctx.clearRect(0, 0, w, h);
 
-        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
-        ctx.lineWidth = 1;
-        for (let g = 1; g <= 3; g++) {
-          const gy = Math.floor((h * g) / 4);
-          ctx.beginPath();
-          ctx.moveTo(10, gy);
-          ctx.lineTo(w - 10, gy);
-          ctx.stroke();
+        // Background grid + price axis labels
+        const padLeft = 14;
+        const padRight = 76;
+        const padTop = 28;
+        const padBottom = 22;
+        const plotW = Math.max(120, w - padLeft - padRight);
+        const plotH = Math.max(80, h - padTop - padBottom);
+
+        let minLow = Infinity;
+        let maxHigh = -Infinity;
+        candleSeries.forEach(function (c) {
+          if (c.l < minLow) minLow = c.l;
+          if (c.h > maxHigh) maxHigh = c.h;
+        });
+        const padRange = Math.max((maxHigh - minLow) * 0.08, maxHigh * 0.0005);
+        minLow -= padRange;
+        maxHigh += padRange;
+        const span = Math.max(0.00001, maxHigh - minLow);
+
+        function yOf(val) {
+          return padTop + ((maxHigh - val) / span) * plotH;
         }
 
-        const minP = Math.min.apply(null, priceHistory) - 200;
-        const maxP = Math.max.apply(null, priceHistory) + 200;
-        const span = Math.max(1, maxP - minP);
-        const isUp = priceHistory.length < 2 || priceHistory[priceHistory.length - 1] >= priceHistory[priceHistory.length - 2];
-        const strokeColor = isUp ? "#10B981" : "#EF4444";
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+        ctx.fillStyle = "#94A3B8";
+        ctx.font = "11px monospace";
+        ctx.lineWidth = 1;
 
-        const pts = priceHistory.map(function (val, i) {
-          const x = priceHistory.length === 1 ? w / 2 : (i / (priceHistory.length - 1)) * (w - 32) + 16;
-          const y = h - 22 - ((val - minP) / span) * (h - 46);
-          return { x: x, y: y, val: val };
+        for (let g = 0; g <= 4; g++) {
+          const gy = Math.floor(padTop + (plotH * g) / 4);
+          const gVal = maxHigh - (span * g) / 4;
+          ctx.beginPath();
+          ctx.moveTo(padLeft, gy);
+          ctx.lineTo(w - padRight, gy);
+          ctx.stroke();
+          ctx.fillText(formatPairPrice(selectedPair, gVal), w - padRight + 6, gy + 4);
+        }
+
+        // Draw OHLC Candlesticks
+        const count = candleSeries.length;
+        const stepX = plotW / Math.max(1, count);
+        const bodyW = Math.max(3, Math.min(12, Math.floor(stepX * 0.66)));
+
+        candleSeries.forEach(function (c, idx) {
+          const cx = padLeft + idx * stepX + stepX / 2;
+          const isBull = c.c >= c.o;
+          const color = isBull ? "#10B981" : "#EF4444";
+
+          // High-Low Wick
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(cx, yOf(c.h));
+          ctx.lineTo(cx, yOf(c.l));
+          ctx.stroke();
+
+          // Open-Close Body
+          const yOpen = yOf(c.o);
+          const yClose = yOf(c.c);
+          const topY = Math.min(yOpen, yClose);
+          const rectH = Math.max(2, Math.abs(yClose - yOpen));
+          ctx.fillStyle = color;
+          ctx.fillRect(Math.round(cx - bodyW / 2), Math.round(topY), bodyW, Math.round(rectH));
         });
 
-        const grad = ctx.createLinearGradient(0, 20, 0, h);
-        grad.addColorStop(0, isUp ? "rgba(16, 185, 129, 0.28)" : "rgba(239, 68, 68, 0.28)");
-        grad.addColorStop(1, "rgba(6, 9, 14, 0.0)");
-
+        // Current Live Price Dashed Line + Tag
+        const lastCandle = candleSeries[candleSeries.length - 1];
+        const liveY = yOf(lastCandle.c);
+        const liveBull = lastCandle.c >= lastCandle.o;
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.strokeStyle = liveBull ? "#10B981" : "#EF4444";
         ctx.beginPath();
-        pts.forEach(function (pt, i) {
-          if (i === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
-        });
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2.5;
+        ctx.moveTo(padLeft, liveY);
+        ctx.lineTo(w - padRight, liveY);
         ctx.stroke();
+        ctx.restore();
 
-        ctx.lineTo(pts[pts.length - 1].x, h - 12);
-        ctx.lineTo(pts[0].x, h - 12);
-        ctx.closePath();
-        ctx.fillStyle = grad;
-        ctx.fill();
+        ctx.fillStyle = liveBull ? "#10B981" : "#EF4444";
+        ctx.fillRect(w - padRight + 2, liveY - 9, padRight - 4, 18);
+        ctx.fillStyle = "#03150E";
+        ctx.font = "bold 11px monospace";
+        ctx.fillText(formatPairPrice(selectedPair, lastCandle.c), w - padRight + 5, liveY + 4);
 
-        const lastPt = pts[pts.length - 1];
-        ctx.beginPath();
-        ctx.arc(lastPt.x, lastPt.y, 4.5, 0, Math.PI * 2);
-        ctx.fillStyle = strokeColor;
-        ctx.fill();
-
+        // Header OHLC readout
         ctx.fillStyle = "#E2E8F0";
         ctx.font = "bold 12px monospace";
-        ctx.fillText("BTCUSD $" + p.toLocaleString() + " • " + priceHistory.length + " ticks", 14, 18);
+        ctx.fillText(
+          selectedPair.replace("USDT", "/USD") + " [" + selectedTf + "]  O:" + formatPairPrice(selectedPair, lastCandle.o) +
+          "  H:" + formatPairPrice(selectedPair, lastCandle.h) +
+          "  L:" + formatPairPrice(selectedPair, lastCandle.l) +
+          "  C:" + formatPairPrice(selectedPair, lastCandle.c),
+          padLeft,
+          17
+        );
       }
 
       function makeEmptyRow(colSpan, text) {
@@ -2112,6 +2235,26 @@ const server = http.createServer(async (req, res) => {
       });
 
       render(fallbackState);
+      const pairSel = document.getElementById("pairSelect");
+      const tfSel = document.getElementById("tfSelect");
+      if (pairSel) {
+        pairSel.addEventListener("change", function () {
+          selectedPair = pairSel.value || "BTCUSDT";
+          candleSeries = [];
+          fetchLiveCandles(false);
+        });
+      }
+      if (tfSel) {
+        tfSel.addEventListener("change", function () {
+          selectedTf = tfSel.value || "1m";
+          candleSeries = [];
+          fetchLiveCandles(false);
+        });
+      }
+      setInterval(function () {
+        fetchLiveCandles(true);
+      }, 3000);
+      fetchLiveCandles(false);
       selectMenuItem("overview");
       fetch("/api/state")
         .then(function (r) { return r.json(); })
