@@ -986,7 +986,46 @@ const server = http.createServer(async (req, res) => {
   <main class="container">
     <div id="toast" class="toast"></div>
 
+    <div id="kpiBar" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;">
+      <div class="card" style="padding:12px;">
+        <div class="muted">Wallet Balance</div>
+        <div id="kpiWallet" class="num" style="font-size:18px;font-weight:700;margin-top:4px;">0 BPC</div>
+      </div>
+      <div class="card" style="padding:12px;">
+        <div class="muted">Account Equity</div>
+        <div id="kpiEquity" class="num" style="font-size:18px;font-weight:700;margin-top:4px;">$100,000</div>
+      </div>
+      <div class="card" style="padding:12px;">
+        <div class="muted">BTCUSD Live</div>
+        <div id="kpiBtc" class="num" style="font-size:18px;font-weight:700;color:#10B981;margin-top:4px;">$95,000</div>
+      </div>
+      <div class="card" style="padding:12px;">
+        <div class="muted">Open Positions</div>
+        <div id="kpiPos" class="num" style="font-size:18px;font-weight:700;margin-top:4px;">0</div>
+      </div>
+    </div>
+
+    <div id="appTabs" class="controls" style="margin-bottom:0;">
+      <button class="primary" onclick="filterTab('all')">All Modules</button>
+      <button onclick="filterTab('trade')">Chart &amp; Trade</button>
+      <button onclick="filterTab('wallet')">Wallet &amp; Contest</button>
+      <button onclick="filterTab('alerts')">Tickets &amp; Alerts</button>
+    </div>
+
     <section id="traderSection" class="grid">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">Auth &amp; OTP Session</h2>
+          <span class="badge" id="authBadge">GUEST / LOCAL</span>
+        </div>
+        <div class="controls">
+          <input id="authTarget" type="text" placeholder="Phone (+91...) or email" />
+          <button class="primary" onclick="requestOtp()">Send OTP</button>
+          <input id="authOtp" type="text" placeholder="Enter OTP" />
+          <button class="primary" onclick="verifyOtp()">Verify OTP</button>
+        </div>
+        <div id="authStatus" class="muted" style="margin-top:8px;">Ready for OTP sign-in via /api/auth.</div>
+      </div>
       <div class="card">
         <div class="card-head">
           <h2 class="card-title">BPC Wallet &amp; UTR Topup</h2>
@@ -1045,6 +1084,9 @@ const server = http.createServer(async (req, res) => {
             <thead><tr><th>Trade</th><th>Side</th><th>Lev</th><th>Entry</th><th>P&amp;L</th><th>Status</th></tr></thead>
             <tbody id="posRows"></tbody>
           </table>
+        </div>
+        <div style="margin-top:12px;">
+          <canvas id="btcChart" height="120" style="width:100%;background:#070A0D;border:1px solid #1E2630;border-radius:8px;"></canvas>
         </div>
       </div>
 
@@ -1155,6 +1197,9 @@ const server = http.createServer(async (req, res) => {
   </main>
 
   <script>
+    let authChallengeId = "";
+    const priceHistory = [95000];
+
     function showToast(msg, isError) {
       const el = document.getElementById("toast");
       el.style.display = "block";
@@ -1219,7 +1264,89 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    async function requestOtp() {
+      const target = document.getElementById("authTarget").value.trim();
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request_otp", channel: "sms", target })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || "OTP request failed", true);
+        return;
+      }
+      authChallengeId = data.challengeId || data.id || "";
+      document.getElementById("authStatus").textContent =
+        "OTP sent" + (data.devCode ? " (dev code: " + data.devCode + ")" : "") +
+        (authChallengeId ? " • challenge: " + authChallengeId : "");
+      showToast("OTP requested", false);
+    }
+
+    async function verifyOtp() {
+      const code = document.getElementById("authOtp").value.trim();
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "verify_otp", challengeId: authChallengeId, code })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        showToast(data.error || "OTP verify failed", true);
+        return;
+      }
+      document.getElementById("authBadge").textContent = "VERIFIED";
+      document.getElementById("authStatus").textContent = "Signed in (" + (data.role || "trader") + ")";
+      showToast("OTP verified", false);
+    }
+
+    function drawBtcChart(price) {
+      const canvas = document.getElementById("btcChart");
+      if (!canvas) return;
+      const p = Number(price || 95000);
+      if (priceHistory[priceHistory.length - 1] !== p) {
+        priceHistory.push(p);
+        if (priceHistory.length > 30) priceHistory.shift();
+      }
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const w = canvas.width = canvas.clientWidth || 400;
+      const h = canvas.height = 120;
+      ctx.clearRect(0, 0, w, h);
+      const minP = Math.min(...priceHistory) - 250;
+      const maxP = Math.max(...priceHistory) + 250;
+      const span = Math.max(1, maxP - minP);
+      ctx.strokeStyle = "#10B981";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      priceHistory.forEach((val, i) => {
+        const x = priceHistory.length === 1 ? w / 2 : (i / (priceHistory.length - 1)) * (w - 24) + 12;
+        const y = h - 16 - ((val - minP) / span) * (h - 32);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.fillStyle = "#9CA3AF";
+      ctx.font = "11px monospace";
+      ctx.fillText("BTCUSD $" + p.toLocaleString() + " (" + priceHistory.length + " pts)", 12, 16);
+    }
+
+        function filterTab(tab) {
+      const cards = Array.from(document.querySelectorAll("#traderSection > .card"));
+      cards.forEach((c, idx) => {
+        if (tab === "all") c.style.display = "";
+        else if (tab === "trade") c.style.display = (idx === 3 || idx === 4) ? "" : "none";
+        else if (tab === "wallet") c.style.display = (idx === 0 || idx === 1 || idx === 2) ? "" : "none";
+        else if (tab === "alerts") c.style.display = (idx === 5 || idx === 6) ? "" : "none";
+      });
+    }
+
     function render(s) {
+      drawBtcChart(s.btcPrice);
+      if (document.getElementById("kpiWallet")) document.getElementById("kpiWallet").textContent = (s.wallet?.balanceBpc ?? 0) + " BPC";
+      if (document.getElementById("kpiEquity")) document.getElementById("kpiEquity").textContent = s.tradingAccount ? ("$" + Number(s.tradingAccount.equity).toLocaleString()) : "-";
+      if (document.getElementById("kpiBtc")) document.getElementById("kpiBtc").textContent = "$" + Number(s.btcPrice || 95000).toLocaleString();
+      if (document.getElementById("kpiPos")) document.getElementById("kpiPos").textContent = String((s.positions || []).filter(p => p.status === "open").length);
       document.getElementById("balBadge").textContent = s.wallet.balanceBpc + " BPC";
       document.getElementById("btcBadge").textContent = "$" + Number(s.btcPrice).toLocaleString();
       document.getElementById("compStatusBadge").textContent = String(s.competition.status || "").toUpperCase();
