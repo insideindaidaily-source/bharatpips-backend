@@ -1072,6 +1072,58 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      
+      if (act === "submit_kyc") {
+        const usr = getOrCreateBpUser(body.email, body.fullName || body.name);
+        const kycObj = {
+          bpId: usr.bpId,
+          email: usr.email,
+          fullName: String(body.fullName || usr.name || "").trim(),
+          dob: String(body.dob || "").trim(),
+          country: String(body.country || "India").trim(),
+          stateName: String(body.stateName || "").trim(),
+          city: String(body.city || "").trim(),
+          address: String(body.address || "").trim(),
+          pincode: String(body.pincode || "").trim(),
+          panNumber: String(body.panNumber || "").trim().toUpperCase(),
+          idType: String(body.idType || "Aadhaar").trim(),
+          idNumber: String(body.idNumber || "").trim(),
+          status: "pending_review",
+          submittedAt: new Date().toISOString()
+        };
+        if (!kycObj.fullName || !kycObj.dob || !kycObj.panNumber || !kycObj.idNumber) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Full Name, DOB, PAN Number, and ID Number are required for KYC." }));
+          return;
+        }
+        usr.kyc = kycObj;
+        stDb.kycRequests = stDb.kycRequests.filter((k: any) => k.bpId !== usr.bpId);
+        stDb.kycRequests.unshift(kycObj);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, user: usr, users: stDb.users, kycRequests: stDb.kycRequests }));
+        return;
+      }
+
+      if (act === "admin_decide_kyc") {
+        const bpId = String(body.bpId || "").trim().toUpperCase();
+        const decision = body.decision === "verified" ? "verified" : "rejected";
+        const reason = String(body.reason || "").trim();
+        const usr = stDb.users.find((u: any) => String(u.bpId).toUpperCase() === bpId);
+        const reqItem = stDb.kycRequests.find((k: any) => String(k.bpId).toUpperCase() === bpId);
+        if (usr) {
+          usr.kyc = Object.assign({}, usr.kyc || {}, { status: decision, reviewNote: reason, reviewedAt: new Date().toISOString() });
+        }
+        if (reqItem) {
+          reqItem.status = decision;
+          reqItem.reviewNote = reason;
+        }
+        stDb.audits = stDb.audits || [];
+        stDb.audits.unshift({ action: "kyc_" + decision, reason: bpId + " KYC -> " + decision.toUpperCase() });
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, users: stDb.users, kycRequests: stDb.kycRequests, audits: stDb.audits }));
+        return;
+      }
+
       if (act === "toggle_user_status") {
         const bpId = String(body.bpId || "").trim().toUpperCase();
         const usr = stAny.users.find((u: any) => String(u.bpId).toUpperCase() === bpId);
@@ -1100,6 +1152,166 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(404, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: false, error: "pytm.jpg not found in public/" }));
       return;
+    }
+
+    
+    const stDb: any = (globalThis as any).__bpState ||= {};
+    if (!Array.isArray(stDb.users)) stDb.users = [];
+    if (!Array.isArray(stDb.kycRequests)) stDb.kycRequests = [];
+    if (!stDb.otpChallenges || typeof stDb.otpChallenges !== "object") stDb.otpChallenges = {};
+
+    function hashPassword(pw: string) {
+      return crypto.createHash("sha256").update(String(pw || "")).digest("hex");
+    }
+
+    async function sendRealEmailOtp(toEmail: string, otpCode: string) {
+      const cleanTo = String(toEmail || "").trim().toLowerCase();
+      if (!cleanTo || !cleanTo.includes("@")) {
+        return { sent: false, reason: "Invalid recipient email address." };
+      }
+      // Option A: Resend HTTPS API if RESEND_API_KEY is configured
+      const resendKey = process.env.RESEND_API_KEY;
+      const fromAddr = process.env.SMTP_FROM || process.env.MAIL_FROM || "BharatPips <onboarding@resend.dev>";
+      if (resendKey && typeof fetch === "function") {
+        try {
+          const r = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + resendKey,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              from: fromAddr,
+              to: [cleanTo],
+              subject: "BharatPips Verification OTP: " + otpCode,
+              html: "<div style='font-family:sans-serif;padding:16px'><h2>BharatPips Email Verification</h2><p>Your 6-digit OTP is: <strong style='font-size:22px;letter-spacing:3px'>" + otpCode + "</strong></p><p>Valid for 10 minutes. Do not share this code.</p></div>"
+            })
+          });
+          if (r.ok) return { sent: true, provider: "resend" };
+          const errTxt = await r.text();
+          return { sent: false, reason: "Resend error: " + errTxt.slice(0, 140) };
+        } catch (e: any) {
+          return { sent: false, reason: "Resend network error: " + (e && e.message ? e.message : "failed") };
+        }
+      }
+
+      // Option B: SMTP via nodemailer if installed and SMTP_HOST is configured
+      const smtpHost = process.env.SMTP_HOST;
+      const smtpUser = process.env.SMTP_USER;
+      const smtpPass = process.env.SMTP_PASS;
+      if (smtpHost && smtpUser && smtpPass) {
+        try {
+          const reqFn: any = eval("require");
+          const nodemailer = reqFn("nodemailer");
+          const transporter = nodemailer.createTransport({
+            host: smtpHost,
+            port: Number(process.env.SMTP_PORT || 587),
+            secure: Number(process.env.SMTP_PORT || 587) === 465,
+            auth: { user: smtpUser, pass: smtpPass }
+          });
+          await transporter.sendMail({
+            from: process.env.SMTP_FROM || smtpUser,
+            to: cleanTo,
+            subject: "BharatPips Verification OTP: " + otpCode,
+            text: "Your BharatPips 6-digit OTP is " + otpCode + " (valid 10 minutes)."
+          });
+          return { sent: true, provider: "smtp" };
+        } catch (e: any) {
+          return { sent: false, reason: "SMTP error: " + (e && e.message ? e.message : "failed") };
+        }
+      }
+
+      return {
+        sent: false,
+        reason: "Email provider not configured on server. Set RESEND_API_KEY or SMTP_HOST/SMTP_USER/SMTP_PASS in environment variables."
+      };
+    }
+
+    if (req.method === "POST" && urlPath === "/api/auth") {
+      const body = await readJsonBody(req);
+      const step = String(body.step || body.action || "");
+
+      if (step === "request_otp") {
+        const emailVal = String(body.target || body.email || body.identifier || "").trim().toLowerCase();
+        const passVal = String(body.password || "");
+        const nameVal = String(body.name || "").trim();
+        if (!emailVal || !emailVal.includes("@")) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Valid email address is required." }));
+          return;
+        }
+        const existingUser = stDb.users.find((u: any) => String(u.email || "").toLowerCase() === emailVal);
+        if (existingUser && existingUser.passwordHash && passVal) {
+          if (existingUser.passwordHash !== hashPassword(passVal)) {
+            res.writeHead(401, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: "Password does not match this locked email account." }));
+            return;
+          }
+        }
+        const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+        const challengeId = "OTP-" + crypto.randomBytes(6).toString("hex");
+        stDb.otpChallenges[challengeId] = {
+          email: emailVal,
+          name: nameVal,
+          passwordHash: passVal ? hashPassword(passVal) : (existingUser ? existingUser.passwordHash : ""),
+          code: otpCode,
+          expiresAt: Date.now() + 10 * 60 * 1000,
+          attempts: 0
+        };
+        const mailRes = await sendRealEmailOtp(emailVal, otpCode);
+        if (!mailRes.sent) {
+          res.writeHead(503, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: mailRes.reason }));
+          return;
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, challengeId, message: "OTP sent to " + emailVal }));
+        return;
+      }
+
+      if (step === "verify_otp") {
+        const chId = String(body.challengeId || "");
+        const codeInput = String(body.code || body.otp || "").trim();
+        const ch = stDb.otpChallenges[chId];
+        if (!ch || Date.now() > Number(ch.expiresAt || 0) || ch.code !== codeInput) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Invalid or expired email OTP." }));
+          return;
+        }
+        delete stDb.otpChallenges[chId];
+        let usr = stDb.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
+        if (!usr) {
+          const seq = Number(stDb.nextBpSeq || (stDb.users.length + 1));
+          stDb.nextBpSeq = seq + 1;
+          usr = {
+            bpId: "BP" + String(seq).padStart(3, "0"),
+            name: ch.name || ch.email.split("@")[0],
+            email: ch.email,
+            emailLocked: true,
+            verified: true,
+            passwordHash: ch.passwordHash || "",
+            role: ch.email === "bharatpipsofficial@gmail.com" ? "super_admin" : "trader",
+            status: "active",
+            createdAt: new Date().toISOString(),
+            lastActiveAt: new Date().toISOString(),
+            walletBpc: 0,
+            activeCompetition: null,
+            joinedCompetitions: [],
+            kyc: { status: "not_submitted" },
+            ledger: []
+          };
+          stDb.users.push(usr);
+        } else {
+          usr.emailLocked = true;
+          usr.verified = true;
+          if (ch.name) usr.name = ch.name;
+          if (ch.passwordHash) usr.passwordHash = ch.passwordHash;
+          usr.lastActiveAt = new Date().toISOString();
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, user: usr, users: stDb.users }));
+        return;
+      }
     }
 
     if (urlPath === "/api/state" && req.method === "GET") {
@@ -1943,24 +2155,74 @@ const server = http.createServer(async (req, res) => {
           </div>
         </section>
 
-        <!-- OTP & KYC -->
-        <section id="view-auth" class="screen-view">
-          <div class="card" style="max-width:640px;">
+        <!-- OTP & KYC (Email + Password + Email OTP + Locked Email + Full KYC) -->
+        <section id="view-auth" class="screen-view two-col">
+          <div class="card">
             <div class="card-head">
-              <h2 class="card-title">Email OTP Verification &amp; BP ID</h2>
+              <h2 class="card-title">Step 1: Email, Password &amp; OTP Login</h2>
               <span id="authBadge" class="badge">UNVERIFIED</span>
             </div>
-            <p class="muted" style="margin-top:0;">Verify your email via real-time email OTP to assign your unique sequential <strong>BP</strong> ID (BP001, BP002...).</p>
+            <p class="muted" style="margin-top:0;">Once verified, your <strong>Email ID is permanently locked</strong> to your account and sequential <strong>BP</strong> ID.</p>
             <div class="controls">
-              <input id="authName" type="text" placeholder="Your Full Name" />
-              <input id="authTarget" type="email" placeholder="Enter your email address" />
+              <input id="authName" type="text" placeholder="Full Name" />
+              <input id="authTarget" type="email" placeholder="Email Address" />
+            </div>
+            <div class="controls">
+              <input id="authPass" type="password" placeholder="Account Password" autocomplete="new-password" />
               <button type="button" class="act-btn" data-act="request_otp">Send Email OTP</button>
             </div>
             <div class="controls">
               <input id="authOtp" type="text" placeholder="Enter 6-digit OTP from email" />
-              <button type="button" class="act-btn primary" data-act="verify_otp">Verify OTP</button>
+              <button type="button" class="act-btn primary" data-act="verify_otp">Verify &amp; Lock Email</button>
             </div>
-            <div id="authStatus" class="muted">Enter your email to receive a 6-digit OTP in your inbox.</div>
+            <div id="authStatus" class="muted">Enter email &amp; password, then click Send Email OTP.</div>
+
+            <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;" />
+
+            <div class="card-head">
+              <h2 class="card-title">Step 2: KYC Verification Details</h2>
+              <span id="kycStatusBadge" class="badge">NOT SUBMITTED</span>
+            </div>
+            <div class="controls">
+              <input id="kycFullName" type="text" placeholder="Legal Full Name (as per ID)" />
+              <input id="kycDob" type="date" title="Date of Birth" />
+            </div>
+            <div class="controls">
+              <input id="kycCountry" type="text" value="India" placeholder="Country" />
+              <input id="kycState" type="text" placeholder="State (e.g. Gujarat)" />
+              <input id="kycCity" type="text" placeholder="City (e.g. Ahmedabad)" />
+            </div>
+            <div class="controls">
+              <input id="kycAddress" type="text" placeholder="Full Street Address" />
+              <input id="kycPincode" type="text" placeholder="PIN / Postal Code" />
+            </div>
+            <div class="controls">
+              <input id="kycPan" type="text" placeholder="PAN Number (e.g. ABCDE1234F)" />
+              <select id="kycIdType">
+                <option value="Aadhaar">Aadhaar Card</option>
+                <option value="Passport">Passport</option>
+                <option value="Driving License">Driving License</option>
+                <option value="Voter ID">Voter ID</option>
+              </select>
+              <input id="kycIdNumber" type="text" placeholder="ID Document Number" />
+            </div>
+            <div class="controls" style="margin-bottom:0;">
+              <button type="button" class="act-btn primary" data-act="submit_kyc">Submit KYC Details</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Account Lock &amp; KYC Summary</h2>
+              <span id="emailLockBadge" class="badge">EMAIL UNLOCKED</span>
+            </div>
+            <div id="authProfileBox" class="info-box" style="margin-bottom:0;">
+              <div><strong>BP ID:</strong> <span id="kycSummaryBp" class="num">BP001</span></div>
+              <div style="margin-top:6px;"><strong>Email:</strong> <span id="kycSummaryEmail">bharatpipsofficial@gmail.com</span></div>
+              <div style="margin-top:6px;"><strong>Email Lock:</strong> <span id="kycSummaryLock">Editable until OTP verification</span></div>
+              <div style="margin-top:6px;"><strong>KYC Status:</strong> <span id="kycSummaryStatus">NOT SUBMITTED</span></div>
+              <div style="margin-top:6px;"><strong>Submitted KYC:</strong> <span id="kycSummaryDetails" class="muted">No KYC record submitted yet.</span></div>
+            </div>
           </div>
         </section>
 
@@ -2185,6 +2447,19 @@ const server = http.createServer(async (req, res) => {
             </div>
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
+              <div class="galaxy-card">
+                <div class="card-head">
+                  <h2 class="card-title">KYC Approvals</h2>
+                  <span class="badge">KYC</span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead><tr><th>BP ID</th><th>Name</th><th>PAN / ID</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody id="adminKycRows"></tbody>
+                  </table>
+                </div>
+              </div>
+
               <div class="galaxy-card">
                 <div class="card-head">
                   <h2 class="card-title">BP Topup Approvals</h2>
@@ -3582,7 +3857,7 @@ const server = http.createServer(async (req, res) => {
           const res = await fetch("/api/auth", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "request_otp", step: "request_otp", channel: "email", target: target, identifier: target, name: nameVal })
+            body: JSON.stringify({ action: "request_otp", step: "request_otp", channel: "email", target: target, identifier: target, name: nameVal, password: (document.getElementById("authPass") || {}).value || "" })
           });
           const data = await res.json();
           if (res.ok && data && data.ok) {
