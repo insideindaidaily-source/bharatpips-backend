@@ -1634,7 +1634,7 @@ const server = http.createServer(async (req, res) => {
     <aside id="sidebar" class="sidebar">
       <div>
         <div class="side-brand" data-nav="overview">
-          <span class="bp-logo-mark" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#2563EB,#10B981);color:#fff;font-weight:900;font-size:14px;flex:0 0 auto;">BP</span>
+          <img src="/logo.png" alt="BharatPips Logo" style="width:36px;height:36px;object-fit:contain;border-radius:8px;flex:0 0 auto;" />
           <span class="side-brand-title">BharatPips</span>
         </div>
         <div class="side-menu-label">Menu</div>
@@ -1661,7 +1661,7 @@ const server = http.createServer(async (req, res) => {
       <header class="topbar">
         <div class="topbar-left">
           <button type="button" id="sidebarToggleBtn" class="logo-toggle-btn" aria-label="Open menu">
-            <span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#2563EB,#10B981);color:#fff;font-weight:900;font-size:11px;">BP</span>
+            <img src="/logo.png" alt="BharatPips Logo" style="width:24px;height:24px;object-fit:contain;border-radius:6px;" />
             <span>Menu</span>
           </button>
           <span id="screenTitleBadge" class="badge"><span class="live-dot"></span>OVERVIEW</span>
