@@ -918,6 +918,42 @@ async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean
   }
 }
 
+async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
+  const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const sbKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || "").trim();
+  if (!sbUrl || !sbKey || typeof fetch !== "function") {
+    return { ok: false, configured: false };
+  }
+  const ac = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer = ac ? setTimeout(() => ac.abort(), 3500) : null;
+  try {
+    const r = await fetch(sbUrl + "/auth/v1/verify", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": sbKey,
+        "Authorization": "Bearer " + sbKey
+      },
+      body: JSON.stringify({
+        email: String(toEmail || "").trim().toLowerCase(),
+        token: String(tokenCode || "").trim(),
+        type: "email"
+      }),
+      signal: ac ? ac.signal : undefined
+    });
+    if (timer) clearTimeout(timer);
+    if (r.ok) {
+      const data = await r.json().catch(() => ({}));
+      return { ok: true, configured: true, session: data };
+    }
+    const errText = await r.text();
+    return { ok: false, configured: true, error: "Supabase verify (" + r.status + "): " + errText.slice(0, 120) };
+  } catch (e: any) {
+    if (timer) clearTimeout(timer);
+    return { ok: false, configured: true, error: "Supabase verify timeout/error: " + (e && e.name === "AbortError" ? "3.5s timeout" : (e && e.message ? e.message : String(e))) };
+  }
+}
+
 if (urlPath === "/api/auth" && req.method === "POST") {
     const body = await readJsonBody(req);
     const step = String(body.action || body.step || "");
