@@ -2360,7 +2360,7 @@ const server = http.createServer(async (req, res) => {
     <div class="auth-modal-card">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <img src="/logo.png" alt="BharatPips" style="width:38px;height:38px;object-fit:contain;border-radius:8px;" />
+          <img src="/logo.png" alt="BharatPips" style="width:56px;height:56px;object-fit:contain;border-radius:10px;flex:0 0 auto;" />
           <div>
             <div style="font-weight:800;font-size:16px;color:#F8FAFC;line-height:1.2;">BharatPips</div>
             <div style="font-size:11px;color:#94A3B8;">Institutional Prop Terminal</div>
@@ -4475,33 +4475,45 @@ const server = http.createServer(async (req, res) => {
           if (document.getElementById("authTabSignup")) document.getElementById("authTabSignup").className = "act-btn" + (box === "signup" ? " primary" : "");
           if (document.getElementById("authTabForgot")) document.getElementById("authTabForgot").className = "act-btn" + (box === "forgot" ? " primary" : "");
         } else if (act === "do_signin") {
-          const identifier = (document.getElementById("signinIdInput") || {}).value.trim();
-          const password = (document.getElementById("signinPassInput") || {}).value || "";
+          const identifier = ((document.getElementById("signinIdInput") || {}).value || "").trim();
+          const password = ((document.getElementById("signinPassInput") || {}).value || "");
           const stEl = document.getElementById("entryAuthStatus");
+          if (!identifier || !password) {
+            const m = "Please enter Email ID or BP ID and Password.";
+            if (stEl) stEl.textContent = m;
+            showToast(m, true);
+            return;
+          }
+          if (stEl) stEl.textContent = "Signing in...";
           try {
             const res = await fetch("/api/auth", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ step: "login_account", identifier, password })
             });
-            const data = await res.json();
-            if (!res.ok || !data.ok || !data.user) {
-              const msg = (data && data.error) || "Sign in failed";
+            const txt = await res.text();
+            let data = null;
+            try { data = JSON.parse(txt); } catch (e) { data = { ok: false, error: txt || ("HTTP " + res.status) }; }
+            if (!res.ok || !data || !data.ok || !data.user) {
+              const msg = (data && data.error) || ("Sign in failed (" + res.status + ")");
               if (stEl) stEl.textContent = msg;
               showToast(msg, true);
               return;
             }
             isSignedIn = true;
-            currentUserEmail = data.user.email;
-            currentUserBpId = data.user.bpId;
+            currentUserEmail = data.user.email || identifier;
+            currentUserBpId = data.user.bpId || "BP001";
             localStorage.setItem("bp_signed_in", "1");
             localStorage.setItem("bp_user_email", currentUserEmail);
             localStorage.setItem("bp_user_id", currentUserBpId);
             if (Array.isArray(data.users)) currentState.users = data.users;
+            if (stEl) stEl.textContent = "Signed in as " + currentUserBpId;
             render(currentState);
             showToast("Signed in • ID: " + currentUserBpId, false);
           } catch (err) {
-            showToast("Network error during sign in", true);
+            const errMsg = "Sign in error: " + (err && err.message ? err.message : "Network error");
+            if (stEl) stEl.textContent = errMsg;
+            showToast(errMsg, true);
           }
         } else if (act === "send_signup_otp") {
           const name = (document.getElementById("signupNameInput") || {}).value.trim();
