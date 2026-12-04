@@ -856,7 +856,7 @@ const server = http.createServer(async (req, res) => {
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="BharatPips" />
-  <title>BharatPips — Trading App</title>
+  <title>BharatPips — Pro Trading App</title>
   <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22BharatPips%20Trading%22%2C%22short_name%22%3A%22BharatPips%22%2C%22start_url%22%3A%22%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23050816%22%2C%22theme_color%22%3A%22%232563EB%22%7D" />
   <style>
     :root {
@@ -889,12 +889,7 @@ const server = http.createServer(async (req, res) => {
       min-height: 100vh;
       -webkit-tap-highlight-color: transparent;
     }
-    .app-shell {
-      display: flex;
-      min-height: 100vh;
-      position: relative;
-    }
-    /* Left Sidebar (SharkFunded style) */
+    .app-shell { display: flex; min-height: 100vh; position: relative; }
     .sidebar {
       width: 256px;
       flex-shrink: 0;
@@ -940,6 +935,7 @@ const server = http.createServer(async (req, res) => {
       padding: 6px 8px 14px;
       border-bottom: 1px solid rgba(148, 163, 184, 0.14);
       margin-bottom: 12px;
+      cursor: pointer;
     }
     .side-brand img { height: 30px; width: auto; display: block; }
     .side-brand-title { font-size: 17px; font-weight: 800; letter-spacing: 0.2px; }
@@ -982,19 +978,12 @@ const server = http.createServer(async (req, res) => {
       padding-top: 12px;
       border-top: 1px solid rgba(148, 163, 184, 0.14);
     }
-
-    /* Main Screen Area */
-    .main-area {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
+    .main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
     .topbar {
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(5, 8, 22, 0.9);
+      background: rgba(5, 8, 22, 0.92);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       padding: 10px 16px;
@@ -1036,13 +1025,9 @@ const server = http.createServer(async (req, res) => {
       gap: 16px;
       animation: fadeInScreen 200ms ease;
     }
-    .screen-view.two-col {
-      grid-template-columns: 1fr;
-    }
+    .screen-view.two-col { grid-template-columns: 1fr; }
     @media (min-width: 920px) {
-      .screen-view.two-col {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
+      .screen-view.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .kpi-grid {
       display: grid;
@@ -1155,27 +1140,27 @@ const server = http.createServer(async (req, res) => {
   </style>
 </head>
 <body>
-  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="closeSidebar()"></div>
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
   <div class="app-shell">
     <aside id="sidebar" class="sidebar">
       <div>
-        <div class="side-brand" onclick="selectMenuItem('overview')" style="cursor:pointer;">
-          <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
+        <div class="side-brand" data-nav="overview">
+          <img id="sideLogoImg" src="/logo.png" alt="BharatPips" />
           <span class="side-brand-title">BharatPips</span>
         </div>
         <div class="side-menu-label">Menu</div>
         <nav class="side-nav">
-          <button type="button" id="nav-overview" class="side-item active" onclick="selectMenuItem('overview')"><span>&#9638;</span><span>Overview</span></button>
-          <button type="button" id="nav-dashboard" class="side-item" onclick="selectMenuItem('dashboard')"><span>&#9783;</span><span>Dashboard</span></button>
-          <button type="button" id="nav-trade" class="side-item" onclick="selectMenuItem('trade')"><span>&#128200;</span><span>Chart &amp; Trade</span></button>
-          <button type="button" id="nav-competitions" class="side-item" onclick="selectMenuItem('competitions')"><span>&#9876;</span><span>Competitions</span></button>
-          <button type="button" id="nav-wallet" class="side-item" onclick="selectMenuItem('wallet')"><span>&#128179;</span><span>Wallet &amp; Payouts</span></button>
-          <button type="button" id="nav-auth" class="side-item" onclick="selectMenuItem('auth')"><span>&#128100;</span><span>OTP &amp; KYC</span></button>
-          <button type="button" id="nav-ranking" class="side-item" onclick="selectMenuItem('ranking')"><span>&#127942;</span><span>Ranking</span></button>
-          <button type="button" id="nav-tickets" class="side-item" onclick="selectMenuItem('tickets')"><span>&#128276;</span><span>Tickets &amp; Alerts</span></button>
-          <button type="button" id="nav-settings" class="side-item" onclick="selectMenuItem('settings')"><span>&#9881;</span><span>Settings</span></button>
-          <button type="button" id="nav-admin" class="side-item" onclick="selectMenuItem('admin')"><span>&#128737;</span><span>Galaxy Admin</span></button>
+          <button type="button" id="nav-overview" class="side-item active" data-nav="overview"><span>&#9638;</span><span>Overview</span></button>
+          <button type="button" id="nav-dashboard" class="side-item" data-nav="dashboard"><span>&#9783;</span><span>Dashboard</span></button>
+          <button type="button" id="nav-trade" class="side-item" data-nav="trade"><span>&#128200;</span><span>Chart &amp; Trade</span></button>
+          <button type="button" id="nav-competitions" class="side-item" data-nav="competitions"><span>&#9876;</span><span>Competitions</span></button>
+          <button type="button" id="nav-wallet" class="side-item" data-nav="wallet"><span>&#128179;</span><span>Wallet &amp; Payouts</span></button>
+          <button type="button" id="nav-auth" class="side-item" data-nav="auth"><span>&#128100;</span><span>OTP &amp; KYC</span></button>
+          <button type="button" id="nav-ranking" class="side-item" data-nav="ranking"><span>&#127942;</span><span>Ranking</span></button>
+          <button type="button" id="nav-tickets" class="side-item" data-nav="tickets"><span>&#128276;</span><span>Tickets &amp; Alerts</span></button>
+          <button type="button" id="nav-settings" class="side-item" data-nav="settings"><span>&#9881;</span><span>Settings</span></button>
+          <button type="button" id="nav-admin" class="side-item" data-nav="admin"><span>&#128737;</span><span>Galaxy Admin</span></button>
         </nav>
       </div>
       <div class="side-footer">
@@ -1186,15 +1171,15 @@ const server = http.createServer(async (req, res) => {
     <div class="main-area">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" class="logo-toggle-btn" onclick="toggleSidebar()">
-            <img src="/logo.png" alt="BharatPips" onerror="this.style.display='none'" />
+          <button type="button" id="sidebarToggleBtn" class="logo-toggle-btn">
+            <img id="topLogoImg" src="/logo.png" alt="BharatPips" />
             <span>BharatPips &#9776;</span>
           </button>
           <span id="screenTitleBadge" class="badge"><span class="live-dot"></span>OVERVIEW</span>
         </div>
         <div class="topbar-right">
           <span id="notifBadge" class="badge">0 Unread</span>
-          <button type="button" class="act-btn primary" onclick="selectMenuItem('trade')">Trade BTCUSD</button>
+          <button type="button" class="act-btn primary" data-nav="trade">Trade BTCUSD</button>
         </div>
       </header>
 
@@ -1210,9 +1195,9 @@ const server = http.createServer(async (req, res) => {
             </div>
             <div id="overviewSummary" class="info-box muted"></div>
             <div class="controls">
-              <button type="button" class="act-btn primary" onclick="selectMenuItem('trade')">Go to Chart &amp; Trade</button>
-              <button type="button" class="act-btn" onclick="selectMenuItem('competitions')">Competitions</button>
-              <button type="button" class="act-btn" onclick="selectMenuItem('wallet')">Wallet</button>
+              <button type="button" class="act-btn primary" data-nav="trade">Go to Chart &amp; Trade</button>
+              <button type="button" class="act-btn" data-nav="competitions">Competitions</button>
+              <button type="button" class="act-btn" data-nav="wallet">Wallet</button>
             </div>
           </div>
 
@@ -1230,7 +1215,7 @@ const server = http.createServer(async (req, res) => {
           </div>
         </section>
 
-        <!-- View 2: Dashboard (KPIs + Quick Summary) -->
+        <!-- View 2: Dashboard -->
         <section id="view-dashboard" class="screen-view">
           <div id="kpiBar" class="kpi-grid">
             <div class="kpi-card">
@@ -1253,7 +1238,7 @@ const server = http.createServer(async (req, res) => {
           <div class="card">
             <div class="card-head">
               <h2 class="card-title">Dashboard Account Snapshot</h2>
-              <span class="badge">SELECT MENU FOR FULL SCREEN</span>
+              <span class="badge">SINGLE-VIEW TERMINAL</span>
             </div>
             <div id="dashAccountBox" class="info-box muted"></div>
           </div>
@@ -1267,13 +1252,13 @@ const server = http.createServer(async (req, res) => {
               <span id="btcBadge" class="badge num" style="color:#10B981;">$95,000</span>
             </div>
             <div class="controls">
-              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: 1500 })">+$1,500</button>
-              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: -1500 })">-$1,500</button>
-              <button type="button" class="act-btn" onclick="sendAction({action:\'move_price\',delta: -4500 })">-$4,500</button>
-              <button type="button" class="act-btn primary" onclick="simulateLiveTick()">Pulse Live Tick</button>
+              <button type="button" class="act-btn" data-act="move_price" data-delta="1500">+$1,500</button>
+              <button type="button" class="act-btn" data-act="move_price" data-delta="-1500">-$1,500</button>
+              <button type="button" class="act-btn" data-act="move_price" data-delta="-4500">-$4,500</button>
+              <button type="button" class="act-btn primary" data-act="pulse_tick">Pulse Live Tick</button>
             </div>
             <div style="margin-bottom:12px;">
-              <canvas id="btcChart" height="200" style="width:100%;background:#06090E;border:1px solid #1E293B;border-radius:12px;display:block;"></canvas>
+              <canvas id="btcChart" height="220" style="width:100%;height:220px;background:#06090E;border:1px solid #1E293B;border-radius:12px;display:block;"></canvas>
             </div>
             <div class="controls">
               <select id="levSelect">
@@ -1283,8 +1268,8 @@ const server = http.createServer(async (req, res) => {
                 <option value="100">1:100</option>
               </select>
               <input id="qtyInput" type="number" value="1" min="1" step="1" placeholder="Qty" />
-              <button type="button" class="act-btn primary" onclick="openTrade('buy')">BUY</button>
-              <button type="button" class="act-btn danger" onclick="openTrade('sell')">SELL</button>
+              <button type="button" class="act-btn primary" data-act="open_trade" data-side="buy">BUY</button>
+              <button type="button" class="act-btn danger" data-act="open_trade" data-side="sell">SELL</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -1304,8 +1289,8 @@ const server = http.createServer(async (req, res) => {
             </div>
             <div id="compSummary" class="info-box muted"></div>
             <div class="controls">
-              <button type="button" class="act-btn primary" onclick="sendAction({action: \'join_competition\' })">Join Competition</button>
-              <button type="button" class="act-btn" onclick="selectMenuItem('trade')">Open Trade Screen</button>
+              <button type="button" class="act-btn primary" data-act="join_competition">Join Competition</button>
+              <button type="button" class="act-btn" data-nav="trade">Open Trade Screen</button>
             </div>
             <div id="accountSummary" class="muted"></div>
           </div>
@@ -1323,7 +1308,7 @@ const server = http.createServer(async (req, res) => {
               <input id="topAmt" type="number" value="1000" min="1" placeholder="Amount (BPC)" />
               <input id="topUtr" type="text" placeholder="UTR Reference" />
               <input id="topCpn" type="text" placeholder="Coupon code" />
-              <button type="button" class="act-btn primary" onclick="submitTopup()">Add Funds</button>
+              <button type="button" class="act-btn primary" data-act="submit_topup">Add Funds</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -1343,9 +1328,9 @@ const server = http.createServer(async (req, res) => {
             </div>
             <div class="controls">
               <input id="authTarget" type="text" placeholder="Phone (+91...) or email" />
-              <button type="button" class="act-btn primary" onclick="requestOtp()">Send OTP</button>
+              <button type="button" class="act-btn primary" data-act="request_otp">Send OTP</button>
               <input id="authOtp" type="text" placeholder="Enter OTP" />
-              <button type="button" class="act-btn primary" onclick="verifyOtp()">Verify OTP</button>
+              <button type="button" class="act-btn primary" data-act="verify_otp">Verify OTP</button>
             </div>
             <div id="authStatus" class="muted" style="margin-top:8px;">Ready for OTP sign-in via /api/auth.</div>
           </div>
@@ -1377,7 +1362,7 @@ const server = http.createServer(async (req, res) => {
             <div class="controls">
               <input id="tktSubj" type="text" placeholder="Subject" />
               <input id="tktMsg" type="text" placeholder="Describe issue..." />
-              <button type="button" class="act-btn primary" onclick="createTicket()">Raise Ticket</button>
+              <button type="button" class="act-btn primary" data-act="create_ticket">Raise Ticket</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -1413,8 +1398,8 @@ const server = http.createServer(async (req, res) => {
               <div><b>Play Store Readiness:</b> PWA manifest + responsive mobile drawer ready for TWA / Capacitor</div>
             </div>
             <div class="controls">
-              <button type="button" class="act-btn" onclick="selectMenuItem('auth')">OTP &amp; Account</button>
-              <button type="button" class="act-btn" onclick="selectMenuItem('tickets')">Tickets &amp; Alerts</button>
+              <button type="button" class="act-btn" data-nav="auth">OTP &amp; Account</button>
+              <button type="button" class="act-btn" data-nav="tickets">Tickets &amp; Alerts</button>
             </div>
           </div>
         </section>
@@ -1442,8 +1427,8 @@ const server = http.createServer(async (req, res) => {
             <div class="controls">
               <input id="cashAmt" type="number" value="500" min="1" placeholder="BPC Amount" />
               <input id="cashReason" type="text" value="Manual BPC adjustment" placeholder="Mandatory reason" />
-              <button type="button" class="act-btn primary" onclick="cashMove('in')">Cash In</button>
-              <button type="button" class="act-btn danger" onclick="cashMove('out')">Cash Out</button>
+              <button type="button" class="act-btn primary" data-act="admin_cash" data-kind="in">Cash In</button>
+              <button type="button" class="act-btn danger" data-act="admin_cash" data-kind="out">Cash Out</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -1484,421 +1469,657 @@ const server = http.createServer(async (req, res) => {
   </div>
 
   <script>
-    let authChallengeId = "";
-    let lastPrice = 95000;
-    let currentState = null;
-    const priceHistory = [94420, 94680, 94510, 94890, 95120, 94940, 95240, 95060, 95290, 95000];
+    (function () {
+      let authChallengeId = "";
+      let lastPrice = 95000;
+      let currentState = null;
+      const priceHistory = [94420, 94680, 94510, 94890, 95120, 94940, 95240, 95060, 95290, 95000];
 
-    const fallbackState = {
-      btcPrice: 95000,
-      unreadNotifications: 1,
-      wallet: {
-        balanceBpc: 2500,
-        ledger: [
-          { type: "topup_credit", direction: "credit", amount: 2500, balanceAfter: 2500, note: "Starting BPC wallet balance" }
-        ]
-      },
-      competition: {
-        name: "BharatPips BTC Pro Cup",
-        entryPrice: 500,
-        startingBalance: 100000,
-        status: "upcoming",
-        rules: { dailyDdPct: 5, maxDdPct: 10, profitTargetPct: 10, durationDays: 7 }
-      },
-      tradingAccount: null,
-      positions: [],
-      leaderboard: [
-        { rank: 1, displayName: "Aarav FX", pnlPct: 4.5, maxDrawdownPctUsed: 1.1, state: "active" }
-      ],
-      tickets: [],
-      notifications: [
-        { id: "notif_init", title: "Welcome to BharatPips", body: "Select any option from the left menu to open its full screen.", read: false }
-      ],
-      topupRequests: [],
-      audits: [],
-      fraudFlags: []
-    };
+      const fallbackState = {
+        btcPrice: 95000,
+        unreadNotifications: 1,
+        wallet: {
+          balanceBpc: 2500,
+          ledger: [
+            { type: "topup_credit", direction: "credit", amount: 2500, balanceAfter: 2500, note: "Starting BPC wallet balance" }
+          ]
+        },
+        competition: {
+          name: "BharatPips BTC Pro Cup",
+          entryPrice: 500,
+          startingBalance: 100000,
+          status: "upcoming",
+          rules: { dailyDdPct: 5, maxDdPct: 10, profitTargetPct: 10, durationDays: 7 }
+        },
+        tradingAccount: null,
+        positions: [],
+        leaderboard: [
+          { rank: 1, displayName: "Aarav FX", pnlPct: 4.5, maxDrawdownPctUsed: 1.1, state: "active" }
+        ],
+        tickets: [],
+        notifications: [
+          { id: "notif_init", title: "Welcome to BharatPips", body: "Select any option from the left menu to open its full screen.", read: false }
+        ],
+        topupRequests: [],
+        audits: [],
+        fraudFlags: []
+      };
 
-    function showToast(msg, isError) {
-      const el = document.getElementById("toast");
-      if (!el) return;
-      el.style.display = "block";
-      el.style.borderColor = isError ? "#EF4444" : "#10B981";
-      el.textContent = msg;
-    }
+      const sideImg = document.getElementById("sideLogoImg");
+      const topImg = document.getElementById("topLogoImg");
+      if (sideImg) sideImg.addEventListener("error", function () { sideImg.style.display = "none"; });
+      if (topImg) topImg.addEventListener("error", function () { topImg.style.display = "none"; });
 
-    function toggleSidebar() {
-      const sb = document.getElementById("sidebar");
-      const bd = document.getElementById("sidebarBackdrop");
-      if (!sb || !bd) return;
-      const open = sb.classList.toggle("open");
-      if (open) bd.classList.add("open");
-      else bd.classList.remove("open");
-    }
-
-    function closeSidebar() {
-      const sb = document.getElementById("sidebar");
-      const bd = document.getElementById("sidebarBackdrop");
-      if (sb) sb.classList.remove("open");
-      if (bd) bd.classList.remove("open");
-    }
-
-    const menuMeta = {
-      overview: { label: "OVERVIEW", display: "grid" },
-      dashboard: { label: "DASHBOARD", display: "grid" },
-      trade: { label: "CHART & TRADE", display: "grid" },
-      competitions: { label: "COMPETITIONS", display: "grid" },
-      wallet: { label: "WALLET & PAYOUTS", display: "grid" },
-      auth: { label: "OTP & KYC", display: "grid" },
-      ranking: { label: "RANKING", display: "grid" },
-      tickets: { label: "TICKETS & ALERTS", display: "grid" },
-      settings: { label: "SETTINGS", display: "grid" },
-      admin: { label: "GALAXY ADMIN", display: "grid" }
-    };
-
-    function selectMenuItem(key) {
-      const items = Object.keys(menuMeta);
-      items.forEach((k) => {
-        const view = document.getElementById("view-" + k);
-        if (view) view.style.display = (k === key) ? (menuMeta[k].display || "grid") : "none";
-        const navBtn = document.getElementById("nav-" + k);
-        if (navBtn) {
-          if (k === key) navBtn.classList.add("active");
-          else navBtn.classList.remove("active");
-        }
-      });
-      const badge = document.getElementById("screenTitleBadge");
-      const meta = menuMeta[key] || menuMeta.overview;
-      if (badge) badge.innerHTML = '<span class="live-dot"></span>' + meta.label;
-      closeSidebar();
-      if (key === "trade") {
-        setTimeout(() => drawBtcChart((currentState && currentState.btcPrice) || lastPrice), 40);
+      function showToast(msg, isError) {
+        const el = document.getElementById("toast");
+        if (!el) return;
+        el.style.display = "block";
+        el.style.borderColor = isError ? "#EF4444" : "#10B981";
+        el.textContent = String(msg || "");
       }
-    }
 
-    function simulateLiveTick() {
-      const base = (currentState && Number(currentState.btcPrice)) || lastPrice || 95000;
-      const swing = Math.round((Math.random() - 0.48) * 650);
-      drawBtcChart(base + swing);
-      showToast("Live tick: $" + (base + swing).toLocaleString(), false);
-    }
+      function toggleSidebar() {
+        const sb = document.getElementById("sidebar");
+        const bd = document.getElementById("sidebarBackdrop");
+        if (!sb || !bd) return;
+        const open = sb.classList.toggle("open");
+        if (open) bd.classList.add("open");
+        else bd.classList.remove("open");
+      }
 
-    async function sendAction(payload) {
-      try {
-        const res = await fetch("/api/action", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+      function closeSidebar() {
+        const sb = document.getElementById("sidebar");
+        const bd = document.getElementById("sidebarBackdrop");
+        if (sb) sb.classList.remove("open");
+        if (bd) bd.classList.remove("open");
+      }
+
+      const menuLabels = {
+        overview: "OVERVIEW",
+        dashboard: "DASHBOARD",
+        trade: "CHART & TRADE",
+        competitions: "COMPETITIONS",
+        wallet: "WALLET & PAYOUTS",
+        auth: "OTP & KYC",
+        ranking: "RANKING",
+        tickets: "TICKETS & ALERTS",
+        settings: "SETTINGS",
+        admin: "GALAXY ADMIN"
+      };
+
+      function selectMenuItem(key) {
+        const targetKey = menuLabels[key] ? key : "overview";
+        Object.keys(menuLabels).forEach(function (k) {
+          const view = document.getElementById("view-" + k);
+          if (view) view.style.display = (k === targetKey) ? "grid" : "none";
+          const navBtn = document.getElementById("nav-" + k);
+          if (navBtn) {
+            if (k === targetKey) navBtn.classList.add("active");
+            else navBtn.classList.remove("active");
+          }
         });
-        const data = await res.json();
-        if (!res.ok || (!data.ok && data.error)) {
-          showToast(data.error || "Action failed", true);
-        } else if (payload.action) {
-          showToast("Updated: " + payload.action, false);
+        const badge = document.getElementById("screenTitleBadge");
+        if (badge) {
+          badge.textContent = "";
+          const dot = document.createElement("span");
+          dot.className = "live-dot";
+          badge.appendChild(dot);
+          badge.appendChild(document.createTextNode(menuLabels[targetKey]));
         }
-        if (data.state) render(data.state);
-      } catch (err) {
-        showToast("Network error while sending action", true);
+        closeSidebar();
+        if (targetKey === "trade") {
+          requestAnimationFrame(function () {
+            drawBtcChart((currentState && currentState.btcPrice) || lastPrice);
+          });
+        }
       }
-    }
 
-    function submitTopup() {
-      sendAction({action: "submit_topup",
-        amount: Number(document.getElementById("topAmt").value || 1000),
-        utr: document.getElementById("topUtr").value,
-        couponCode: document.getElementById("topCpn").value
-      });
-    }
+      function simulateLiveTick() {
+        const base = (currentState && Number(currentState.btcPrice)) || lastPrice || 95000;
+        const swing = Math.round((Math.random() - 0.48) * 650);
+        const nextPrice = Math.max(1000, base + swing);
+        lastPrice = nextPrice;
+        if (currentState) currentState.btcPrice = nextPrice;
+        if (document.getElementById("kpiBtc")) document.getElementById("kpiBtc").textContent = "$" + nextPrice.toLocaleString();
+        if (document.getElementById("btcBadge")) document.getElementById("btcBadge").textContent = "$" + nextPrice.toLocaleString();
+        drawBtcChart(nextPrice);
+        showToast("Live tick: $" + nextPrice.toLocaleString(), false);
+      }
 
-    function openTrade(side) {
-      sendAction({action: "open_trade",
-        side,
-        leverage: Number(document.getElementById("levSelect").value),
-        qty: Number(document.getElementById("qtyInput").value || 1)
-      });
-    }
+      async function sendAction(payload) {
+        try {
+          const res = await fetch("/api/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok || (!data.ok && data.error)) {
+            showToast(data.error || "Action failed", true);
+          } else if (payload && payload.action) {
+            showToast("Updated: " + payload.action, false);
+          }
+          if (data && data.state) render(data.state);
+        } catch (err) {
+          showToast("Network error while sending action", true);
+        }
+      }
 
-    function cashMove(kind) {
-      sendAction({action: "admin_cash",
-        kind,
-        amount: Number(document.getElementById("cashAmt").value || 500),
-        reason: document.getElementById("cashReason").value
-      });
-    }
+      async function requestOtp() {
+        const targetEl = document.getElementById("authTarget");
+        const target = targetEl ? targetEl.value.trim() : "";
+        try {
+          const res = await fetch("/api/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "request_otp", channel: "sms", target: target })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            showToast(data.error || "OTP request failed", true);
+            return;
+          }
+          authChallengeId = data.challengeId || data.id || "";
+          const st = document.getElementById("authStatus");
+          if (st) {
+            st.textContent = "OTP sent" + (data.devCode ? " (dev code: " + data.devCode + ")" : "") +
+              (authChallengeId ? " • challenge: " + authChallengeId : "");
+          }
+          showToast("OTP requested", false);
+        } catch (err) {
+          showToast("OTP request network error", true);
+        }
+      }
 
-    function createTicket() {
-      sendAction({action: "create_ticket",
-        subject: document.getElementById("tktSubj").value,
-        message: document.getElementById("tktMsg").value
-      });
-    }
+      async function verifyOtp() {
+        const otpEl = document.getElementById("authOtp");
+        const code = otpEl ? otpEl.value.trim() : "";
+        try {
+          const res = await fetch("/api/auth", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "verify_otp", challengeId: authChallengeId, code: code })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            showToast(data.error || "OTP verify failed", true);
+            return;
+          }
+          const badge = document.getElementById("authBadge");
+          const st = document.getElementById("authStatus");
+          if (badge) badge.textContent = "VERIFIED";
+          if (st) st.textContent = "Signed in (" + (data.role || "trader") + ")";
+          showToast("OTP verified", false);
+        } catch (err) {
+          showToast("OTP verify network error", true);
+        }
+      }
 
-    async function requestOtp() {
-      const target = document.getElementById("authTarget").value.trim();
-      try {
-        const res = await fetch("/api/auth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "request_otp", channel: "sms", target })
+      function drawBtcChart(price) {
+        const canvas = document.getElementById("btcChart");
+        if (!canvas) return;
+        const p = Number(price || 95000);
+        if (priceHistory[priceHistory.length - 1] !== p) {
+          priceHistory.push(p);
+          if (priceHistory.length > 36) priceHistory.shift();
+        }
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const parentW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
+        const rectW = canvas.getBoundingClientRect().width;
+        const w = canvas.width = Math.max(320, Math.floor(rectW || parentW || 640));
+        const h = canvas.height = 220;
+
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+        ctx.lineWidth = 1;
+        for (let g = 1; g <= 3; g++) {
+          const gy = Math.floor((h * g) / 4);
+          ctx.beginPath();
+          ctx.moveTo(10, gy);
+          ctx.lineTo(w - 10, gy);
+          ctx.stroke();
+        }
+
+        const minP = Math.min.apply(null, priceHistory) - 200;
+        const maxP = Math.max.apply(null, priceHistory) + 200;
+        const span = Math.max(1, maxP - minP);
+        const isUp = priceHistory.length < 2 || priceHistory[priceHistory.length - 1] >= priceHistory[priceHistory.length - 2];
+        const strokeColor = isUp ? "#10B981" : "#EF4444";
+
+        const pts = priceHistory.map(function (val, i) {
+          const x = priceHistory.length === 1 ? w / 2 : (i / (priceHistory.length - 1)) * (w - 32) + 16;
+          const y = h - 22 - ((val - minP) / span) * (h - 46);
+          return { x: x, y: y, val: val };
         });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          showToast(data.error || "OTP request failed", true);
-          return;
-        }
-        authChallengeId = data.challengeId || data.id || "";
-        document.getElementById("authStatus").textContent =
-          "OTP sent" + (data.devCode ? " (dev code: " + data.devCode + ")" : "") +
-          (authChallengeId ? " • challenge: " + authChallengeId : "");
-        showToast("OTP requested", false);
-      } catch (err) {
-        showToast("OTP request network error", true);
-      }
-    }
 
-    async function verifyOtp() {
-      const code = document.getElementById("authOtp").value.trim();
-      try {
-        const res = await fetch("/api/auth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "verify_otp", challengeId: authChallengeId, code })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          showToast(data.error || "OTP verify failed", true);
-          return;
-        }
-        document.getElementById("authBadge").textContent = "VERIFIED";
-        document.getElementById("authStatus").textContent = "Signed in (" + (data.role || "trader") + ")";
-        showToast("OTP verified", false);
-      } catch (err) {
-        showToast("OTP verify network error", true);
-      }
-    }
+        const grad = ctx.createLinearGradient(0, 20, 0, h);
+        grad.addColorStop(0, isUp ? "rgba(16, 185, 129, 0.28)" : "rgba(239, 68, 68, 0.28)");
+        grad.addColorStop(1, "rgba(6, 9, 14, 0.0)");
 
-    function drawBtcChart(price) {
-      const canvas = document.getElementById("btcChart");
-      if (!canvas) return;
-      const p = Number(price || 95000);
-      if (priceHistory[priceHistory.length - 1] !== p) {
-        priceHistory.push(p);
-        if (priceHistory.length > 36) priceHistory.shift();
-      }
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      const rect = canvas.getBoundingClientRect();
-      const w = canvas.width = Math.max(320, Math.floor(rect.width || canvas.clientWidth || 560));
-      const h = canvas.height = 200;
-
-      ctx.clearRect(0, 0, w, h);
-
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
-      ctx.lineWidth = 1;
-      for (let g = 1; g <= 3; g++) {
-        const gy = Math.floor((h * g) / 4);
         ctx.beginPath();
-        ctx.moveTo(10, gy);
-        ctx.lineTo(w - 10, gy);
+        pts.forEach(function (pt, i) {
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.5;
         ctx.stroke();
+
+        ctx.lineTo(pts[pts.length - 1].x, h - 12);
+        ctx.lineTo(pts[0].x, h - 12);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        const lastPt = pts[pts.length - 1];
+        ctx.beginPath();
+        ctx.arc(lastPt.x, lastPt.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = strokeColor;
+        ctx.fill();
+
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = "bold 12px monospace";
+        ctx.fillText("BTCUSD $" + p.toLocaleString() + " • " + priceHistory.length + " ticks", 14, 18);
       }
 
-      const minP = Math.min(...priceHistory) - 200;
-      const maxP = Math.max(...priceHistory) + 200;
-      const span = Math.max(1, maxP - minP);
-      const isUp = priceHistory.length < 2 || priceHistory[priceHistory.length - 1] >= priceHistory[priceHistory.length - 2];
-      const strokeColor = isUp ? "#10B981" : "#EF4444";
-
-      const pts = priceHistory.map((val, i) => {
-        const x = priceHistory.length === 1 ? w / 2 : (i / (priceHistory.length - 1)) * (w - 32) + 16;
-        const y = h - 22 - ((val - minP) / span) * (h - 46);
-        return { x, y, val };
-      });
-
-      const grad = ctx.createLinearGradient(0, 20, 0, h);
-      grad.addColorStop(0, isUp ? "rgba(16, 185, 129, 0.28)" : "rgba(239, 68, 68, 0.28)");
-      grad.addColorStop(1, "rgba(6, 9, 14, 0.0)");
-
-      ctx.beginPath();
-      pts.forEach((pt, i) => {
-        if (i === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      });
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-
-      ctx.lineTo(pts[pts.length - 1].x, h - 12);
-      ctx.lineTo(pts[0].x, h - 12);
-      ctx.closePath();
-      ctx.fillStyle = grad;
-      ctx.fill();
-
-      const lastPt = pts[pts.length - 1];
-      ctx.beginPath();
-      ctx.arc(lastPt.x, lastPt.y, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = strokeColor;
-      ctx.fill();
-
-      ctx.fillStyle = "#E2E8F0";
-      ctx.font = "bold 12px monospace";
-      ctx.fillText("BTCUSD $" + p.toLocaleString() + " • " + priceHistory.length + " ticks", 14, 18);
-    }
-
-    function render(s) {
-      const state = s || fallbackState;
-      currentState = state;
-      const btc = Number(state.btcPrice || 95000);
-      lastPrice = btc;
-
-      drawBtcChart(btc);
-
-      const walletBal = (state.wallet && state.wallet.balanceBpc != null) ? state.wallet.balanceBpc : 0;
-      const equityText = state.tradingAccount ? ("$" + Number(state.tradingAccount.equity).toLocaleString()) : "$100,000";
-      const openCount = String((state.positions || []).filter(p => p.status === "open").length);
-
-      if (document.getElementById("kpiWallet")) document.getElementById("kpiWallet").textContent = walletBal + " BPC";
-      if (document.getElementById("kpiEquity")) document.getElementById("kpiEquity").textContent = equityText;
-      if (document.getElementById("kpiBtc")) document.getElementById("kpiBtc").textContent = "$" + btc.toLocaleString();
-      if (document.getElementById("kpiPos")) document.getElementById("kpiPos").textContent = openCount;
-      if (document.getElementById("balBadge")) document.getElementById("balBadge").textContent = walletBal + " BPC";
-      if (document.getElementById("btcBadge")) document.getElementById("btcBadge").textContent = "$" + btc.toLocaleString();
-      if (document.getElementById("compStatusBadge")) {
-        document.getElementById("compStatusBadge").textContent = String((state.competition && state.competition.status) || "UPCOMING").toUpperCase();
-      }
-      if (document.getElementById("notifBadge")) {
-        document.getElementById("notifBadge").textContent = (state.unreadNotifications || 0) + " Unread";
+      function makeEmptyRow(colSpan, text) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = colSpan;
+        td.className = "muted";
+        td.textContent = text;
+        tr.appendChild(td);
+        return tr;
       }
 
-      const comp = state.competition || fallbackState.competition;
-      const rules = comp.rules || {};
-      if (document.getElementById("overviewSummary")) {
-        document.getElementById("overviewSummary").innerHTML =
-          "<div><b>Tournament:</b> " + (comp.name || "BharatPips BTC Pro Cup") + "</div>" +
-          "<div style='margin-top:4px;'><b>Wallet:</b> " + walletBal + " BPC • <b>BTCUSD:</b> $" + btc.toLocaleString() + "</div>" +
-          "<div style='margin-top:4px;'><b>Rules:</b> Daily DD " + (rules.dailyDdPct ?? 5) + "% • Max DD " + (rules.maxDdPct ?? 10) + "% • Target " + (rules.profitTargetPct ?? 10) + "%</div>";
+      function makeCell(text, className) {
+        const td = document.createElement("td");
+        if (className) td.className = className;
+        td.textContent = String(text);
+        return td;
       }
 
-      if (document.getElementById("dashAccountBox")) {
-        document.getElementById("dashAccountBox").innerHTML =
-          "<div><b>Balance:</b> " + walletBal + " BPC • <b>Equity:</b> " + equityText + " • <b>Open Trades:</b> " + openCount + "</div>" +
-          "<div style='margin-top:6px;' class='muted'>Click any menu option on the left (Chart &amp; Trade, Competitions, Wallet &amp; Payouts, OTP &amp; KYC, Ranking, Tickets &amp; Alerts, Settings, Galaxy Admin) to open that screen.</div>";
-      }
-
-      if (document.getElementById("compSummary")) {
-        document.getElementById("compSummary").innerHTML =
-          "<div><b>" + (comp.name || "BharatPips BTC Pro Cup") + "</b></div>" +
-          "<div style='margin-top:4px;'>Entry: <span class='num'><b>" + (comp.entryPrice ?? 500) + " BPC</b></span> • Start Capital: <span class='num'><b>$" + Number(comp.startingBalance ?? 100000).toLocaleString() + "</b></span></div>" +
-          "<div style='margin-top:4px;'>Daily DD: <b>" + (rules.dailyDdPct ?? 5) + "%</b> • Max DD: <b>" + (rules.maxDdPct ?? 10) + "%</b> • Target: <b>" + (rules.profitTargetPct ?? 10) + "%</b></div>";
-      }
-
-      if (document.getElementById("accountSummary")) {
-        document.getElementById("accountSummary").innerHTML = state.tradingAccount
-          ? "<span class='badge'>" + String(state.tradingAccount.state).toUpperCase() + "</span> " +
-            "<span class='num'>Equity: " + state.tradingAccount.equity + "</span> • " +
-            "<span class='num'>Balance: " + state.tradingAccount.balance + "</span>"
-          : "Tap <b>Join Competition</b> to activate your tournament trading account.";
-      }
-
-      const ledger = (state.wallet && state.wallet.ledger) || [];
-      document.getElementById("ledgerRows").innerHTML = ledger.map(e =>
-        "<tr><td>" + e.type + "</td><td>" + e.direction + "</td><td class='num'>" + e.amount + "</td><td class='num'>" + e.balanceAfter + "</td><td class='muted'>" + (e.note || "") + "</td></tr>"
-      ).join("") || "<tr><td colspan='5' class='muted'>No wallet entries yet</td></tr>";
-
-      const positions = state.positions || [];
-      document.getElementById("posRows").innerHTML = positions.map(p =>
-        "<tr><td class='num'>" + p.id + "</td><td>" + String(p.side || "").toUpperCase() + "</td><td class='num'>1:" + p.leverage +
-        "</td><td class='num'>" + p.entryPrice + "</td><td class='num'>" + (p.pnl ?? "open") +
-        "</td><td>" + (p.status === "open"
-          ? "<button type='button' class='act-btn' data-act='close_trade' data-id="' + p.id + '">Close</button>"
-          : p.status) + "</td></tr>"
-      ).join("") || "<tr><td colspan='6' class='muted'>No open trades yet</td></tr>";
-
-      const lb = state.leaderboard || [];
-      const lbHtml = lb.map(r =>
-        "<tr><td class='num'>#" + r.rank + "</td><td>" + r.displayName +
-        "</td><td class='num'>" + Number(r.pnlPct).toFixed(2) + "%</td><td class='num'>" +
-        Number(r.maxDrawdownPctUsed).toFixed(2) + "%</td><td>" + r.state + "</td></tr>"
-      ).join("");
-      if (document.getElementById("lbRows")) document.getElementById("lbRows").innerHTML = lbHtml;
-      if (document.getElementById("lbRowsOverview")) document.getElementById("lbRowsOverview").innerHTML = lbHtml;
-
-      const tickets = state.tickets || [];
-      document.getElementById("ticketRows").innerHTML = tickets.map(t =>
-        "<tr><td class='num'>" + t.id + "</td><td>" + t.subject + "</td><td>" + t.status + "</td><td class='muted'>" + (t.adminNote || "") + "</td></tr>"
-      ).join("") || "<tr><td colspan='4' class='muted'>No support tickets yet</td></tr>";
-
-      const notifs = state.notifications || [];
-      document.getElementById("notifRows").innerHTML = notifs.map(n =>
-        "<tr><td><b>" + n.title + "</b></td><td class='muted'>" + n.body + "</td><td>" +
-        (n.read ? "Read" : "<button type='button' class='act-btn' data-act='mark_notif_read' data-id='" + n.id + "'>Mark Read</button>") +
-        "</td></tr>"
-      ).join("");
-
-      const topups = state.topupRequests || [];
-      document.getElementById("adminTopupRows").innerHTML = topups.map(t =>
-        "<tr><td class='num'>" + t.id + "</td><td class='num'>" + t.utr +
-        "</td><td class='num'>" + t.claimedAmount + "</td><td>" + (t.duplicateFlag ? "YES" : "No") +
-        "</td><td>" + t.status + "</td><td>" + (t.status === "pending"
-          ? "<button type='button' class='act-btn primary' data-act='approve_topup' data-id='" + t.id + "'>Approve</button> " +
-            "<button type='button' class='act-btn danger' data-act='reject_topup' data-id='" + t.id + "'>Reject</button>"
-          : "-") + "</td></tr>"
-      ).join("") || "<tr><td colspan='6' class='muted'>No topup requests</td></tr>";
-
-      const audits = state.audits || [];
-      document.getElementById("auditRows").innerHTML = audits.map(a =>
-        "<tr><td>" + a.action + "</td><td class='muted'>" + a.reason + "</td></tr>"
-      ).join("") || "<tr><td colspan='2' class='muted'>No audit logs</td></tr>";
-
-      const fraud = state.fraudFlags || [];
-      document.getElementById("fraudRows").innerHTML = fraud.map(f =>
-        "<tr><td>" + f.category + "</td><td>" + f.severity + "</td><td class='muted'>" + f.detail +
-        "</td><td>" + f.status + "</td><td>" + (f.status === "open"
-          ? "<button type='button' class='act-btn primary' data-act='resolve_fraud_flag' data-id='" + f.id + "' data-status='cleared' data-note='Cleared'>Clear</button> " +
-            "<button type='button' class='act-btn danger' data-act='resolve_fraud_flag' data-id='" + f.id + "' data-status='confirmed_fraud' data-note='Fraud'>Flag Fraud</button>"
-          : "-") + "</td></tr>"
-      ).join("") || "<tr><td colspan='5' class='muted'>No fraud flags</td></tr>";
-
-      document.getElementById("adminTicketRows").innerHTML = tickets.map(t =>
-        "<tr><td class='num'>" + t.id + "</td><td>" + t.subject + "</td><td>" + t.status + "</td><td>" +
-        (t.status !== "resolved"
-          ? "<button type='button' class='act-btn primary' data-act='resolve_ticket' data-id='" + t.id + "' data-note='Verified & resolved'>Resolve</button>"
-          : "-") + "</td></tr>"
-      ).join("") || "<tr><td colspan='4' class='muted'>No admin tickets</td></tr>";
-    }
-
-    render(fallbackState);
-    selectMenuItem("overview");
-    fetch("/api/state")
-      .then(r => r.json())
-      .then(data => {
-        if (data && (data.ok || data.wallet)) render(data);
-      })
-      .catch(() => {});
-    document.addEventListener("click", (ev) => {
-      const btn = ev.target && ev.target.closest ? ev.target.closest("button[data-act]") : null;
-      if (!btn) return;
-      const act = btn.getAttribute("data-act");
-      const id = btn.getAttribute("data-id") || "";
-      if (act === "close_trade") sendAction({ action: "close_trade", tradeId: id });
-      else if (act === "mark_notif_read") sendAction({ action: "mark_notif_read", notificationId: id });
-      else if (act === "approve_topup") sendAction({ action: "approve_topup", requestId: id });
-      else if (act === "reject_topup") sendAction({ action: "reject_topup", requestId: id });
-      else if (act === "resolve_fraud_flag") {
-        sendAction({
-          action: "resolve_fraud_flag",
-          flagId: id,
-          status: btn.getAttribute("data-status") || "cleared",
-          note: btn.getAttribute("data-note") || "Resolved"
+      function makeActionButton(label, extraClass, attrs) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "act-btn" + (extraClass ? " " + extraClass : "");
+        btn.textContent = label;
+        Object.keys(attrs).forEach(function (k) {
+          btn.setAttribute(k, String(attrs[k]));
         });
-      } else if (act === "resolve_ticket") {
-        sendAction({
-          action: "resolve_ticket",
-          ticketId: id,
-          adminNote: btn.getAttribute("data-note") || "Verified & resolved"
+        return btn;
+      }
+
+      function renderLeaderboard(tbodyId, rows) {
+        const tbody = document.getElementById(tbodyId);
+        if (!tbody) return;
+        tbody.textContent = "";
+        if (!rows || !rows.length) {
+          tbody.appendChild(makeEmptyRow(5, "No leaderboard entries yet"));
+          return;
+        }
+        rows.forEach(function (r) {
+          const tr = document.createElement("tr");
+          tr.appendChild(makeCell("#" + r.rank, "num"));
+          tr.appendChild(makeCell(r.displayName || "Trader"));
+          tr.appendChild(makeCell(Number(r.pnlPct || 0).toFixed(2) + "%", "num"));
+          tr.appendChild(makeCell(Number(r.maxDrawdownPctUsed || 0).toFixed(2) + "%", "num"));
+          tr.appendChild(makeCell(r.state || "active"));
+          tbody.appendChild(tr);
         });
       }
-    });
+
+      function render(s) {
+        const state = s || fallbackState;
+        currentState = state;
+        const btc = Number(state.btcPrice || 95000);
+        lastPrice = btc;
+
+        drawBtcChart(btc);
+
+        const walletBal = (state.wallet && state.wallet.balanceBpc != null) ? state.wallet.balanceBpc : 0;
+        const equityText = state.tradingAccount ? ("$" + Number(state.tradingAccount.equity).toLocaleString()) : "$100,000";
+        const openCount = String((state.positions || []).filter(function (p) { return p.status === "open"; }).length);
+
+        if (document.getElementById("kpiWallet")) document.getElementById("kpiWallet").textContent = walletBal + " BPC";
+        if (document.getElementById("kpiEquity")) document.getElementById("kpiEquity").textContent = equityText;
+        if (document.getElementById("kpiBtc")) document.getElementById("kpiBtc").textContent = "$" + btc.toLocaleString();
+        if (document.getElementById("kpiPos")) document.getElementById("kpiPos").textContent = openCount;
+        if (document.getElementById("balBadge")) document.getElementById("balBadge").textContent = walletBal + " BPC";
+        if (document.getElementById("btcBadge")) document.getElementById("btcBadge").textContent = "$" + btc.toLocaleString();
+        if (document.getElementById("compStatusBadge")) {
+          document.getElementById("compStatusBadge").textContent = String((state.competition && state.competition.status) || "UPCOMING").toUpperCase();
+        }
+        if (document.getElementById("notifBadge")) {
+          document.getElementById("notifBadge").textContent = (state.unreadNotifications || 0) + " Unread";
+        }
+
+        const comp = state.competition || fallbackState.competition;
+        const rules = comp.rules || {};
+
+        const ov = document.getElementById("overviewSummary");
+        if (ov) {
+          ov.textContent = "Tournament: " + (comp.name || "BharatPips BTC Pro Cup") +
+            " • Wallet: " + walletBal + " BPC • BTCUSD: $" + btc.toLocaleString() +
+            " • Rules: Daily DD " + (rules.dailyDdPct != null ? rules.dailyDdPct : 5) + "% / Max DD " +
+            (rules.maxDdPct != null ? rules.maxDdPct : 10) + "% / Target " +
+            (rules.profitTargetPct != null ? rules.profitTargetPct : 10) + "%";
+        }
+
+        const dashBox = document.getElementById("dashAccountBox");
+        if (dashBox) {
+          dashBox.textContent = "Balance: " + walletBal + " BPC • Equity: " + equityText +
+            " • Open Trades: " + openCount + ". Use the left menu to switch to Chart & Trade, Competitions, Wallet, OTP, Ranking, or Admin.";
+        }
+
+        const compBox = document.getElementById("compSummary");
+        if (compBox) {
+          compBox.textContent = (comp.name || "BharatPips BTC Pro Cup") +
+            " — Entry: " + (comp.entryPrice != null ? comp.entryPrice : 500) + " BPC • Start Capital: $" +
+            Number(comp.startingBalance != null ? comp.startingBalance : 100000).toLocaleString() +
+            " • Daily DD: " + (rules.dailyDdPct != null ? rules.dailyDdPct : 5) + "% • Max DD: " +
+            (rules.maxDdPct != null ? rules.maxDdPct : 10) + "% • Target: " +
+            (rules.profitTargetPct != null ? rules.profitTargetPct : 10) + "%";
+        }
+
+        const accBox = document.getElementById("accountSummary");
+        if (accBox) {
+          accBox.textContent = state.tradingAccount
+            ? ("Status: " + String(state.tradingAccount.state).toUpperCase() +
+              " • Equity: $" + Number(state.tradingAccount.equity).toLocaleString() +
+              " • Balance: $" + Number(state.tradingAccount.balance).toLocaleString())
+            : "Tap Join Competition to activate your tournament trading account.";
+        }
+
+        // Ledger rows
+        const ledgerBody = document.getElementById("ledgerRows");
+        if (ledgerBody) {
+          ledgerBody.textContent = "";
+          const ledger = (state.wallet && state.wallet.ledger) || [];
+          if (!ledger.length) {
+            ledgerBody.appendChild(makeEmptyRow(5, "No wallet entries yet"));
+          } else {
+            ledger.forEach(function (e) {
+              const tr = document.createElement("tr");
+              tr.appendChild(makeCell(e.type));
+              tr.appendChild(makeCell(e.direction));
+              tr.appendChild(makeCell(e.amount, "num"));
+              tr.appendChild(makeCell(e.balanceAfter, "num"));
+              tr.appendChild(makeCell(e.note || "", "muted"));
+              ledgerBody.appendChild(tr);
+            });
+          }
+        }
+
+        // Positions rows
+        const posBody = document.getElementById("posRows");
+        if (posBody) {
+          posBody.textContent = "";
+          const positions = state.positions || [];
+          if (!positions.length) {
+            posBody.appendChild(makeEmptyRow(6, "No open trades yet"));
+          } else {
+            positions.forEach(function (p) {
+              const tr = document.createElement("tr");
+              tr.appendChild(makeCell(p.id, "num"));
+              tr.appendChild(makeCell(String(p.side || "").toUpperCase()));
+              tr.appendChild(makeCell("1:" + p.leverage, "num"));
+              tr.appendChild(makeCell(p.entryPrice, "num"));
+              tr.appendChild(makeCell(p.pnl != null ? p.pnl : "open", "num"));
+              const tdAct = document.createElement("td");
+              if (p.status === "open") {
+                tdAct.appendChild(makeActionButton("Close", "", { "data-act": "close_trade", "data-id": p.id }));
+              } else {
+                tdAct.textContent = String(p.status || "");
+              }
+              tr.appendChild(tdAct);
+              posBody.appendChild(tr);
+            });
+          }
+        }
+
+        renderLeaderboard("lbRows", state.leaderboard || []);
+        renderLeaderboard("lbRowsOverview", state.leaderboard || []);
+
+        // Tickets rows
+        const tickets = state.tickets || [];
+        const tktBody = document.getElementById("ticketRows");
+        if (tktBody) {
+          tktBody.textContent = "";
+          if (!tickets.length) {
+            tktBody.appendChild(makeEmptyRow(4, "No support tickets yet"));
+          } else {
+            tickets.forEach(function (t) {
+              const tr = document.createElement("tr");
+              tr.appendChild(makeCell(t.id, "num"));
+              tr.appendChild(makeCell(t.subject));
+              tr.appendChild(makeCell(t.status));
+              tr.appendChild(makeCell(t.adminNote || "", "muted"));
+              tktBody.appendChild(tr);
+            });
+          }
+        }
+
+        // Notifications rows
+        const notifBody = document.getElementById("notifRows");
+        if (notifBody) {
+          notifBody.textContent = "";
+          const notifs = state.notifications || [];
+          if (!notifs.length) {
+            notifBody.appendChild(makeEmptyRow(3, "No alerts"));
+          } else {
+            notifs.forEach(function (n) {
+              const tr = document.createElement("tr");
+              tr.appendChild(makeCell(n.title));
+              tr.appendChild(makeCell(n.body, "muted"));
+              const tdState = document.createElement("td");
+              if (n.read) {
+                tdState.textContent = "Read";
+              } else {
+                tdState.appendChild(makeActionButton("Mark Read", "", { "data-act": "mark_notif_read", "data-id": n.id }));
+              }
+              tr.appendChild(tdState);
+              notifBody.appendChild(tr);
+            });
+          }
+        }
+
+        // Admin topup rows
+        const topupBody = document.getElementById("adminTopupRows");
+        if (topupBody) {
+          topupBody.textContent = "";
+          const topups = state.topupRequests || [];
+          if (!topups.length) {
+            topupBody.appendChild(makeEmptyRow(6, "No topup requests"));
+          } else {
+            topups.forEach(function (t) {
+              const tr = document.createElement("tr");
+              tr.appendChild(makeCell(t.id, "num"));
+              tr.appendChild(makeCell(t.utr, "num"));
+              tr.appendChild(makeCell(t.claimedAmount, "num"));
+              tr.appendChild(makeCell(t.duplicateFlag ? "YES" : "No"));
+              tr.appendChild(makeCell(t.status));
+              const tdAct = document.createElement("td");
+              if (t.status === "pending") {
+                tdAct.appendChild(makeActionButton("Approve", "primary", { "data-act": "approve_topup", "data-id": t.id }));
+                tdAct.appendChild(document.createTextNode(" "));
+                tdAct.appendChild(makeActionButton("Reject", "danger", { "data-act": "reject_topup", "data-id": t.id }));
+              } else {
+                tdAct.textContent = "-";
+              }
+              tr.appendChild(tdAct);
+              topupBody.appendChild(tr);
+            });
+          }
+        }
+
+        // Admin audit rows
+        const auditBody = document.getElementById("auditRows");
+        if (auditBody) {
+          auditBody.textContent = "";
+          const audits = state.audits || [];
+          if (!audits.length) {
+            auditBody.appendChild(makeEmptyRow(2, "No audit logs"));
+          } else {
+            audits.forEach(function (a) {
+              const tr = document.createElement("tr");
+              tr.appendChild(makeCell(a.action));
+              tr.appendChild(makeCell(a.reason, "muted"));
+              auditBody.appendChild(tr);
+            });
+          }
+        }
+
+        // Admin fraud rows
+        const fraudBody = document.getElementById("fraudRows");
+        if (fraudBody) {
+          fraudBody.textContent = "";
+          const fraud = state.fraudFlags || [];
+          if (!fraud.length) {
+            fraudBody.appendChild(makeEmptyRow(5, "No fraud flags"));
+          } else {
+            fraud.forEach(function (f) {
+              const tr = document.createElement("tr");
+              tr.appendChild(makeCell(f.category));
+              tr.appendChild(makeCell(f.severity));
+              tr.appendChild(makeCell(f.detail, "muted"));
+              tr.appendChild(makeCell(f.status));
+              const tdAct = document.createElement("td");
+              if (f.status === "open") {
+                tdAct.appendChild(makeActionButton("Clear", "primary", { "data-act": "resolve_fraud_flag", "data-id": f.id, "data-status": "cleared", "data-note": "Cleared" }));
+                tdAct.appendChild(document.createTextNode(" "));
+                tdAct.appendChild(makeActionButton("Flag Fraud", "danger", { "data-act": "resolve_fraud_flag", "data-id": f.id, "data-status": "confirmed_fraud", "data-note": "Fraud" }));
+              } else {
+                tdAct.textContent = "-";
+              }
+              tr.appendChild(tdAct);
+              fraudBody.appendChild(tr);
+            });
+          }
+        }
+
+        // Admin ticket queue
+        const adminTktBody = document.getElementById("adminTicketRows");
+        if (adminTktBody) {
+          adminTktBody.textContent = "";
+          if (!tickets.length) {
+            adminTktBody.appendChild(makeEmptyRow(4, "No admin tickets"));
+          } else {
+            tickets.forEach(function (t) {
+              const tr = document.createElement("tr");
+              tr.appendChild(makeCell(t.id, "num"));
+              tr.appendChild(makeCell(t.subject));
+              tr.appendChild(makeCell(t.status));
+              const tdAct = document.createElement("td");
+              if (t.status !== "resolved") {
+                tdAct.appendChild(makeActionButton("Resolve", "primary", { "data-act": "resolve_ticket", "data-id": t.id, "data-note": "Verified & resolved" }));
+              } else {
+                tdAct.textContent = "-";
+              }
+              tr.appendChild(tdAct);
+              adminTktBody.appendChild(tr);
+            });
+          }
+        }
+      }
+
+      const toggleBtn = document.getElementById("sidebarToggleBtn");
+      const backdropEl = document.getElementById("sidebarBackdrop");
+      if (toggleBtn) toggleBtn.addEventListener("click", toggleSidebar);
+      if (backdropEl) backdropEl.addEventListener("click", closeSidebar);
+
+      document.addEventListener("click", function (ev) {
+        const target = ev.target;
+        if (!target || !target.closest) return;
+
+        const navEl = target.closest("[data-nav]");
+        if (navEl) {
+          selectMenuItem(navEl.getAttribute("data-nav") || "overview");
+          return;
+        }
+
+        const actEl = target.closest("[data-act]");
+        if (!actEl) return;
+
+        const act = actEl.getAttribute("data-act");
+        const id = actEl.getAttribute("data-id") || "";
+
+        if (act === "pulse_tick") {
+          simulateLiveTick();
+        } else if (act === "move_price") {
+          sendAction({ action: "move_price", delta: Number(actEl.getAttribute("data-delta") || 0) });
+        } else if (act === "open_trade") {
+          sendAction({
+            action: "open_trade",
+            side: actEl.getAttribute("data-side") || "buy",
+            leverage: Number((document.getElementById("levSelect") || {}).value || 10),
+            qty: Number((document.getElementById("qtyInput") || {}).value || 1)
+          });
+        } else if (act === "join_competition") {
+          sendAction({ action: "join_competition" });
+        } else if (act === "submit_topup") {
+          sendAction({
+            action: "submit_topup",
+            amount: Number((document.getElementById("topAmt") || {}).value || 1000),
+            utr: (document.getElementById("topUtr") || {}).value || "",
+            couponCode: (document.getElementById("topCpn") || {}).value || ""
+          });
+        } else if (act === "request_otp") {
+          requestOtp();
+        } else if (act === "verify_otp") {
+          verifyOtp();
+        } else if (act === "create_ticket") {
+          sendAction({
+            action: "create_ticket",
+            subject: (document.getElementById("tktSubj") || {}).value || "",
+            message: (document.getElementById("tktMsg") || {}).value || ""
+          });
+        } else if (act === "admin_cash") {
+          sendAction({
+            action: "admin_cash",
+            kind: actEl.getAttribute("data-kind") || "in",
+            amount: Number((document.getElementById("cashAmt") || {}).value || 500),
+            reason: (document.getElementById("cashReason") || {}).value || ""
+          });
+        } else if (act === "close_trade") {
+          sendAction({ action: "close_trade", tradeId: id });
+        } else if (act === "mark_notif_read") {
+          sendAction({ action: "mark_notif_read", notificationId: id });
+        } else if (act === "approve_topup") {
+          sendAction({ action: "approve_topup", requestId: id });
+        } else if (act === "reject_topup") {
+          sendAction({ action: "reject_topup", requestId: id });
+        } else if (act === "resolve_fraud_flag") {
+          sendAction({
+            action: "resolve_fraud_flag",
+            flagId: id,
+            status: actEl.getAttribute("data-status") || "cleared",
+            note: actEl.getAttribute("data-note") || "Resolved"
+          });
+        } else if (act === "resolve_ticket") {
+          sendAction({
+            action: "resolve_ticket",
+            ticketId: id,
+            adminNote: actEl.getAttribute("data-note") || "Verified & resolved"
+          });
+        }
+      });
+
+      window.addEventListener("resize", function () {
+        drawBtcChart((currentState && currentState.btcPrice) || lastPrice);
+      });
+
+      render(fallbackState);
+      selectMenuItem("overview");
+      fetch("/api/state")
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (data && (data.ok || data.wallet)) render(data);
+        })
+        .catch(function () {});
+    })();
   </script>
 </body>
 </html>`;
