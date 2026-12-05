@@ -598,82 +598,6 @@ const server = http.createServer(async (req, res) => {
 
     
 
-async function sendOtpEmailDirectly(toEmail: string, otpCode: string, purpose: "register" | "reset_password") {
-  const emailTo = String(toEmail || "").trim().toLowerCase();
-  const subject = purpose === "reset_password"
-    ? "BharatPips Password Reset OTP"
-    : "BharatPips Email Verification OTP";
-  const textBody = `Your BharatPips 6-digit OTP is: ${otpCode}\n\nThis code expires in 10 minutes. Do not share it with anyone.`;
-  const htmlBody = `<div style="font-family:Arial,sans-serif;padding:20px;background:#0b1220;color:#f8fafc;border-radius:10px;">
-    <h2 style="margin:0 0 12px;color:#10b981;">BharatPips Verification</h2>
-    <p style="margin:0 0 14px;color:#cbd5e1;">Use the 6-digit OTP below to ${purpose === "reset_password" ? "reset your password" : "verify your email"}:</p>
-    <div style="font-size:28px;font-weight:700;letter-spacing:6px;padding:12px 18px;background:#111827;border:1px solid #334155;border-radius:8px;display:inline-block;color:#ffffff;">${otpCode}</div>
-    <p style="margin:14px 0 0;font-size:12px;color:#94a3b8;">Valid for 10 minutes.</p>
-  </div>`;
-
-  // Option A: Resend HTTP API (HTTPS 443 - reliable on Render)
-  const resendKey = String(process.env.RESEND_API_KEY || "").trim();
-  const resendFrom = String(process.env.RESEND_FROM || process.env.SMTP_FROM || "BharatPips <onboarding@resend.dev>").trim();
-  if (resendKey && typeof fetch === "function") {
-    try {
-      const r = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + resendKey
-        },
-        body: JSON.stringify({
-          from: resendFrom,
-          to: [emailTo],
-          subject,
-          text: textBody,
-          html: htmlBody
-        })
-      });
-      if (r.ok) return { sent: true, provider: "resend" };
-      const errTxt = await r.text();
-      return { sent: false, reason: "Resend error (" + r.status + "): " + errTxt.slice(0, 140) };
-    } catch (e: any) {
-      return { sent: false, reason: "Resend fetch error: " + (e && e.message ? e.message : String(e)) };
-    }
-  }
-
-  // Option B: SMTP via nodemailer (with short timeout so requests don't hang)
-  const smtpUser = String(process.env.SMTP_USER || process.env.GMAIL_USER || "").trim();
-  const smtpPass = String(process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "").trim();
-  const smtpHost = String(process.env.SMTP_HOST || (smtpUser.endsWith("@gmail.com") ? "smtp.gmail.com" : "")).trim();
-  const smtpPort = Number(process.env.SMTP_PORT || 465);
-  const smtpFrom = String(process.env.SMTP_FROM || smtpUser || "noreply@bharatpips.com").trim();
-
-  if (smtpHost && smtpUser && smtpPass) {
-    try {
-      const nmMod: any = await import("nodemailer");
-      const nodemailer = nmMod.default || nmMod;
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        connectionTimeout: 5000,
-        greetingTimeout: 5000,
-        socketTimeout: 6000,
-        auth: { user: smtpUser, pass: smtpPass }
-      });
-      await transporter.sendMail({
-        from: `"BharatPips" <${smtpFrom}>`,
-        to: emailTo,
-        subject,
-        text: textBody,
-        html: htmlBody
-      });
-      return { sent: true, provider: "smtp" };
-    } catch (e: any) {
-      return { sent: false, reason: "SMTP error: " + (e && e.message ? e.message : String(e)) };
-    }
-  }
-
-  return { sent: false, reason: "SMTP_USER/SMTP_PASS or RESEND_API_KEY not configured on server." };
-}
-
 async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean) {
   const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
   const sbKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || "").trim();
@@ -1521,19 +1445,15 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
 
           let sentViaEmail = false;
           let note = "";
-          const directOut: any = await sendOtpEmailDirectly(targetEmail, otpCode, isReset ? "reset_password" : "register");
-          if (directOut && directOut.sent) {
-            sentViaEmail = true;
-          } else {
-            note = (directOut && directOut.reason) || "";
-            if (typeof sendOtpViaSupabaseAuth === "function") {
-              const supaOut: any = await sendOtpViaSupabaseAuth(targetEmail, !isReset);
-              if (supaOut && supaOut.sent) {
-                sentViaEmail = true;
-              } else if (supaOut && supaOut.reason) {
-                note = note ? (note + " | " + supaOut.reason) : supaOut.reason;
-              }
+          if (typeof sendOtpViaSupabaseAuth === "function") {
+            const supaOut: any = await sendOtpViaSupabaseAuth(targetEmail, !isReset);
+            if (supaOut && supaOut.sent) {
+              sentViaEmail = true;
+            } else {
+              note = (supaOut && supaOut.reason) || "Supabase OTP send failed";
             }
+          } else {
+            note = "Supabase Auth helper not available";
           }
 
           if (!sentViaEmail) {
@@ -1541,19 +1461,21 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             res.writeHead(502, { "Content-Type": "application/json" });
             res.end(JSON.stringify({
               ok: false,
-              error: "Could not send OTP email. Configure SMTP_USER/SMTP_PASS (or RESEND_API_KEY) in Render Environment.",
+              error: "Supabase could not send OTP email. Check Supabase SMTP settings.",
               detail: note
             }));
             return;
           }
 
+          st.otpChallenges[challengeId].supabaseSent = true;
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify({
             ok: true,
             challengeId,
             email: targetEmail,
             sent_via_email: true,
-            message: "6-digit OTP sent to " + targetEmail + ". Please check your inbox/spam."
+            provider: "supabase",
+            message: "6-digit OTP sent via Supabase to " + targetEmail + ". Please check your inbox/spam."
           }));
           return;
         }
