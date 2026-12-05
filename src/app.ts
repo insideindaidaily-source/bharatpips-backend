@@ -1442,6 +1442,22 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             return;
           }
 
+          if (!st.otpLastSentAt) st.otpLastSentAt = {};
+          const nowMs = Date.now();
+          const prevSentAt = Number(st.otpLastSentAt[targetEmail] || 0);
+          const elapsedSec = Math.floor((nowMs - prevSentAt) / 1000);
+          if (prevSentAt > 0 && elapsedSec < 60) {
+            const waitSec = 60 - elapsedSec;
+            res.writeHead(429, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({
+              ok: false,
+              retryAfterSec: waitSec,
+              error: "OTP already sent. Please wait " + waitSec + "s before requesting another OTP."
+            }));
+            return;
+          }
+          st.otpLastSentAt[targetEmail] = nowMs;
+
           const otpCode = String(Math.floor(100000 + Math.random() * 900000));
           const challengeId = "OTP-" + nc.randomBytes(6).toString("hex");
           st.otpChallenges[challengeId] = {
@@ -4264,6 +4280,44 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         });
       }
 
+      
+      let otpCooldownTimer = null;
+      let otpCooldownLeft = 0;
+      function startOtpCooldownBtn(btnEl, seconds) {
+        otpCooldownLeft = Math.max(1, Number(seconds || 60));
+        if (otpCooldownTimer) {
+          clearInterval(otpCooldownTimer);
+          otpCooldownTimer = null;
+        }
+        const buttons = Array.from(document.querySelectorAll('[data-act="send_signup_otp"], [data-act="send_reset_otp"]'));
+        buttons.forEach(function (b) {
+          if (!b.getAttribute("data-orig-label")) {
+            b.setAttribute("data-orig-label", (b.textContent || "").trim() || "Send OTP");
+          }
+          b.disabled = true;
+          b.style.opacity = "0.65";
+          b.style.cursor = "not-allowed";
+          b.textContent = "Resend in " + otpCooldownLeft + "s";
+        });
+        otpCooldownTimer = setInterval(function () {
+          otpCooldownLeft -= 1;
+          if (otpCooldownLeft <= 0) {
+            clearInterval(otpCooldownTimer);
+            otpCooldownTimer = null;
+            buttons.forEach(function (b) {
+              b.disabled = false;
+              b.style.opacity = "";
+              b.style.cursor = "";
+              b.textContent = b.getAttribute("data-orig-label") || "Send OTP";
+            });
+            return;
+          }
+          buttons.forEach(function (b) {
+            b.textContent = "Resend in " + otpCooldownLeft + "s";
+          });
+        }, 1000);
+      }
+
       document.addEventListener("click", async function (ev) {
         const target = ev.target;
         if (!target || !target.closest) return;
@@ -4369,9 +4423,11 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               return;
             }
             authChallengeId = data.challengeId || "";
-            const msg = data.message || ("6-digit OTP sent to " + (data.email || email));
+            const sentTo = data.email || email;
+            const msg = "OTP sent to " + sentTo + "! Check your inbox/spam (1 OTP allowed per 60s).";
             if (stEl) stEl.textContent = msg;
             showToast(msg, false);
+            if (typeof startOtpCooldownBtn === "function") startOtpCooldownBtn(actEl, 60);
           } catch (err) {
             console.error("[send_signup_otp error]", err);
             const msg = "Could not send signup OTP: " + (err && err.message ? err.message : "Network error");
@@ -4426,6 +4482,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               return;
             }
             authChallengeId = data.challengeId || "";
+            if (typeof startOtpCooldownBtn === "function") startOtpCooldownBtn(actEl, 60);
             const msg = data.fallbackMode
               ? ("Reset Backup OTP: " + (data.devOtp || "") + " (" + (data.email || "") + ")")
               : ("Reset OTP sent to " + (data.email || identifier));
