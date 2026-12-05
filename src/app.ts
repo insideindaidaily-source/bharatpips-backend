@@ -792,7 +792,7 @@ const server = http.createServer(async (req, res) => {
           res.end(JSON.stringify({ ok: false, error: "Please request a signup Email OTP first." }));
           return;
         }
-        const fz = checkFreezeStatus(effectiveCh.email);
+        const fz = checkFreezeStatus(ch.email);
         if (fz.frozen) {
           res.writeHead(423, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
@@ -804,24 +804,24 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         delete stAuthV2.otpChallenges[chId];
-        const pwToUse = body.password ? hashPwV2(String(body.password)) : effectiveCh.passwordHash;
+        const pwToUse = body.password ? hashPwV2(String(body.password)) : ch.passwordHash;
         if (!pwToUse) {
           res.writeHead(400, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: false, error: "Password is required." }));
           return;
         }
-        let usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === effectiveCh.email);
+        let usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
         if (!usr) {
           const seq = Number(stAuthV2.nextBpSeq || (stAuthV2.users.length + 1));
           stAuthV2.nextBpSeq = seq + 1;
           usr = {
             bpId: "BP" + String(seq).padStart(3, "0"),
-            name: String(body.name || effectiveCh.name || effectiveCh.email.split("@")[0]).trim(),
-            email: effectiveCh.email,
+            name: String(body.name || ch.name || ch.email.split("@")[0]).trim(),
+            email: ch.email,
             emailLocked: true,
             verified: true,
             passwordHash: pwToUse,
-            role: effectiveCh.email === "bharatpipsofficial@gmail.com" ? "super_admin" : "trader",
+            role: ch.email === "bharatpipsofficial@gmail.com" ? "super_admin" : "trader",
             status: "active",
             createdAt: new Date().toISOString(),
             lastActiveAt: new Date().toISOString(),
@@ -961,7 +961,7 @@ const server = http.createServer(async (req, res) => {
           res.end(JSON.stringify({ ok: false, error: "Request a Password Reset OTP first." }));
           return;
         }
-        const fz = checkFreezeStatus(effectiveCh.email);
+        const fz = checkFreezeStatus(ch.email);
         if (fz.frozen) {
           res.writeHead(423, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: false, frozen: true, error: fz.error }));
@@ -977,7 +977,7 @@ const server = http.createServer(async (req, res) => {
           res.end(JSON.stringify({ ok: false, error: "Enter a new password." }));
           return;
         }
-        const usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === effectiveCh.email);
+        const usr = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === ch.email);
         if (!usr) {
           res.writeHead(404, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: false, error: "User not found." }));
@@ -1815,42 +1815,39 @@ if (urlPath === "/api/auth" && req.method === "POST") {
         const chId = String(body.challengeId || "");
         const codeInput = String(body.code || body.otp || "").trim();
         const emailInput = String(body.email || body.target || body.identifier || "").trim().toLowerCase();
-        const ch = stDb.otpChallenges[chId] || Object.values(stDb.otpChallenges || {}).find((x: any) => x && String(x.email || "").toLowerCase() === emailInput) as any;
-        const targetEmailForVerify = String((ch && effectiveCh.email) || emailInput || "").trim().toLowerCase();
+        const ch: any = stDb.otpChallenges[chId] || Object.values(stDb.otpChallenges || {}).find((x: any) => x && String(x.email || "").toLowerCase() === emailInput) || null;
+        const targetEmail = String((ch && ch.email) || emailInput || "").trim().toLowerCase();
 
         let verifiedOk = false;
         if (ch && Date.now() <= Number(ch.expiresAt || 0) && ch.code === codeInput && codeInput.length > 0) {
           verifiedOk = true;
         }
-        if (!verifiedOk && targetEmailForVerify && codeInput && typeof verifyOtpViaSupabaseAuth === "function") {
-          const supaV: any = await verifyOtpViaSupabaseAuth(targetEmailForVerify, codeInput);
+        if (!verifiedOk && targetEmail && codeInput && typeof verifyOtpViaSupabaseAuth === "function") {
+          const supaV: any = await verifyOtpViaSupabaseAuth(targetEmail, codeInput);
           if (supaV && supaV.ok) {
             verifiedOk = true;
           }
         }
-        if (!verifiedOk || !targetEmailForVerify) {
+        if (!verifiedOk || !targetEmail) {
           res.writeHead(400, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: false, error: "Invalid or expired email OTP." }));
           return;
         }
         if (chId && stDb.otpChallenges[chId]) delete stDb.otpChallenges[chId];
-        const effectiveCh: any = ch || {
-          email: targetEmailForVerify,
-          name: String(body.name || targetEmailForVerify.split("@")[0]).trim(),
-          passwordHash: body.password ? hashPassword(String(body.password)) : ""
-        };
-        let usr = stDb.users.find((u: any) => String(u.email || "").toLowerCase() === effectiveCh.email);
+        const chName = String((ch && ch.name) || body.name || targetEmail.split("@")[0]).trim();
+        const chPassHash = String((ch && ch.passwordHash) || (body.password ? hashPassword(String(body.password)) : ""));
+        let usr = stDb.users.find((u: any) => String(u.email || "").toLowerCase() === targetEmail);
         if (!usr) {
           const seq = Number(stDb.nextBpSeq || (stDb.users.length + 1));
           stDb.nextBpSeq = seq + 1;
           usr = {
             bpId: "BP" + String(seq).padStart(3, "0"),
-            name: effectiveCh.name || effectiveCh.email.split("@")[0],
-            email: effectiveCh.email,
+            name: chName || targetEmail.split("@")[0],
+            email: targetEmail,
             emailLocked: true,
             verified: true,
-            passwordHash: effectiveCh.passwordHash || "",
-            role: effectiveCh.email === "bharatpipsofficial@gmail.com" ? "super_admin" : "trader",
+            passwordHash: chPassHash,
+            role: targetEmail === "bharatpipsofficial@gmail.com" ? "super_admin" : "trader",
             status: "active",
             createdAt: new Date().toISOString(),
             lastActiveAt: new Date().toISOString(),
@@ -1864,8 +1861,8 @@ if (urlPath === "/api/auth" && req.method === "POST") {
         } else {
           usr.emailLocked = true;
           usr.verified = true;
-          if (effectiveCh.name) usr.name = effectiveCh.name;
-          if (effectiveCh.passwordHash) usr.passwordHash = effectiveCh.passwordHash;
+          if (chName) usr.name = chName;
+          if (chPassHash) usr.passwordHash = chPassHash;
           usr.lastActiveAt = new Date().toISOString();
         }
         res.writeHead(200, { "Content-Type": "application/json" });
