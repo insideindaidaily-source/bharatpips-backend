@@ -2066,24 +2066,111 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
     flex: 1 1 150px;
   }
   input:focus, select:focus { outline: none; border-color: #3B82F6; }
+  @keyframes bpPanelEnter {
+    from { opacity: 0; transform: translateY(10px) scale(0.992); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes bpPulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.18), 0 18px 40px rgba(2, 6, 23, 0.55); }
+    50% { box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.08), 0 22px 48px rgba(15, 23, 42, 0.72); }
+  }
+  .screen-view.active {
+    animation: bpPanelEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card, .galaxy-card {
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+  }
+  .card:hover, .galaxy-card:hover {
+    border-color: rgba(125, 211, 252, 0.32);
+    box-shadow: 0 14px 32px rgba(2, 6, 23, 0.45);
+  }
   .act-btn {
-    background: var(--bg-elevated);
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
     color: #F8FAFC;
     border: 1px solid rgba(148, 163, 184, 0.28);
-    border-radius: 10px;
-    padding: 9px 14px;
+    border-radius: 11px;
+    padding: 10px 15px;
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
-    transition: transform 0.08s ease, background 0.15s ease;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   }
-  .act-btn:hover:not(:disabled) { background: #233354; }
-  .act-btn:active:not(:disabled) { transform: scale(0.98); }
+  .act-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgba(51, 65, 85, 0.98), rgba(30, 41, 59, 1));
+    border-color: rgba(125, 211, 252, 0.45);
+    transform: translateY(-1.5px);
+    box-shadow: 0 8px 18px rgba(2, 6, 23, 0.45);
+  }
+  .act-btn:active:not(:disabled) {
+    transform: translateY(1px) scale(0.965);
+    box-shadow: 0 2px 6px rgba(2, 6, 23, 0.5);
+  }
   .act-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-  .act-btn.primary { background: var(--accent-green); border-color: #059669; color: #03150E; }
-  .act-btn.primary:hover:not(:disabled) { background: #34D399; }
-  .act-btn.danger { background: var(--accent-red); border-color: #DC2626; color: #FFFFFF; }
-  .act-btn.danger:hover:not(:disabled) { background: #F87171; }
+  .act-btn.primary {
+    background: linear-gradient(135deg, #10B981, #059669);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #03150E;
+    box-shadow: 0 8px 20px rgba(16, 185, 129, 0.22);
+  }
+  .act-btn.primary:hover:not(:disabled) {
+    background: linear-gradient(135deg, #34D399, #10B981);
+    box-shadow: 0 12px 24px rgba(16, 185, 129, 0.34);
+  }
+  .act-btn.danger {
+    background: linear-gradient(135deg, #EF4444, #DC2626);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #FFFFFF;
+    box-shadow: 0 8px 20px rgba(239, 68, 68, 0.22);
+  }
+  .act-btn.danger:hover:not(:disabled) {
+    background: linear-gradient(135deg, #F87171, #EF4444);
+    box-shadow: 0 12px 24px rgba(239, 68, 68, 0.34);
+  }
+  .qr-stage-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 16px;
+    border: 1px solid rgba(125, 211, 252, 0.22);
+    border-radius: 16px;
+    background: radial-gradient(circle at top, rgba(56, 189, 248, 0.12), rgba(8, 13, 26, 0.95) 70%);
+    margin-bottom: 14px;
+  }
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .settings-tile {
+    padding: 14px 16px;
+    border-radius: 13px;
+    background: rgba(11, 17, 32, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .settings-tile:hover {
+    border-color: rgba(56, 189, 248, 0.4);
+    transform: translateY(-2px);
+  }
+  .admin-auth-shell {
+    position: relative;
+    max-width: 680px;
+    margin: 12px auto;
+    width: 100%;
+    background: linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(8, 13, 26, 0.98)) !important;
+    border: 1px solid rgba(56, 189, 248, 0.32) !important;
+    animation: bpPanelEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1), bpPulseGlow 4.5s ease-in-out infinite;
+  }
+  #adminProtectedArea.admin-unlocked {
+    display: flex !important;
+    flex-direction: column;
+    gap: 18px;
+    animation: bpPanelEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
   .table-wrap { width: 100%; overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th {
@@ -2517,10 +2604,16 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
                 <h2 class="card-title">Buy BP Coins (UTR Topup)</h2>
                 <span id="balBadge" class="badge num">0 BP ($0)</span>
               </div>
-              <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border:1px solid var(--border);border-radius:12px;background:#080D1A;margin-bottom:14px;">
-                <div style="font-size:12px;font-weight:800;color:#F8FAFC;">Scan QR to Pay (1 BP Coin = $1)</div>
-                <img id="pytmQrImg" src="/pytm.jpg" alt="BharatPips Payment QR" style="width:190px;height:190px;object-fit:contain;border-radius:10px;background:#FFFFFF;padding:6px;" onerror="this.style.display='none';document.getElementById('pytmQrFallback').style.display='block';" />
+              <div class="qr-stage-box">
+                <div style="font-size:12px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#7DD3FC;">Scan QR to Pay &bull; 1 BP Coin = $1</div>
+                <img id="pytmQrImg" src="/pytm.jpg" alt="BharatPips Payment QR" style="width:176px;height:176px;object-fit:contain;border-radius:14px;background:#FFFFFF;padding:8px;box-shadow:0 10px 24px rgba(0,0,0,0.45);" onerror="this.style.display='none';document.getElementById('pytmQrFallback').style.display='block';" />
                 <div id="pytmQrFallback" class="muted" style="display:none;text-align:center;">Place <strong>pytm.jpg</strong> inside <code>public/pytm.jpg</code>.</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
+                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='25';}">+25 BP</button>
+                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='100';}">+100 BP</button>
+                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='250';}">+250 BP</button>
+                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='500';}">+500 BP</button>
+                </div>
               </div>
               <div class="controls">
                 <input id="topAmt" type="number" value="" min="1" placeholder="BP Coins Amount (1 BP = $1)" />
@@ -2692,9 +2785,20 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               <span class="badge">CONFIG</span>
             </div>
             <div class="info-box">
-              <div><strong>Active User ID:</strong> <span id="settingsBpId" class="num">BP001</span></div>
-              <div style="margin-top:6px;"><strong>Email:</strong> <span id="settingsEmail">bharatpipsofficial@gmail.com</span></div>
-              <div style="margin-top:6px;"><strong>Currency Unit:</strong> 1 BP Coin = $1</div>
+              <div class="settings-grid">
+                <div class="settings-tile">
+                  <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">Active User ID</div>
+                  <div id="settingsBpId" class="num" style="font-size:16px;font-weight:800;margin-top:4px;color:#38BDF8;">BP001</div>
+                </div>
+                <div class="settings-tile">
+                  <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">Account Email</div>
+                  <div id="settingsEmail" style="font-size:14px;font-weight:700;margin-top:4px;color:#F8FAFC;word-break:break-all;">bharatpipsofficial@gmail.com</div>
+                </div>
+                <div class="settings-tile">
+                  <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">Currency Unit</div>
+                  <div style="font-size:15px;font-weight:800;margin-top:4px;color:#34D399;">1 BP Coin = $1</div>
+                </div>
+              </div>
             </div>
             <div class="controls" style="margin-bottom:0;">
               <button type="button" class="act-btn danger" data-act="user_sign_out">Sign Out / Switch Account</button>
@@ -2704,15 +2808,15 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
 
         <!-- GALAXY ADMIN (Only for bharatpipsofficial@gmail.com + password 25097655) -->
         <section id="view-admin" class="screen-view">
-          <div id="adminLoginGate" class="galaxy-card" style="max-width:520px;margin:0 auto;width:100%;">
+          <div id="adminLoginGate" class="galaxy-card admin-auth-shell">
             <div class="card-head">
               <h2 class="card-title">Galaxy Admin Authentication</h2>
               <span class="badge">ADMIN ONLY</span>
             </div>
             <p class="muted" style="margin-top:0;">Admin access is restricted to <strong>bharatpipsofficial@gmail.com</strong> with the Admin Password.</p>
-            <div class="controls" style="flex-direction:column;">
-              <input id="adminEmailInput" type="email" value="bharatpipsofficial@gmail.com" placeholder="bharatpipsofficial@gmail.com" autocomplete="username" />
-              <input id="adminPassInput" type="password" placeholder="Enter Admin Password" autocomplete="current-password" />
+            <div class="controls" style="flex-direction:column;gap:12px;">
+              <input id="adminEmailInput" style="width:100%;padding:12px 14px;font-size:14px;" type="email" value="bharatpipsofficial@gmail.com" placeholder="bharatpipsofficial@gmail.com" autocomplete="username" />
+              <input id="adminPassInput" type="password" style="width:100%;padding:12px 14px;font-size:14px;" placeholder="Enter Admin Password" autocomplete="current-password" />
               <button type="button" class="act-btn primary" data-act="admin_login">Unlock Galaxy Admin</button>
             </div>
             <div id="adminGateStatus" class="muted">Locked &bull; Enter admin email &amp; password.</div>
