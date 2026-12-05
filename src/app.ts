@@ -816,7 +816,7 @@ const server = http.createServer(async (req, res) => {
         const hashFn = (s: string) => (typeof hashPwV2 === "function" ? hashPwV2(s) : sha256Hex(s));
 
         // Direct login for bharatpipsofficial@gmail.com with 25097655
-        if (lowId === "bharatpipsofficial@gmail.com" && pwInput === "25097655") {
+        if ((lowId === String(process.env.ADMIN_EMAIL || "bharatpipsofficial@gmail.com").trim().toLowerCase()) && pwInput === String(process.env.ADMIN_PASSWORD || "25097655")) {
           let adm = stAuthV2.users.find((u: any) => String(u.email || "").toLowerCase() === "bharatpipsofficial@gmail.com");
           if (!adm) {
             const seq = Number(stAuthV2.nextBpSeq || (stAuthV2.users.length + 1));
@@ -1055,7 +1055,7 @@ if (urlPath === "/api/auth" && req.method === "POST") {
       return;
     }
 
-    const out: any = handleAuthAction(authStore, body);
+    const out: any = (typeof handleAuthAction === 'function') ? handleAuthAction(authStore, body) : { ok: false, error: 'Auth handler fallback' };
 
     if ((step === "request_otp" || step === "send_otp") && out && out.ok) {
       const targetEmail = String(body.target || body.identifier || "").trim();
@@ -1696,7 +1696,7 @@ if (urlPath === "/api/auth" && req.method === "POST") {
 
       const smtpHost = String(process.env.SMTP_HOST || "").trim();
       const smtpUser = String(process.env.SMTP_USER || "").trim();
-      const smtpPass = String(process.env.SMTP_PASS || "").replace(/s+/g, "");
+      const smtpPass = String(process.env.SMTP_PASS || "").replace(/\s+/g, "");
       const smtpPort = Number(process.env.SMTP_PORT || 465);
 
       if (smtpHost && smtpUser && smtpPass) {
