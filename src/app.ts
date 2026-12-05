@@ -1560,8 +1560,14 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         res.end(JSON.stringify({ ok: false, error: "Unsupported auth step: " + (step || "unknown") }));
         return;
       } catch (err: any) {
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: false, error: (err && err.message) || "Auth error" }));
+        const msg = (err && err.message) ? String(err.message) : "Auth error";
+        const stk = (err && err.stack) ? String(err.stack).split("\n").slice(0, 3).join(" | ") : "";
+        if (!res.headersSent) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+        }
+        if (!res.writableEnded) {
+          res.end(JSON.stringify({ ok: false, error: msg, detail: stk }));
+        }
         return;
       }
     }
