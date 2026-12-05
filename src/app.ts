@@ -611,37 +611,7 @@ async function sendOtpEmailDirectly(toEmail: string, otpCode: string, purpose: "
     <p style="margin:14px 0 0;font-size:12px;color:#94a3b8;">Valid for 10 minutes.</p>
   </div>`;
 
-  // Option A: SMTP via nodemailer (supports Gmail App Password or custom SMTP)
-  const smtpUser = String(process.env.SMTP_USER || process.env.GMAIL_USER || "").trim();
-  const smtpPass = String(process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "").trim();
-  const smtpHost = String(process.env.SMTP_HOST || (smtpUser.endsWith("@gmail.com") ? "smtp.gmail.com" : "")).trim();
-  const smtpPort = Number(process.env.SMTP_PORT || 465);
-  const smtpFrom = String(process.env.SMTP_FROM || smtpUser || "noreply@bharatpips.com").trim();
-
-  if (smtpHost && smtpUser && smtpPass) {
-    try {
-      const nmMod: any = await import("nodemailer");
-      const nodemailer = nmMod.default || nmMod;
-      const transporter = nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpPort === 465,
-        auth: { user: smtpUser, pass: smtpPass }
-      });
-      await transporter.sendMail({
-        from: `"BharatPips" <${smtpFrom}>`,
-        to: emailTo,
-        subject,
-        text: textBody,
-        html: htmlBody
-      });
-      return { sent: true, provider: "smtp" };
-    } catch (e: any) {
-      return { sent: false, reason: "SMTP error: " + (e && e.message ? e.message : String(e)) };
-    }
-  }
-
-  // Option B: Resend HTTP API
+  // Option A: Resend HTTP API (HTTPS 443 - reliable on Render)
   const resendKey = String(process.env.RESEND_API_KEY || "").trim();
   const resendFrom = String(process.env.RESEND_FROM || process.env.SMTP_FROM || "BharatPips <onboarding@resend.dev>").trim();
   if (resendKey && typeof fetch === "function") {
@@ -665,6 +635,39 @@ async function sendOtpEmailDirectly(toEmail: string, otpCode: string, purpose: "
       return { sent: false, reason: "Resend error (" + r.status + "): " + errTxt.slice(0, 140) };
     } catch (e: any) {
       return { sent: false, reason: "Resend fetch error: " + (e && e.message ? e.message : String(e)) };
+    }
+  }
+
+  // Option B: SMTP via nodemailer (with short timeout so requests don't hang)
+  const smtpUser = String(process.env.SMTP_USER || process.env.GMAIL_USER || "").trim();
+  const smtpPass = String(process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "").trim();
+  const smtpHost = String(process.env.SMTP_HOST || (smtpUser.endsWith("@gmail.com") ? "smtp.gmail.com" : "")).trim();
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+  const smtpFrom = String(process.env.SMTP_FROM || smtpUser || "noreply@bharatpips.com").trim();
+
+  if (smtpHost && smtpUser && smtpPass) {
+    try {
+      const nmMod: any = await import("nodemailer");
+      const nodemailer = nmMod.default || nmMod;
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 6000,
+        auth: { user: smtpUser, pass: smtpPass }
+      });
+      await transporter.sendMail({
+        from: `"BharatPips" <${smtpFrom}>`,
+        to: emailTo,
+        subject,
+        text: textBody,
+        html: htmlBody
+      });
+      return { sent: true, provider: "smtp" };
+    } catch (e: any) {
+      return { sent: false, reason: "SMTP error: " + (e && e.message ? e.message : String(e)) };
     }
   }
 
@@ -1481,15 +1484,6 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             st.sessions[token] = { email: existing.email, bpId: existing.bpId };
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ ok: true, sessionToken: token, user: existing, users: st.users }));
-            return;
-          }
-
-          if (low.includes("@")) {
-            const freshUser = upsertUser(low, String(body.name || low.split("@")[0]).trim(), hashPw(pwVal), false);
-            const token = "SES-" + nc.randomBytes(12).toString("hex");
-            st.sessions[token] = { email: freshUser.email, bpId: freshUser.bpId };
-            res.writeHead(200, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: true, sessionToken: token, user: freshUser, users: st.users }));
             return;
           }
 
