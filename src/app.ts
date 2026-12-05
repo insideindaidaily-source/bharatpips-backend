@@ -2649,7 +2649,6 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               <div class="controls">
                 <input id="topAmt" type="number" value="" min="1" placeholder="BP Coins Amount (1 BP = $1)" />
                 <input id="topUtr" type="text" placeholder="Payment UTR Reference" />
-                <input id="topCpn" type="text" placeholder="Coupon Code (Optional)" />
                 <button type="button" class="act-btn primary" data-act="submit_topup">Submit BP Topup Request</button>
               </div>
             </div>
