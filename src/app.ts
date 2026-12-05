@@ -2632,7 +2632,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
             <div class="card">
               <div class="card-head">
-                <h2 class="card-title">BP Credits Topup (Simulator Mode)</h2>
+                <h2 class="card-title">BP Credits Topup (Payment Gateway)</h2>
                 <span id="balBadge" class="badge num">0 BP ($0)</span>
               </div>
               <div class="qr-stage-box">
@@ -2648,8 +2648,8 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               </div>
               <div class="controls">
                 <input id="topAmt" type="number" value="" min="1" placeholder="BP Coins Amount (1 BP = $1)" />
-                <input id="topUtr" type="text" placeholder="Payment UTR Reference" />
-                <button type="button" class="act-btn primary" data-act="submit_topup">Submit BP Topup Request</button>
+                <button type="button" id="gwPayBtn" class="act-btn primary">Pay via Gateway (Razorpay Ready)</button>
+                <span id="gwStatusBadge" class="badge">GATEWAY READY</span>
                 <div class="muted" style="font-size:12px;width:100%;margin-top:4px;">Simulation Credits (non-cash practice unit). Avoid direct public QR/UTR loads on active bank accounts; use structured gateway/sandbox flow.</div>
               </div>
             </div>
