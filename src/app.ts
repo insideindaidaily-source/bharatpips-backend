@@ -552,6 +552,9 @@ function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown
 const authStore = createAuthSessionStore();
 
 
+import * as __bpNodeCrypto from "node:crypto";
+(globalThis as any).__nodeCryptoSync = __bpNodeCrypto;
+
 // BP_PROCESS_CRASH_GUARD
 process.on("uncaughtException", (err: any) => {
   console.error("[uncaughtException]", err && err.stack ? err.stack : err);
@@ -1295,7 +1298,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
     if (!stAuth.sessions || typeof stAuth.sessions !== "object") stAuth.sessions = {};
 
     function sha256Hex(input: string) {
-      const nc: any = await import("node:crypto");
+      const nc: any = (typeof require !== "undefined" ? require("crypto") : (globalThis as any).__nodeCryptoSync);
       return nc.createHash("sha256").update(String(input || "")).digest("hex");
     }
 
