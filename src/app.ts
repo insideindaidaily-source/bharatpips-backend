@@ -4224,6 +4224,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             localStorage.setItem("bp_user_id", currentUserBpId);
             if (Array.isArray(data.users)) currentState.users = data.users;
             render(currentState);
+            if (typeof syncEntryAuthModal === "function") syncEntryAuthModal();
             showToast("Verified & Email Locked • " + currentUserBpId, false);
           } else {
             showToast((data && data.error) || "Invalid OTP", true);
@@ -4316,6 +4317,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             if (Array.isArray(data.users)) currentState.users = data.users;
             if (stEl) stEl.textContent = "Signed in as " + currentUserBpId;
             render(currentState);
+            if (typeof syncEntryAuthModal === "function") syncEntryAuthModal();
             showToast("Signed in • ID: " + currentUserBpId, false);
           } catch (err) {
             let errMsg = "Sign in error: " + (err && err.message ? err.message : "Network error");
@@ -4378,6 +4380,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             localStorage.setItem("bp_user_id", currentUserBpId);
             if (Array.isArray(data.users)) currentState.users = data.users;
             render(currentState);
+            if (typeof syncEntryAuthModal === "function") syncEntryAuthModal();
             showToast("Account created • Assigned ID: " + currentUserBpId, false);
           } catch (err) {
             showToast("Signup error", true);
