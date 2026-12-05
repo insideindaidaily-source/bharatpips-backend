@@ -1512,7 +1512,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           if (chId && st.otpChallenges[chId]) delete st.otpChallenges[chId];
           const pwHash = body.password ? hashPw(String(body.password)) : ((ch && ch.passwordHash) || "");
           const nm = String(body.name || (ch && ch.name) || targetEmail.split("@")[0]).trim();
-          const usr = upsertUser(targetEmail, nm, pwHash, true);
+          const usr = upsertUser(targetEmail, nm, pwHash, false);
           const token = "SES-" + nc.randomBytes(12).toString("hex");
           st.sessions[token] = { email: usr.email, bpId: usr.bpId };
 
