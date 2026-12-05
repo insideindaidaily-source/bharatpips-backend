@@ -2632,7 +2632,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
             <div class="card">
               <div class="card-head">
-                <h2 class="card-title">Buy BP Coins (UTR Topup)</h2>
+                <h2 class="card-title">BP Credits Topup (Simulator Mode)</h2>
                 <span id="balBadge" class="badge num">0 BP ($0)</span>
               </div>
               <div class="qr-stage-box">
@@ -5222,6 +5222,20 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         }
       });
       renderOpsExp();
+
+      document.addEventListener("click", function (ev) {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('[data-act="submit_topup"], [data-act="submit_payout"]') : null;
+        if (!btn || btn.disabled) return;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = "Processing...";
+        setTimeout(function () {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = origText;
+          }
+        }, 900);
+      });
     })();
   </script>
 </body>
