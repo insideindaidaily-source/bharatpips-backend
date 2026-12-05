@@ -1314,7 +1314,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         if (!st.sessions || typeof st.sessions !== "object") st.sessions = {};
         if (!Number(st.nextBpSeq)) st.nextBpSeq = 1;
 
-        const nc: any = (eval("require"))("crypto");
+        const nc: any = await import("node:crypto");
         const hashPw = (pw: string) => nc.createHash("sha256").update(String(pw || "")).digest("hex");
         const nextId = () => {
           const n = Math.max(Number(st.nextBpSeq || 1), st.users.length + 1);
