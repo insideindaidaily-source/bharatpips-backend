@@ -2344,14 +2344,15 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         </div>
         <div class="side-menu-label">Menu</div>
         <nav class="side-nav">
-          <button type="button" id="nav-overview" class="side-item active" data-nav="overview">Overview</button>
+          <button type="button" id="nav-trade" class="side-item active" data-nav="trade">Chart &amp; Trade</button>
           <button type="button" id="nav-dashboard" class="side-item" data-nav="dashboard">Dashboard</button>
-          <button type="button" id="nav-trade" class="side-item" data-nav="trade">Chart &amp; Trade</button>
+          <button type="button" id="nav-overview" class="side-item" data-nav="overview">Overview</button>
           <button type="button" id="nav-competitions" class="side-item" data-nav="competitions">Competitions</button>
-          <button type="button" id="nav-wallet" class="side-item" data-nav="wallet">Wallet &amp; Payouts</button>
+          <button type="button" id="nav-wallet" class="side-item" data-nav="wallet">Wallet &amp; Credits</button>
           <button type="button" id="nav-auth" class="side-item" data-nav="auth">OTP &amp; KYC</button>
           <button type="button" id="nav-ranking" class="side-item" data-nav="ranking">Ranking</button>
           <button type="button" id="nav-tickets" class="side-item" data-nav="tickets">Tickets &amp; Alerts</button>
+          <button type="button" id="nav-rules" class="side-item" data-nav="rules">Rules &amp; Policies</button>
           <button type="button" id="nav-settings" class="side-item" data-nav="settings">Settings</button>
           <!-- Admin option hidden for normal users; only visible when logged in as bharatpipsofficial@gmail.com -->
           <button type="button" id="nav-admin" class="side-item" data-nav="admin" style="display:none;">Galaxy Admin</button>
@@ -2370,7 +2371,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             <img src="/logo.png" alt="BharatPips" style="width:34px;height:34px;object-fit:contain;border-radius:7px;" />
             <span>Menu</span>
           </button>
-          <span id="screenTitleBadge" class="badge"><span class="live-dot"></span>OVERVIEW</span>
+          <span id="screenTitleBadge" class="badge"><span class="live-dot"></span>CHART &amp; TRADE</span>
         </div>
         <div class="topbar-right">
           <span id="topFeedBadge" class="badge">LIVE FEED</span>
@@ -2418,7 +2419,37 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;">
-            <div class="card">
+                      <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">Account Outcome Tracker (Breached • Active • Passed / Win)</h2>
+              <span class="badge">LIVE STATUS</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;">
+              <div class="settings-tile" style="border-color:rgba(239,68,68,0.35);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="color:#F87171;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Breached</strong>
+                  <span id="ovBreachedCount" class="badge num">0</span>
+                </div>
+                <div id="ovBreachedList" class="muted" style="font-size:12.5px;line-height:1.55;">No breached accounts yet.</div>
+              </div>
+              <div class="settings-tile" style="border-color:rgba(56,189,248,0.35);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="color:#38BDF8;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Active</strong>
+                  <span id="ovActiveCount" class="badge num">0</span>
+                </div>
+                <div id="ovActiveList" class="muted" style="font-size:12.5px;line-height:1.55;">No active accounts yet.</div>
+              </div>
+              <div class="settings-tile" style="border-color:rgba(16,185,129,0.35);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="color:#34D399;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;">Passed / Win</strong>
+                  <span id="ovPassedCount" class="badge num">0</span>
+                </div>
+                <div id="ovPassedList" class="muted" style="font-size:12.5px;line-height:1.55;">No passed/winning accounts yet.</div>
+              </div>
+            </div>
+          </div>
+
+<div class="card">
               <div class="card-head">
                 <h2 class="card-title">How BP Coins &amp; Competitions Work</h2>
                 <span class="badge">1 BP = $1</span>
@@ -3017,6 +3048,27 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
                 </div>
               </div>
 
+              <div class="galaxy-card" style="border-color:rgba(56,189,248,0.4);">
+                <div class="card-head">
+                  <h2 class="card-title">Dynamic Rules &amp; T&amp;C Manager (No Code Edit)</h2>
+                  <span class="badge">LIVE CONFIG</span>
+                </div>
+                <div class="controls">
+                  <input id="adminNewRuleTitle" type="text" placeholder="Rule / Policy Title (e.g., Max Daily Loss 4%)" />
+                  <select id="adminNewRuleCategory">
+                    <option value="Platform Rule">Platform Rule</option>
+                    <option value="Terms & Conditions">Terms &amp; Conditions</option>
+                    <option value="Privacy Policy">Privacy Policy</option>
+                    <option value="Refund & Risk Policy">Refund &amp; Risk Policy</option>
+                  </select>
+                  <button type="button" id="adminAddRuleBtn" class="act-btn primary">Publish Rule / T&amp;C</button>
+                </div>
+                <div class="controls" style="margin-bottom:10px;">
+                  <input id="adminNewRuleBody" type="text" style="flex:1 1 100%;" placeholder="Write rule or T&C details clearly for users..." />
+                </div>
+                <div id="adminCustomRulesList" class="info-box" style="margin-bottom:0;">Loading published rules &amp; T&amp;C...</div>
+              </div>
+
               <div class="galaxy-card">
                 <div class="card-head">
                   <h2 class="card-title">Support Ticket Queue</h2>
@@ -3128,7 +3180,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           navAdmin.style.display = isAdminAccount ? "block" : "none";
         }
         if (!isAdminAccount && document.getElementById("view-admin") && document.getElementById("view-admin").style.display === "grid") {
-          selectMenuItem("overview");
+          selectMenuItem("trade");
         }
       }
 
@@ -4974,7 +5026,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
       buildPropRulesBuilder();
       syncEntryAuthModal();
       render(currentState);
-      selectMenuItem("overview");
+      selectMenuItem("trade");
       fetchLiveCandles();
       fetchAllPairTickers();
       connectKlineStream();
@@ -4991,6 +5043,115 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           if (data && (data.ok || data.wallet)) render(data);
         })
         .catch(function () {});
+
+      const BP_CUSTOM_RULES_KEY = "bp_custom_rules_v1";
+      function loadCustomRules() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(BP_CUSTOM_RULES_KEY) || "[]");
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_e) {
+          return [];
+        }
+      }
+      function saveCustomRules(list) {
+        try { localStorage.setItem(BP_CUSTOM_RULES_KEY, JSON.stringify(list)); } catch (_e) {}
+      }
+      function renderDynamicRulesEverywhere() {
+        const list = loadCustomRules();
+        const adminBox = document.getElementById("adminCustomRulesList");
+        if (adminBox) {
+          if (!list.length) {
+            adminBox.innerHTML = '<span class="muted">No custom rules or T&amp;C added yet. Use the form above to publish live rules without touching code.</span>';
+          } else {
+            adminBox.innerHTML = list.map(function (r, idx) {
+              return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.14);">' +
+                '<div><span class="badge" style="margin-right:6px;">' + String(r.category || "Rule") + '</span><strong>' + String(r.title || "") + '</strong><div class="muted" style="font-size:12px;margin-top:3px;">' + String(r.body || "") + '</div></div>' +
+                '<button type="button" class="act-btn danger" style="padding:4px 9px;font-size:11px;" data-del-rule="' + idx + '">Remove</button>' +
+              '</div>';
+            }).join("");
+          }
+        }
+        const rulesSec = document.getElementById("view-rules");
+        if (rulesSec) {
+          let dynWrap = document.getElementById("userPublishedRulesBox");
+          if (!dynWrap) {
+            dynWrap = document.createElement("div");
+            dynWrap.id = "userPublishedRulesBox";
+            dynWrap.className = "card";
+            rulesSec.appendChild(dynWrap);
+          }
+          if (!list.length) {
+            dynWrap.innerHTML = '<div class="card-head"><h2 class="card-title">Published Admin Rules &amp; T&amp;C</h2><span class="badge">LIVE</span></div><div class="muted">All core simulator rules &amp; policies are active below.</div>';
+          } else {
+            dynWrap.innerHTML = '<div class="card-head"><h2 class="card-title">Published Admin Rules &amp; T&amp;C</h2><span class="badge">' + list.length + ' ACTIVE</span></div>' +
+              list.map(function (r) {
+                return '<div class="info-box" style="margin-bottom:10px;"><div style="font-weight:800;color:#38BDF8;">[' + String(r.category || "Rule") + '] ' + String(r.title || "") + '</div><div style="margin-top:4px;">' + String(r.body || "") + '</div></div>';
+              }).join("");
+          }
+        }
+      }
+      function renderOverviewOutcomeBuckets() {
+        const accounts = Array.isArray(currentState.accounts) ? currentState.accounts : [];
+        const breached = accounts.filter(function (a) { return String(a.status || "").toLowerCase() === "breached"; });
+        const passed = accounts.filter(function (a) { return ["passed", "won", "winner"].includes(String(a.status || "").toLowerCase()); });
+        const active = accounts.filter(function (a) { return !breached.includes(a) && !passed.includes(a); });
+
+        const fmtList = function (arr, emptyMsg) {
+          if (!arr.length) return emptyMsg;
+          return arr.slice(0, 8).map(function (a) {
+            const eq = Number(a.equity != null ? a.equity : (a.balance || 0)).toFixed(2);
+            return '<div style="padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.12);"><strong>' + String(a.userBpId || a.bpId || "User") + '</strong> • ' + String(a.competitionId || "Sim") + ' • <span class="num">$' + eq + '</span></div>';
+          }).join("");
+        };
+
+        if (document.getElementById("ovBreachedCount")) document.getElementById("ovBreachedCount").textContent = String(breached.length);
+        if (document.getElementById("ovActiveCount")) document.getElementById("ovActiveCount").textContent = String(active.length);
+        if (document.getElementById("ovPassedCount")) document.getElementById("ovPassedCount").textContent = String(passed.length);
+        if (document.getElementById("ovBreachedList")) document.getElementById("ovBreachedList").innerHTML = fmtList(breached, "No breached accounts yet.");
+        if (document.getElementById("ovActiveList")) document.getElementById("ovActiveList").innerHTML = fmtList(active, "No active simulation accounts yet.");
+        if (document.getElementById("ovPassedList")) document.getElementById("ovPassedList").innerHTML = fmtList(passed, "No passed/winning accounts yet.");
+      }
+
+      document.addEventListener("click", function (ev) {
+        const target = ev.target && ev.target.closest ? ev.target.closest("button, .side-item, .act-btn") : null;
+        if (target && (target.closest("#view-admin") || target.id === "nav-admin")) {
+          target.style.boxShadow = "0 0 18px rgba(56,189,248,0.85), 0 0 32px rgba(16,185,129,0.55)";
+          setTimeout(function () { if (target && target.style) target.style.boxShadow = ""; }, 260);
+        }
+        if (ev.target && ev.target.id === "adminAddRuleBtn") {
+          const titleEl = document.getElementById("adminNewRuleTitle");
+          const catEl = document.getElementById("adminNewRuleCategory");
+          const bodyEl = document.getElementById("adminNewRuleBody");
+          const tVal = titleEl ? String(titleEl.value || "").trim() : "";
+          const bVal = bodyEl ? String(bodyEl.value || "").trim() : "";
+          const cVal = catEl ? String(catEl.value || "Platform Rule") : "Platform Rule";
+          if (!tVal || !bVal) {
+            if (typeof showToast === "function") showToast("Please enter both Rule/T&C title and details.", true);
+            return;
+          }
+          const next = loadCustomRules();
+          next.unshift({ title: tVal, category: cVal, body: bVal, createdAt: new Date().toISOString() });
+          saveCustomRules(next);
+          if (titleEl) titleEl.value = "";
+          if (bodyEl) bodyEl.value = "";
+          renderDynamicRulesEverywhere();
+          if (typeof showToast === "function") showToast("Published new " + cVal + " live!", false);
+        }
+        const delBtn = ev.target && ev.target.closest ? ev.target.closest("[data-del-rule]") : null;
+        if (delBtn) {
+          const idx = Number(delBtn.getAttribute("data-del-rule"));
+          const next = loadCustomRules().filter(function (_item, i) { return i !== idx; });
+          saveCustomRules(next);
+          renderDynamicRulesEverywhere();
+        }
+      });
+
+      setInterval(function () {
+        renderDynamicRulesEverywhere();
+        renderOverviewOutcomeBuckets();
+      }, 1200);
+      renderDynamicRulesEverywhere();
+      renderOverviewOutcomeBuckets();
     })();
   </script>
 </body>
