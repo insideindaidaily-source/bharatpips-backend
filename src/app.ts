@@ -1475,7 +1475,9 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             challengeId,
             email: targetEmail,
             sent_via_email: sentViaEmail,
-            message: sentViaEmail ? ("OTP sent to " + targetEmail) : ("OTP ready (" + (note || "check email") + ")")
+            fallbackMode: !sentViaEmail,
+            devOtp: !sentViaEmail ? otpCode : undefined,
+            message: sentViaEmail ? ("OTP sent to " + targetEmail) : ("OTP ready: " + otpCode + " (" + (note || "email fallback") + ")")
           }));
           return;
         }
@@ -4201,6 +4203,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           const data = await res.json();
           if (res.ok && data && data.ok) {
             authChallengeId = data.challengeId || "";
+            if (data.devOtp && document.getElementById("signupOtpInput")) { document.getElementById("signupOtpInput").value = String(data.devOtp); }
             const st = document.getElementById("authStatus");
             if (st) {
               st.textContent = data.fallbackMode
