@@ -4421,31 +4421,36 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             showToast(errMsg, true);
           }
         } else if (act === "send_signup_otp") {
-          const name = (document.getElementById("signupNameInput") || {}).value.trim();
-          const email = (document.getElementById("signupEmailInput") || {}).value.trim();
-          const password = (document.getElementById("signupPassInput") || {}).value || "";
+          const name = ((document.getElementById("signupNameInput") || {}).value || "").trim();
+          const email = ((document.getElementById("signupEmailInput") || {}).value || "").trim();
+          const password = ((document.getElementById("signupPassInput") || {}).value || "");
           const stEl = document.getElementById("entryAuthStatus");
+          if (stEl) stEl.textContent = "Sending signup OTP...";
           try {
             const res = await fetch("/api/auth", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ step: "send_signup_otp", name, email, password })
             });
-            const data = await res.json();
-            if (!res.ok || !data.ok) {
-              const msg = (data && data.error) || "Could not send signup OTP";
+            const txt = await res.text();
+            let data = null;
+            try { data = JSON.parse(txt); } catch (_) { data = { ok: false, error: txt || ("HTTP " + res.status) }; }
+            console.log("[send_signup_otp]", res.status, data);
+            if (!res.ok || !data || !data.ok) {
+              const msg = (data && (data.error || data.detail)) || ("Could not send signup OTP (" + res.status + ")");
               if (stEl) stEl.textContent = msg;
               showToast(msg, true);
               return;
             }
             authChallengeId = data.challengeId || "";
-            const msg = data.fallbackMode
-              ? ("Backup OTP: " + (data.devOtp || "") + " (SMTP notice: " + (data.smtpError || "check mail env") + ")")
-              : ("Signup OTP sent to " + (data.email || email));
+            const msg = data.message || ("6-digit OTP sent to " + (data.email || email));
             if (stEl) stEl.textContent = msg;
             showToast(msg, false);
           } catch (err) {
-            showToast("Could not send signup OTP", true);
+            console.error("[send_signup_otp error]", err);
+            const msg = "Could not send signup OTP: " + (err && err.message ? err.message : "Network error");
+            if (stEl) stEl.textContent = msg;
+            showToast(msg, true);
           }
         } else if (act === "do_signup") {
           const name = (document.getElementById("signupNameInput") || {}).value.trim();
@@ -4487,7 +4492,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ step: "send_reset_otp", identifier })
             });
-            const data = await res.json();
+            const txt = await res.text(); let data = null; try { data = JSON.parse(txt); } catch (_) { data = { ok: false, error: txt || ("HTTP " + res.status) }; } console.log("[send_reset_otp]", res.status, data);
             if (!res.ok || !data.ok) {
               const msg = (data && data.error) || "Could not send reset OTP";
               if (stEl) stEl.textContent = msg;
@@ -4500,9 +4505,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               : ("Reset OTP sent to " + (data.email || identifier));
             if (stEl) stEl.textContent = msg;
             showToast(msg, false);
-          } catch (err) {
-            showToast("Could not send reset OTP", true);
-          }
+          } catch (err) { console.error("[send_reset_otp error]", err); const m = "Could not send reset OTP"; if (stEl) stEl.textContent = m; showToast(m, true); }
         } else if (act === "do_reset_pass") {
           const otp = (document.getElementById("forgotOtpInput") || {}).value.trim();
           const newPassword = (document.getElementById("forgotNewPassInput") || {}).value || "";
@@ -4513,7 +4516,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ step: "reset_password_otp", challengeId: authChallengeId, otp, newPassword })
             });
-            const data = await res.json();
+            const txt = await res.text(); let data = null; try { data = JSON.parse(txt); } catch (_) { data = { ok: false, error: txt || ("HTTP " + res.status) }; } console.log("[do_reset_pass]", res.status, data);
             if (!res.ok || !data.ok) {
               const msg = (data && data.error) || "Password reset failed";
               if (stEl) stEl.textContent = msg;
@@ -4523,9 +4526,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             if (stEl) stEl.textContent = data.message || "Password reset successful!";
             showToast("Password reset! Now Sign In.", false);
             if (document.getElementById("authTabSignin")) document.getElementById("authTabSignin").click();
-          } catch (err) {
-            showToast("Password reset error", true);
-          }
+          } catch (err) { console.error("[do_reset_pass error]", err); const m = "Password reset error"; if (stEl) stEl.textContent = m; showToast(m, true); }
         } else if (act === "user_sign_out") {
           isSignedIn = false;
           localStorage.removeItem("bp_signed_in");
