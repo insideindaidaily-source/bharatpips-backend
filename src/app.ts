@@ -1295,7 +1295,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
     if (!stAuth.sessions || typeof stAuth.sessions !== "object") stAuth.sessions = {};
 
     function sha256Hex(input: string) {
-      const nc: any = (eval("require"))("crypto");
+      const nc: any = await import("node:crypto");
       return nc.createHash("sha256").update(String(input || "")).digest("hex");
     }
 
