@@ -505,19 +505,48 @@ async function syncLatestLedgerEntryToPostgres(
   return { synced: true, pgBalance: verifiedBal.toString() };
 }
 function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-  return new Promise((resolve) => {
+  const anyReq = req as any;
+  if (anyReq.__bpParsedBody && typeof anyReq.__bpParsedBody === "object") {
+    return Promise.resolve(anyReq.__bpParsedBody as Record<string, unknown>);
+  }
+  if (anyReq.__bpBodyPromise) {
+    return anyReq.__bpBodyPromise as Promise<Record<string, unknown>>;
+  }
+  anyReq.__bpBodyPromise = new Promise<Record<string, unknown>>((resolve) => {
+    let settled = false;
+    const finish = (val: Record<string, unknown>) => {
+      if (settled) return;
+      settled = true;
+      anyReq.__bpParsedBody = val;
+      resolve(val);
+    };
+    if (req.readableEnded || req.complete) {
+      finish({});
+      return;
+    }
     let raw = "";
+    const timer = setTimeout(() => finish({}), 5000);
     req.on("data", (chunk) => {
       raw += String(chunk);
     });
     req.on("end", () => {
+      clearTimeout(timer);
       try {
-        resolve(raw ? (JSON.parse(raw) as Record<string, unknown>) : {});
+        finish(raw ? (JSON.parse(raw) as Record<string, unknown>) : {});
       } catch {
-        resolve({});
+        finish({});
       }
     });
+    req.on("error", () => {
+      clearTimeout(timer);
+      finish({});
+    });
+    req.on("close", () => {
+      clearTimeout(timer);
+      if (!settled) finish({});
+    });
   });
+  return anyReq.__bpBodyPromise as Promise<Record<string, unknown>>;
 }
 
 const authStore = createAuthSessionStore();
