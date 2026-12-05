@@ -1441,12 +1441,6 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             return;
           }
 
-          if (isReset && !matchedUser) {
-            res.writeHead(404, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ ok: false, error: "Account not found for password reset." }));
-            return;
-          }
-
           const otpCode = String(Math.floor(100000 + Math.random() * 900000));
           const challengeId = "OTP-" + nc.randomBytes(6).toString("hex");
           st.otpChallenges[challengeId] = {
@@ -1524,7 +1518,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         }
 
         // 4. FORGOT PASSWORD — VERIFY OTP & SET NEW PASSWORD
-        if (step === "reset_password") {
+        if (step === "reset_password" || step === "reset_password_otp") {
           const chId = String(body.challengeId || "").trim();
           const code = String(body.otp || body.code || "").trim();
           const newPw = String(body.newPassword || body.password || "");
@@ -4414,6 +4408,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               return;
             }
             authChallengeId = data.challengeId || "";
+            if (data.devOtp && document.getElementById("forgotOtpInput")) { document.getElementById("forgotOtpInput").value = String(data.devOtp); }
             if (data.devOtp && document.getElementById("forgotOtpInput")) { document.getElementById("forgotOtpInput").value = String(data.devOtp); }
             const msg = data.fallbackMode
               ? ("Reset Backup OTP: " + (data.devOtp || "") + " (" + (data.email || "") + ")")
