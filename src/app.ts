@@ -4414,6 +4414,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               return;
             }
             authChallengeId = data.challengeId || "";
+            if (data.devOtp && document.getElementById("forgotOtpInput")) { document.getElementById("forgotOtpInput").value = String(data.devOtp); }
             const msg = data.fallbackMode
               ? ("Reset Backup OTP: " + (data.devOtp || "") + " (" + (data.email || "") + ")")
               : ("Reset OTP sent to " + (data.email || identifier));
