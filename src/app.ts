@@ -2650,6 +2650,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
                 <input id="topAmt" type="number" value="" min="1" placeholder="BP Coins Amount (1 BP = $1)" />
                 <input id="topUtr" type="text" placeholder="Payment UTR Reference" />
                 <button type="button" class="act-btn primary" data-act="submit_topup">Submit BP Topup Request</button>
+                <div class="muted" style="font-size:12px;width:100%;margin-top:4px;">Simulation Credits (non-cash practice unit). Avoid direct public QR/UTR loads on active bank accounts; use structured gateway/sandbox flow.</div>
               </div>
             </div>
 
@@ -2748,11 +2749,26 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
               <span id="emailLockBadge" class="badge">EMAIL UNLOCKED</span>
             </div>
             <div id="authProfileBox" class="info-box" style="margin-bottom:0;">
-              <div><strong>BP ID:</strong> <span id="kycSummaryBp" class="num">BP001</span></div>
-              <div style="margin-top:6px;"><strong>Email:</strong> <span id="kycSummaryEmail">bharatpipsofficial@gmail.com</span></div>
-              <div style="margin-top:6px;"><strong>Email Lock:</strong> <span id="kycSummaryLock">Editable until OTP verification</span></div>
-              <div style="margin-top:6px;"><strong>KYC Status:</strong> <span id="kycSummaryStatus">NOT SUBMITTED</span></div>
-              <div style="margin-top:6px;"><strong>Submitted KYC:</strong> <span id="kycSummaryDetails" class="muted">No KYC record submitted yet.</span></div>
+              <div class="settings-grid" style="margin-bottom:10px;">
+                <div class="settings-tile">
+                  <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">BP ID</div>
+                  <div id="kycSummaryBp" class="num" style="font-size:15px;font-weight:800;margin-top:4px;color:#38BDF8;">BP001</div>
+                </div>
+                <div class="settings-tile">
+                  <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">Account Email</div>
+                  <div id="kycSummaryEmail" style="font-size:13px;font-weight:700;margin-top:4px;color:#F8FAFC;word-break:break-all;">bharatpipsofficial@gmail.com</div>
+                </div>
+                <div class="settings-tile">
+                  <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;">KYC Status</div>
+                  <div id="kycSummaryStatus" class="num" style="font-size:14px;font-weight:800;margin-top:4px;color:#FBBF24;">NOT SUBMITTED</div>
+                </div>
+              </div>
+              <div style="font-size:12px;color:#CBD5E1;margin-bottom:6px;">
+                <strong style="color:#F8FAFC;">Email Lock:</strong> <span id="kycSummaryLock">Editable until OTP verification</span>
+              </div>
+              <div style="font-size:12px;color:#CBD5E1;">
+                <strong style="color:#F8FAFC;">Submitted KYC:</strong> <span id="kycSummaryDetails" class="muted">No KYC record submitted yet.</span>
+              </div>
             </div>
           </div>
         </section>
@@ -3066,6 +3082,19 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
                   <input id="adminNewRuleBody" type="text" style="flex:1 1 100%;" placeholder="Write rule or T&C details clearly for users..." />
                 </div>
                 <div id="adminCustomRulesList" class="info-box" style="margin-bottom:0;">Loading published rules &amp; T&amp;C...</div>
+              </div>
+
+              <div class="galaxy-card">
+                <div class="card-head">
+                  <h2 class="card-title">Platform Ops &amp; Expense Log</h2>
+                  <span class="badge">OPS LEDGER</span>
+                </div>
+                <div class="controls">
+                  <input id="opsExpName" type="text" placeholder="Item (e.g., Render / Domain / Email)" />
+                  <input id="opsExpAmt" type="number" min="0" placeholder="Amount (INR)" style="max-width:150px;" />
+                  <button type="button" id="opsAddExpBtn" class="act-btn primary">Log Expense</button>
+                </div>
+                <div id="opsExpList" class="info-box" style="margin-bottom:0;">No expenses logged yet.</div>
               </div>
 
               <div class="galaxy-card">
@@ -5151,6 +5180,48 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
       }, 1200);
       renderDynamicRulesEverywhere();
       renderOverviewOutcomeBuckets();
+
+      const BP_OPS_EXP_KEY = "bp_ops_expenses_v1";
+      function loadOpsExp() {
+        try {
+          const d = JSON.parse(localStorage.getItem(BP_OPS_EXP_KEY) || "[]");
+          return Array.isArray(d) ? d : [];
+        } catch (_e) { return []; }
+      }
+      function renderOpsExp() {
+        const box = document.getElementById("opsExpList");
+        if (!box) return;
+        const list = loadOpsExp();
+        if (!list.length) {
+          box.innerHTML = '<span class="muted">No platform expenses logged yet. Track hosting, domain, or tool costs here for future reference.</span>';
+          return;
+        }
+        const total = list.reduce(function (acc, item) { return acc + Number(item.amount || 0); }, 0);
+        box.innerHTML = '<div style="margin-bottom:8px;font-weight:700;color:#38BDF8;">Total Logged Ops Cost: ₹' + total.toFixed(2) + '</div>' +
+          list.map(function (item) {
+            return '<div style="padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.12);font-size:12.5px;"><strong>' + String(item.name) + '</strong> — <span class="num">₹' + Number(item.amount || 0).toFixed(2) + '</span> <span class="muted">(' + String(item.date || "") + ')</span></div>';
+          }).join("");
+      }
+      document.addEventListener("click", function (ev) {
+        if (ev.target && ev.target.id === "opsAddExpBtn") {
+          const nEl = document.getElementById("opsExpName");
+          const aEl = document.getElementById("opsExpAmt");
+          const name = nEl ? String(nEl.value || "").trim() : "";
+          const amount = aEl ? Number(aEl.value || 0) : 0;
+          if (!name || amount <= 0) {
+            if (typeof showToast === "function") showToast("Enter a valid expense name and amount.", true);
+            return;
+          }
+          const next = loadOpsExp();
+          next.unshift({ name: name, amount: amount, date: new Date().toLocaleDateString("en-IN") });
+          try { localStorage.setItem(BP_OPS_EXP_KEY, JSON.stringify(next)); } catch (_e) {}
+          if (nEl) nEl.value = "";
+          if (aEl) aEl.value = "";
+          renderOpsExp();
+          if (typeof showToast === "function") showToast("Expense logged in Platform Ops.", false);
+        }
+      });
+      renderOpsExp();
     })();
   </script>
 </body>
