@@ -2466,7 +2466,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           <button type="button" id="nav-overview" class="side-item" data-nav="overview">Overview</button>
           <button type="button" id="nav-competitions" class="side-item" data-nav="competitions">Competitions</button>
           <button type="button" id="nav-wallet" class="side-item" data-nav="wallet">Wallet &amp; Credits</button>
-          <button type="button" id="nav-auth" class="side-item" data-nav="auth">OTP &amp; KYC</button>
+          <button type="button" id="nav-auth" class="side-item" data-nav="auth">KYC</button>
           <button type="button" id="nav-ranking" class="side-item" data-nav="ranking">Ranking</button>
           <button type="button" id="nav-tickets" class="side-item" data-nav="tickets">Tickets &amp; Alerts</button>
           <button type="button" id="nav-rules" class="side-item" data-nav="rules">Rules &amp; Policies</button>
@@ -2531,7 +2531,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               <button type="button" class="act-btn primary" data-nav="wallet">Buy BP Coins (Topup)</button>
               <button type="button" class="act-btn" data-nav="competitions">Buy / Join Competition</button>
               <button type="button" class="act-btn" data-nav="trade">Chart &amp; Trade</button>
-              <button type="button" class="act-btn" data-nav="auth">Email OTP &amp; KYC</button>
+              <button type="button" class="act-btn" data-nav="auth">Email KYC</button>
             </div>
           </div>
 
@@ -2804,7 +2804,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           </div>
         </section>
 
-        <!-- OTP & KYC -->
+        <!-- KYC -->
         <section id="view-auth" class="screen-view two-col">
           <div class="card">
             <div class="card-head">
@@ -3591,7 +3591,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         trade: "CHART & TRADE",
         competitions: "COMPETITIONS",
         wallet: "WALLET & PAYOUTS",
-        auth: "OTP & KYC",
+        auth: "KYC",
         ranking: "RANKING",
         tickets: "TICKETS & ALERTS",
         settings: "SETTINGS",
@@ -6324,6 +6324,284 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
+// BP_KYC_LOCK_EDIT_VIEW_START
+<style id="bpKycLockStyle">
+  .bp-kyc-locked-field {
+    opacity: 0.72 !important;
+    cursor: not-allowed !important;
+    border-color: rgba(245, 158, 11, 0.45) !important;
+    background: rgba(15, 23, 42, 0.55) !important;
+  }
+</style>
+<script>
+(function () {
+  if (window.__bpKycLockEditBound) return;
+  window.__bpKycLockEditBound = true;
+
+  var STORE_KEY = "bp_kyc_records_by_user_v1";
+  var editUnlockedMode = false;
+
+  function esc(v) {
+    return String(v == null || v === "" ? "-" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function loadMap() {
+    try {
+      var r = localStorage.getItem(STORE_KEY);
+      var o = r ? JSON.parse(r) : {};
+      return o && typeof o === "object" ? o : {};
+    } catch (_e) { return {}; }
+  }
+
+  function saveMap(m) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(m)); } catch (_e) {}
+  }
+
+  function renameOtpKycLabels() {
+    var nodes = document.querySelectorAll("button, a, span, div, h1, h2, h3");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.children && el.children.length > 0) continue;
+      var txt = String(el.textContent || "").trim();
+      if (/^OTP\s*&\s*KYC$/i.test(txt)) {
+        el.textContent = "KYC";
+      }
+    }
+  }
+
+  function getActiveUid() {
+    var m = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
+    return m && m[1] ? m[1].trim().toUpperCase() : "BP001";
+  }
+
+  function parseSubmittedSummaryFromDom() {
+    var txt = document.body ? document.body.innerText : "";
+    var m = txt.match(/Submitted KYC:\s*([^\n]+)/i);
+    if (!m || !m[1]) return null;
+    var parts = m[1].split("•").map(function (s) { return s.trim(); });
+    var rec = {
+      name: parts[0] || "",
+      dob: "",
+      city: "",
+      stateName: "",
+      pan: "",
+      idNumber: "",
+      phone: "",
+      instagram: "",
+      address: "",
+      pincode: ""
+    };
+    for (var i = 1; i < parts.length; i++) {
+      var p = parts[i];
+      if (/^DOB:\s*/i.test(p)) rec.dob = p.replace(/^DOB:\s*/i, "").trim();
+      else if (/^PAN:\s*/i.test(p)) rec.pan = p.replace(/^PAN:\s*/i, "").trim();
+      else if (/^Aadhaar:\s*/i.test(p) || /^ID:\s*/i.test(p)) rec.idNumber = p.replace(/^(Aadhaar|ID):\s*/i, "").trim();
+      else if (/^Phone:\s*/i.test(p)) rec.phone = p.replace(/^Phone:\s*/i, "").trim();
+      else if (/^Insta(?:gram)?:\s*/i.test(p)) rec.instagram = p.replace(/^Insta(?:gram)?:\s*/i, "").trim();
+      else if (p.indexOf(",") !== -1 && !rec.city) {
+        var loc = p.split(",");
+        rec.city = (loc[0] || "").trim();
+        rec.stateName = (loc[1] || "").trim();
+      }
+    }
+    return rec;
+  }
+
+  function getCurrentKycRecord() {
+    var uid = getActiveUid();
+    var map = loadMap();
+    var rec = map[uid] || {};
+    var parsed = parseSubmittedSummaryFromDom();
+    if (parsed) {
+      rec = Object.assign({}, parsed, rec);
+    }
+    function readVal(id) {
+      var el = document.getElementById(id);
+      return el && String(el.value || "").trim() ? String(el.value).trim() : "";
+    }
+    rec.name = readVal("kycFullName") || rec.name || "";
+    rec.dob = readVal("kycDob") || rec.dob || "";
+    rec.stateName = readVal("kycState") || rec.stateName || "";
+    rec.city = readVal("kycCity") || rec.city || "";
+    rec.address = readVal("kycAddress") || rec.address || "";
+    rec.pincode = readVal("kycPincode") || rec.pincode || "";
+    rec.pan = (readVal("kycPan") || rec.pan || "").toUpperCase();
+    rec.idNumber = readVal("kycIdNumber") || rec.idNumber || "";
+    rec.phone = readVal("kycPhone") || rec.phone || "";
+    rec.instagram = readVal("kycInstaInput") || rec.instagram || "";
+    map[uid] = rec;
+    saveMap(map);
+    return rec;
+  }
+
+  function isKycVerified() {
+    var authSec = document.getElementById("view-auth");
+    var scopeText = authSec ? authSec.innerText : (document.body ? document.body.innerText : "");
+    var hasVerified = /\bVERIFIED\b/i.test(scopeText);
+    var rec = getCurrentKycRecord();
+    var hasCoreDetails = Boolean(rec && (rec.pan || rec.idNumber || rec.name));
+    return Boolean(hasVerified && hasCoreDetails);
+  }
+
+  function lockPermanentIdentityFields() {
+    var lockedIds = ["kycPan", "kycIdNumber", "kycPhone"];
+    for (var i = 0; i < lockedIds.length; i++) {
+      var el = document.getElementById(lockedIds[i]);
+      if (!el) continue;
+      el.setAttribute("readonly", "readonly");
+      el.setAttribute("disabled", "disabled");
+      el.classList.add("bp-kyc-locked-field");
+    }
+  }
+
+  function setEditableFieldsState(allowEdit) {
+    var authSec = document.getElementById("view-auth");
+    if (!authSec) return;
+    var lockedIds = ["kycPan", "kycIdNumber", "kycPhone"];
+    var fields = authSec.querySelectorAll("input, select, textarea");
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      if (lockedIds.indexOf(f.id) !== -1) {
+        f.setAttribute("disabled", "disabled");
+        f.setAttribute("readonly", "readonly");
+        f.classList.add("bp-kyc-locked-field");
+      } else {
+        if (allowEdit) {
+          f.removeAttribute("disabled");
+          f.removeAttribute("readonly");
+          f.classList.remove("bp-kyc-locked-field");
+        } else {
+          f.setAttribute("disabled", "disabled");
+          f.classList.add("bp-kyc-locked-field");
+        }
+      }
+    }
+  }
+
+  function isDuplicateAadhaar(aadhaarVal) {
+    var target = String(aadhaarVal || "").replace(/\s+/g, "").trim();
+    if (!target) return false;
+    var uid = getActiveUid();
+    var map = loadMap();
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toUpperCase() === uid) continue;
+      var other = map[keys[i]];
+      var otherAadhaar = String((other && other.idNumber) || "").replace(/\s+/g, "").trim();
+      if (otherAadhaar && otherAadhaar === target) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function renderVerifiedKycCard() {
+    var authSec = document.getElementById("view-auth");
+    if (!authSec) return;
+
+    var rec = getCurrentKycRecord();
+    var verified = isKycVerified();
+    var formContainer = document.getElementById("kycFullName") ? document.getElementById("kycFullName").closest("div.card, form, section") : null;
+
+    var panel = document.getElementById("bpVerifiedKycPanel");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "bpVerifiedKycPanel";
+      panel.style.cssText = "margin-top:14px;padding:16px;border-radius:12px;background:rgba(15,23,42,0.88);border:1px solid rgba(52,211,153,0.35);";
+      authSec.appendChild(panel);
+    }
+
+    if (!verified) {
+      panel.style.display = "none";
+      if (formContainer) formContainer.style.display = "";
+      lockPermanentIdentityFields();
+      return;
+    }
+
+    // Hide blank refill form once verified unless user clicked Edit
+    if (formContainer) {
+      formContainer.style.display = editUnlockedMode ? "" : "none";
+    }
+    setEditableFieldsState(editUnlockedMode);
+
+    panel.style.display = "block";
+    panel.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
+        '<div>' +
+          '<strong style="font-size:15px;color:#34D399;">KYC Verified — Submitted Details</strong>' +
+          '<div class="muted" style="font-size:12px;margin-top:2px;">PAN, Aadhaar / ID Number, and Phone Number are locked. Click Edit to update unlocked details.</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" id="bpToggleEditKycBtn" class="act-btn" style="padding:6px 12px;font-size:12px;">' + (editUnlockedMode ? "Done Editing" : "Edit") + '</button>' +
+          (editUnlockedMode ? '<button type="button" id="bpSaveEditedKycBtn" class="act-btn primary" style="padding:6px 12px;font-size:12px;">Save Changes</button>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;font-size:13px;">' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.name) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">DATE OF BIRTH</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.dob) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER (LOCKED)</div><div style="font-weight:700;margin-top:2px;color:#FBBF24;">' + esc(rec.pan) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">AADHAAR / ID NUMBER (LOCKED)</div><div style="font-weight:700;margin-top:2px;color:#FBBF24;">' + esc(rec.idNumber) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER (LOCKED)</div><div style="font-weight:700;margin-top:2px;color:#FBBF24;">' + esc(rec.phone) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.instagram || "Not provided") + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">CITY &amp; STATE</div><div style="font-weight:700;margin-top:2px;">' + esc([rec.city, rec.stateName].filter(Boolean).join(", ") || "-") + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ADDRESS &amp; PIN</div><div style="font-weight:700;margin-top:2px;">' + esc([rec.address, rec.pincode].filter(Boolean).join(" - ") || "-") + '</div></div>' +
+      '</div>';
+  }
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+
+    if (btn.id === "bpToggleEditKycBtn") {
+      editUnlockedMode = !editUnlockedMode;
+      renderVerifiedKycCard();
+      return;
+    }
+
+    if (btn.id === "bpSaveEditedKycBtn") {
+      getCurrentKycRecord();
+      editUnlockedMode = false;
+      renderVerifiedKycCard();
+      return;
+    }
+
+    var lbl = String(btn.textContent || "").toUpperCase();
+    if (lbl.indexOf("SUBMIT KYC") !== -1 || lbl.indexOf("VERIFY") !== -1) {
+      var idInp = document.getElementById("kycIdNumber");
+      if (idInp && isDuplicateAadhaar(idInp.value)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        alert("Same Aadhaar / ID number se dobara verify ya submit nahi kiya ja sakta.");
+        return;
+      }
+      setTimeout(function () {
+        editUnlockedMode = false;
+        renderVerifiedKycCard();
+      }, 120);
+    }
+  }, true);
+
+  function syncKycStateView() {
+    renameOtpKycLabels();
+    renderVerifiedKycCard();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      setTimeout(syncKycStateView, 150);
+      setTimeout(syncKycStateView, 750);
+    });
+  } else {
+    setTimeout(syncKycStateView, 150);
+    setTimeout(syncKycStateView, 750);
+  }
+})();
+</script>
+// BP_KYC_LOCK_EDIT_VIEW_END
 </body>
 </html>`;
 
