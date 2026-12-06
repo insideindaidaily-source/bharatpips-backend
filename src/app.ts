@@ -6563,6 +6563,310 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 // BP_SIDEBAR_ORDER_ADMIN_LOCK_END
+// BP_TV_CHART_ORDER_LINES_START
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+(function () {
+  if (window.__bpTvChartUpgradeBound) return;
+  window.__bpTvChartUpgradeBound = true;
+
+  var tvChart = null;
+  var candleSeries = null;
+  var orderPriceLines = [];
+  var customLevelLines = [];
+  var addLevelMode = false;
+  var currentBars = [];
+  var currentSymbol = "BTC/USD";
+
+  function clearOrderPriceLines() {
+    if (!candleSeries) return;
+    for (var i = 0; i < orderPriceLines.length; i++) {
+      try { candleSeries.removePriceLine(orderPriceLines[i]); } catch (_e) {}
+    }
+    orderPriceLines = [];
+  }
+
+  function clearCustomLevelLines() {
+    if (!candleSeries) return;
+    for (var i = 0; i < customLevelLines.length; i++) {
+      try { candleSeries.removePriceLine(customLevelLines[i]); } catch (_e) {}
+    }
+    customLevelLines = [];
+  }
+
+  function drawOrderLine(price, title, color, lineStyle) {
+    if (!candleSeries || !price || isNaN(price) || price <= 0) return;
+    try {
+      var pl = candleSeries.createPriceLine({
+        price: Number(price),
+        color: color,
+        lineWidth: 2,
+        lineStyle: lineStyle == null ? 0 : lineStyle,
+        axisLabelVisible: true,
+        title: title
+      });
+      orderPriceLines.push(pl);
+    } catch (_e) {}
+  }
+
+  function renderOrderLinesOnChart(side, entryPrice, slPrice, tpPrice) {
+    if (!candleSeries) return;
+    clearOrderPriceLines();
+    var isBuy = String(side || "BUY").toUpperCase().indexOf("SELL") === -1;
+    var entry = Number(entryPrice);
+    if (!entry || isNaN(entry) || entry <= 0) {
+      entry = currentBars.length ? Number(currentBars[currentBars.length - 1].close) : 0;
+    }
+    if (entry > 0) {
+      drawOrderLine(entry, (isBuy ? "BUY Entry " : "SELL Entry ") + entry.toFixed(2), isBuy ? "#10B981" : "#EF4444", 0);
+    }
+    var sl = Number(slPrice);
+    if (sl > 0) {
+      drawOrderLine(sl, "SL " + sl.toFixed(2), "#F59E0B", 2);
+    }
+    var tp = Number(tpPrice);
+    if (tp > 0) {
+      drawOrderLine(tp, "TP " + tp.toFixed(2), "#38BDF8", 2);
+    }
+  }
+
+  function buildSampleCandles(basePrice) {
+    var price = Number(basePrice) > 0 ? Number(basePrice) : 46300;
+    var nowSec = Math.floor(Date.now() / 1000) - 120 * 60;
+    var seed = 42;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    }
+    var bars = [];
+    for (var i = 0; i < 120; i++) {
+      var open = price;
+      var delta = (rand() - 0.48) * (price * 0.0045);
+      var close = Math.max(1, open + delta);
+      var high = Math.max(open, close) + rand() * (price * 0.0022);
+      var low = Math.min(open, close) - rand() * (price * 0.0022);
+      bars.push({
+        time: nowSec + i * 60,
+        open: Number(open.toFixed(2)),
+        high: Number(high.toFixed(2)),
+        low: Number(low.toFixed(2)),
+        close: Number(close.toFixed(2))
+      });
+      price = close;
+    }
+    return bars;
+  }
+
+  function findChartHostContainer() {
+    var canvases = Array.prototype.slice.call(document.querySelectorAll("canvas"));
+    var bestCanvas = null;
+    var bestArea = 0;
+    for (var i = 0; i < canvases.length; i++) {
+      var rect = canvases[i].getBoundingClientRect();
+      var area = rect.width * rect.height;
+      if (rect.width >= 260 && rect.height >= 140 && area > bestArea) {
+        bestArea = area;
+        bestCanvas = canvases[i];
+      }
+    }
+    if (bestCanvas && bestCanvas.parentElement) {
+      return bestCanvas.parentElement;
+    }
+    var chartSec = document.getElementById("view-chart");
+    if (chartSec) {
+      var cards = chartSec.querySelectorAll(".card");
+      if (cards.length) return cards[0];
+    }
+    return null;
+  }
+
+  function mountTradingViewProChart() {
+    if (!window.LightweightCharts) return;
+    var host = findChartHostContainer();
+    if (!host) return;
+    if (document.getElementById("bpTvProMount")) return;
+
+    var oldCanvases = host.querySelectorAll("canvas");
+    for (var i = 0; i < oldCanvases.length; i++) {
+      oldCanvases[i].style.display = "none";
+    }
+
+    var toolbar = document.createElement("div");
+    toolbar.id = "bpTvProToolbar";
+    toolbar.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.2);border-radius:10px;font-size:12px;";
+    toolbar.innerHTML =
+      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+        '<span style="font-weight:700;color:#38BDF8;">TradingView Chart</span>' +
+        '<button type="button" id="bpTvAddLevelBtn" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
+        '<button type="button" id="bpTvClearLevelsBtn" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
+        '<button type="button" id="bpTvResetZoomBtn" class="act-btn" style="padding:4px 10px;font-size:11px;">Reset Zoom</button>' +
+      '</div>' +
+      '<div id="bpTvOhlcReadout" class="muted" style="font-size:11.5px;">Scroll to zoom &bull; Drag to pan &bull; Orders show live on chart</div>';
+
+    var mount = document.createElement("div");
+    mount.id = "bpTvProMount";
+    mount.style.cssText = "width:100%;height:420px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;";
+
+    host.insertBefore(toolbar, host.firstChild);
+    toolbar.insertAdjacentElement("afterend", mount);
+
+    tvChart = window.LightweightCharts.createChart(mount, {
+      width: mount.clientWidth || 780,
+      height: 420,
+      layout: {
+        background: { type: "solid", color: "#090D16" },
+        textColor: "#CBD5E1"
+      },
+      grid: {
+        vertLines: { color: "rgba(148,163,184,0.08)" },
+        horzLines: { color: "rgba(148,163,184,0.08)" }
+      },
+      crosshair: { mode: 0 },
+      rightPriceScale: { borderColor: "rgba(148,163,184,0.2)" },
+      timeScale: {
+        borderColor: "rgba(148,163,184,0.2)",
+        timeVisible: true,
+        secondsVisible: false
+      }
+    });
+
+    candleSeries = tvChart.addCandlestickSeries({
+      upColor: "#10B981",
+      downColor: "#EF4444",
+      borderVisible: false,
+      wickUpColor: "#10B981",
+      wickDownColor: "#EF4444"
+    });
+
+    currentBars = buildSampleCandles(46311.49);
+    candleSeries.setData(currentBars);
+    tvChart.timeScale().fitContent();
+
+    tvChart.subscribeCrosshairMove(function (param) {
+      var readout = document.getElementById("bpTvOhlcReadout");
+      if (!readout) return;
+      if (param && param.seriesData && candleSeries) {
+        var bar = param.seriesData.get(candleSeries);
+        if (bar && bar.open != null) {
+          readout.textContent =
+            currentSymbol +
+            "  O:" + Number(bar.open).toFixed(2) +
+            "  H:" + Number(bar.high).toFixed(2) +
+            "  L:" + Number(bar.low).toFixed(2) +
+            "  C:" + Number(bar.close).toFixed(2);
+          return;
+        }
+      }
+      var last = currentBars[currentBars.length - 1];
+      if (last) {
+        readout.textContent = currentSymbol + "  Live Close: " + Number(last.close).toFixed(2);
+      }
+    });
+
+    tvChart.subscribeClick(function (param) {
+      if (!addLevelMode || !param || !param.point || !candleSeries) return;
+      var priceVal = candleSeries.coordinateToPrice(param.point.y);
+      if (priceVal && !isNaN(priceVal)) {
+        var line = candleSeries.createPriceLine({
+          price: Number(priceVal.toFixed(2)),
+          color: "#A78BFA",
+          lineWidth: 1,
+          lineStyle: 1,
+          axisLabelVisible: true,
+          title: "Level " + Number(priceVal).toFixed(2)
+        });
+        customLevelLines.push(line);
+      }
+      addLevelMode = false;
+      var btn = document.getElementById("bpTvAddLevelBtn");
+      if (btn) btn.classList.remove("primary");
+    });
+
+    if (typeof ResizeObserver === "function") {
+      var ro = new ResizeObserver(function () {
+        if (tvChart && mount) {
+          tvChart.applyOptions({ width: mount.clientWidth || 780, height: 420 });
+        }
+      });
+      ro.observe(mount);
+    }
+
+    setInterval(function () {
+      if (!candleSeries || !currentBars.length) return;
+      var prev = currentBars[currentBars.length - 1];
+      var step = ((Math.random() - 0.49) * (prev.close * 0.0014));
+      var nextClose = Math.max(1, Number((prev.close + step).toFixed(2)));
+      var updated = {
+        time: prev.time,
+        open: prev.open,
+        high: Math.max(prev.high, nextClose),
+        low: Math.min(prev.low, nextClose),
+        close: nextClose
+      };
+      currentBars[currentBars.length - 1] = updated;
+      candleSeries.update(updated);
+    }, 1500);
+  }
+
+  function extractSlAndTpFromForm() {
+    var sl = 0;
+    var tp = 0;
+    var inputs = document.querySelectorAll("input");
+    for (var i = 0; i < inputs.length; i++) {
+      var ph = String(inputs[i].placeholder || "").toLowerCase();
+      var id = String(inputs[i].id || "").toLowerCase();
+      var val = parseFloat(inputs[i].value);
+      if (!isNaN(val) && val > 0) {
+        if (ph.indexOf("stop loss") !== -1 || id.indexOf("sl") !== -1) sl = val;
+        if (ph.indexOf("take profit") !== -1 || id.indexOf("tp") !== -1) tp = val;
+      }
+    }
+    return { sl: sl, tp: tp };
+  }
+
+  document.addEventListener("click", function (ev) {
+    var target = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!target) return;
+
+    if (target.id === "bpTvAddLevelBtn") {
+      addLevelMode = !addLevelMode;
+      target.classList.toggle("primary", addLevelMode);
+      return;
+    }
+    if (target.id === "bpTvClearLevelsBtn") {
+      clearCustomLevelLines();
+      return;
+    }
+    if (target.id === "bpTvResetZoomBtn") {
+      if (tvChart) tvChart.timeScale().fitContent();
+      return;
+    }
+
+    var label = String(target.textContent || "").toUpperCase();
+    if (label.indexOf("BUY / LONG") !== -1 || label.indexOf("SELL / SHORT") !== -1) {
+      mountTradingViewProChart();
+      var st = extractSlAndTpFromForm();
+      var lastClose = currentBars.length ? currentBars[currentBars.length - 1].close : 46311.49;
+      renderOrderLinesOnChart(label.indexOf("SELL") !== -1 ? "SELL" : "BUY", lastClose, st.sl, st.tp);
+    }
+  }, true);
+
+  function bootChart() {
+    mountTradingViewProChart();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      setTimeout(bootChart, 200);
+      setTimeout(bootChart, 800);
+    });
+  } else {
+    setTimeout(bootChart, 200);
+    setTimeout(bootChart, 800);
+  }
+})();
+</script>
+// BP_TV_CHART_ORDER_LINES_END
 </body>
 </html>`;
 
