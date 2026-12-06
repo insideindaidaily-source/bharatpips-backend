@@ -6894,7 +6894,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
-// BP_ADMIN_STATS_AND_KYC_LOOKUP_START
 <script>
 (function () {
   if (window.__bpAdminStatsAndKycLookupBound) return;
@@ -7034,8 +7033,14 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     if (!box) {
       box = document.createElement("div");
       box.id = "bpKycLookupResultBox";
-      box.style.cssText = "margin-top:12px;padding:12px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);font-size:13px;";
-      anchorCard.appendChild(box);
+      box.style.cssText = "position:static;float:none;width:100%;box-sizing:border-box;margin-top:10px;margin-bottom:14px;padding:12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.25);font-size:13px;clear:both;";
+      anchorCard.insertAdjacentElement("afterend", box);
+    } else if (box.previousElementSibling !== anchorCard) {
+      box.style.position = "static";
+      box.style.float = "none";
+      box.style.width = "100%";
+      box.style.clear = "both";
+      anchorCard.insertAdjacentElement("afterend", box);
     }
     return box;
   }
@@ -7119,7 +7124,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
-// BP_ADMIN_STATS_AND_KYC_LOOKUP_END
 </body>
 </html>`;
 
