@@ -6333,35 +6333,29 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 // BP_KYC_ADMIN_LOOKUP_END
+
 // BP_SIDEBAR_ORDER_ADMIN_LOCK_START
 <style id="bpSidebarCleanFixStyle">
-  /* Fix multi-button green left highlight bar glitch in sidebar */
-  aside .side-item,
-  nav .side-item,
-  .sidebar .side-item,
-  [id^="nav-"] {
+  aside a, aside button, nav a, nav button, .sidebar a, .sidebar button, .side-item, [id^="nav-"] {
     border-left: 3px solid transparent !important;
-    background: transparent !important;
     box-shadow: none !important;
   }
-  aside .side-item.active,
-  nav .side-item.active,
-  .sidebar .side-item.active,
-  aside .side-item[aria-current="page"],
-  [id^="nav-"].active,
-  [id^="nav-"][aria-current="page"] {
+  aside .side-item.bp-active-only,
+  nav .side-item.bp-active-only,
+  .sidebar .side-item.bp-active-only,
+  [id^="nav-"].bp-active-only {
     border-left: 3px solid #34D399 !important;
     background: rgba(30, 41, 59, 0.85) !important;
   }
 </style>
 <script>
 (function () {
-  if (window.__bpSidebarOrderAdminBound) return;
-  window.__bpSidebarOrderAdminBound = true;
+  if (window.__bpSidebarExact11Bound) return;
+  window.__bpSidebarExact11Bound = true;
 
   var OWNER_ADMIN_EMAIL = "bharatpipsofficial@gmail.com";
 
-  var DESIRED_ORDER = [
+  var EXACT_ORDER = [
     "overview",
     "chart",
     "dashboard",
@@ -6375,162 +6369,196 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     "admin"
   ];
 
-  function detectNavKey(el) {
+  function resolveMenuKey(el) {
     var dn = String(el.getAttribute("data-nav") || "").toLowerCase().trim();
-    if (dn) return dn;
+    if (dn === "trade" || dn === "chart-trade") return "chart";
+    if (dn === "kyc" || dn === "otp") return "auth";
+    if (dn === "galaxy-admin") return "admin";
+    if (EXACT_ORDER.indexOf(dn) !== -1) return dn;
+
     var id = String(el.id || "").toLowerCase().replace(/^nav-/, "").trim();
-    if (id) return id;
-    var txt = String(el.textContent || "").toLowerCase();
-    if (txt.indexOf("chart") !== -1 || txt.indexOf("trade") !== -1) return "chart";
-    if (txt.indexOf("dashboard") !== -1) return "dashboard";
-    if (txt.indexOf("overview") !== -1) return "overview";
-    if (txt.indexOf("competition") !== -1) return "competitions";
-    if (txt.indexOf("wallet") !== -1 || txt.indexOf("credit") !== -1) return "wallet";
-    if (txt.indexOf("otp") !== -1 || txt.indexOf("kyc") !== -1) return "auth";
-    if (txt.indexOf("rank") !== -1 || txt.indexOf("leader") !== -1) return "ranking";
-    if (txt.indexOf("ticket") !== -1 || txt.indexOf("alert") !== -1) return "tickets";
-    if (txt.indexOf("rule") !== -1 || txt.indexOf("polic") !== -1) return "rules";
-    if (txt.indexOf("setting") !== -1) return "settings";
-    if (txt.indexOf("admin") !== -1) return "admin";
+    if (id === "trade" || id === "chart-trade") return "chart";
+    if (id === "kyc" || id === "otp") return "auth";
+    if (id === "galaxy-admin") return "admin";
+    if (EXACT_ORDER.indexOf(id) !== -1) return id;
+
+    var t = String(el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (t.indexOf("overview") !== -1) return "overview";
+    if (t.indexOf("chart") !== -1 || t.indexOf("trade") !== -1) return "chart";
+    if (t.indexOf("dashboard") !== -1) return "dashboard";
+    if (t.indexOf("wallet") !== -1 || t.indexOf("credit") !== -1) return "wallet";
+    if (t.indexOf("competition") !== -1) return "competitions";
+    if (t.indexOf("ranking") !== -1 || t.indexOf("rank") !== -1) return "ranking";
+    if (t.indexOf("otp") !== -1 || t.indexOf("kyc") !== -1) return "auth";
+    if (t.indexOf("rules") !== -1 || t.indexOf("polic") !== -1) return "rules";
+    if (t.indexOf("ticket") !== -1 || t.indexOf("alert") !== -1) return "tickets";
+    if (t.indexOf("setting") !== -1) return "settings";
+    if (t.indexOf("galaxy admin") !== -1 || t === "admin") return "admin";
     return "";
   }
 
-  function applySidebarOrder() {
-    var items = Array.prototype.slice.call(document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item"));
+  function getSidebarMenuElements() {
+    var nodes = Array.prototype.slice.call(
+      document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item, aside [id^='nav-'], nav [id^='nav-'], .sidebar [id^='nav-']")
+    );
+    var seen = [];
+    var out = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (seen.indexOf(el) === -1 && resolveMenuKey(el) !== "") {
+        seen.push(el);
+        out.push(el);
+      }
+    }
+    return out;
+  }
+
+  function sortMenu1To11() {
+    var items = getSidebarMenuElements();
     if (!items.length) return;
 
-    var byParent = new Map();
+    var parents = [];
+    var groups = [];
     for (var i = 0; i < items.length; i++) {
-      var el = items[i];
-      if (!el.parentElement) continue;
-      if (!byParent.has(el.parentElement)) byParent.set(el.parentElement, []);
-      byParent.get(el.parentElement).push(el);
+      var p = items[i].parentElement;
+      if (!p) continue;
+      var idx = parents.indexOf(p);
+      if (idx === -1) {
+        idx = parents.length;
+        parents.push(p);
+        groups.push([]);
+      }
+      groups[idx].push(items[i]);
     }
 
-    byParent.forEach(function (group, parent) {
-      group.sort(function (a, b) {
-        var ka = detectNavKey(a);
-        var kb = detectNavKey(b);
-        var ia = DESIRED_ORDER.indexOf(ka);
-        var ib = DESIRED_ORDER.indexOf(kb);
+    for (var g = 0; g < groups.length; g++) {
+      var list = groups[g];
+      list.sort(function (a, b) {
+        var ka = resolveMenuKey(a);
+        var kb = resolveMenuKey(b);
+        var ia = EXACT_ORDER.indexOf(ka);
+        var ib = EXACT_ORDER.indexOf(kb);
         if (ia === -1) ia = 999;
         if (ib === -1) ib = 999;
         return ia - ib;
       });
-      for (var j = 0; j < group.length; j++) {
-        parent.appendChild(group[j]);
+      for (var k = 0; k < list.length; k++) {
+        parents[g].appendChild(list[k]);
       }
-    });
+    }
   }
 
-  function getCurrentUserEmail() {
-    var candidates = [
+  function setSingleActiveItem(chosenEl) {
+    var items = getSidebarMenuElements();
+    var target = chosenEl || null;
+
+    if (!target) {
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].classList.contains("bp-active-only") || items[i].classList.contains("active")) {
+          target = items[i];
+          break;
+        }
+      }
+    }
+    if (!target && items.length) {
+      target = items[0];
+    }
+
+    for (var j = 0; j < items.length; j++) {
+      var el = items[j];
+      el.classList.remove("active");
+      el.classList.remove("bp-active-only");
+      el.removeAttribute("aria-current");
+      el.style.setProperty("border-left", "3px solid transparent", "important");
+      el.style.setProperty("background", "transparent", "important");
+      el.style.setProperty("box-shadow", "none", "important");
+    }
+
+    if (target) {
+      target.classList.add("active");
+      target.classList.add("bp-active-only");
+      target.setAttribute("aria-current", "page");
+      target.style.setProperty("border-left", "3px solid #34D399", "important");
+      target.style.setProperty("background", "rgba(30, 41, 59, 0.85)", "important");
+    }
+  }
+
+  function getActiveEmail() {
+    var vals = [
       window.currentUserEmail,
       window.userEmail,
       window.activeEmail,
       (window.currentState && window.currentState.user && window.currentState.user.email),
       (window.currentState && window.currentState.email)
     ];
-    for (var i = 0; i < candidates.length; i++) {
-      if (candidates[i] && String(candidates[i]).trim()) {
-        return String(candidates[i]).trim().toLowerCase();
+    for (var i = 0; i < vals.length; i++) {
+      if (vals[i] && String(vals[i]).trim()) {
+        return String(vals[i]).trim().toLowerCase();
       }
     }
-    var emailInput = document.querySelector('input[type="email"]');
-    if (emailInput && String(emailInput.value || "").trim()) {
-      return String(emailInput.value).trim().toLowerCase();
+    var inp = document.querySelector('input[type="email"]');
+    if (inp && String(inp.value || "").trim()) {
+      return String(inp.value).trim().toLowerCase();
     }
-    var bodyText = document.body ? document.body.innerText : "";
-    var m = bodyText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    var txt = document.body ? document.body.innerText : "";
+    var m = txt.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
     return m ? m[0].trim().toLowerCase() : "";
   }
 
-  function isAuthorizedOwnerAdmin() {
-    var curEmail = getCurrentUserEmail();
-    return Boolean(curEmail && curEmail === OWNER_ADMIN_EMAIL.toLowerCase());
-  }
-
-  function enforceOwnerAdminAccess() {
-    var allowed = isAuthorizedOwnerAdmin();
-    var adminNavs = document.querySelectorAll('[data-nav="admin"], #nav-admin');
-    for (var i = 0; i < adminNavs.length; i++) {
-      var navEl = adminNavs[i];
-      navEl.style.display = allowed ? "" : "none";
-      navEl.setAttribute("aria-hidden", allowed ? "false" : "true");
+  function applyOwnerAdminRule() {
+    var allowed = getActiveEmail() === OWNER_ADMIN_EMAIL.toLowerCase();
+    var adminEls = document.querySelectorAll('[data-nav="admin"], [data-nav="galaxy-admin"], #nav-admin');
+    for (var i = 0; i < adminEls.length; i++) {
+      adminEls[i].style.display = allowed ? "" : "none";
+      adminEls[i].setAttribute("aria-hidden", allowed ? "false" : "true");
     }
-
     var adminView = document.getElementById("view-admin");
     if (adminView && !allowed) {
-      var isVisible = adminView.style.display && adminView.style.display !== "none";
-      if (isVisible) {
-        adminView.style.display = "none";
-        var dashView = document.getElementById("view-dashboard");
-        if (dashView) dashView.style.display = "grid";
-      }
-    }
-  }
-
-  function syncActiveHighlightSingleOnly() {
-    var allNavs = document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item");
-    var activeFound = false;
-    for (var i = 0; i < allNavs.length; i++) {
-      var el = allNavs[i];
-      var isAct = el.classList.contains("active") || el.getAttribute("aria-current") === "page";
-      if (isAct && !activeFound) {
-        activeFound = true;
-        el.style.borderLeftColor = "#34D399";
-        el.style.background = "rgba(30, 41, 59, 0.85)";
-      } else {
-        el.classList.remove("active");
-        el.removeAttribute("aria-current");
-        el.style.borderLeftColor = "transparent";
-        el.style.background = "transparent";
-      }
+      adminView.style.display = "none";
     }
   }
 
   document.addEventListener("click", function (ev) {
-    var navBtn = ev.target && ev.target.closest ? ev.target.closest('[data-nav="admin"], #nav-admin') : null;
-    if (navBtn && !isAuthorizedOwnerAdmin()) {
+    var items = getSidebarMenuElements();
+    var hit = null;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] === ev.target || (items[i].contains && items[i].contains(ev.target))) {
+        hit = items[i];
+        break;
+      }
+    }
+    if (!hit) return;
+
+    var key = resolveMenuKey(hit);
+    if (key === "admin" && getActiveEmail() !== OWNER_ADMIN_EMAIL.toLowerCase()) {
       ev.preventDefault();
       ev.stopPropagation();
-      enforceOwnerAdminAccess();
+      applyOwnerAdminRule();
       return;
     }
 
-    var clickedItem = ev.target && ev.target.closest ? ev.target.closest("aside .side-item, nav .side-item, .sidebar .side-item") : null;
-    if (clickedItem) {
-      setTimeout(function () {
-        var allNavs = document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item");
-        for (var i = 0; i < allNavs.length; i++) {
-          allNavs[i].classList.remove("active");
-          allNavs[i].removeAttribute("aria-current");
-          allNavs[i].style.borderLeftColor = "transparent";
-          allNavs[i].style.background = "transparent";
-        }
-        clickedItem.classList.add("active");
-        clickedItem.setAttribute("aria-current", "page");
-        clickedItem.style.borderLeftColor = "#34D399";
-        clickedItem.style.background = "rgba(30, 41, 59, 0.85)";
-        enforceOwnerAdminAccess();
-      }, 20);
-    }
+    setSingleActiveItem(hit);
+    setTimeout(function () {
+      sortMenu1To11();
+      setSingleActiveItem(hit);
+      applyOwnerAdminRule();
+    }, 30);
   }, true);
 
-  function runAllSidebarFixes() {
-    applySidebarOrder();
-    syncActiveHighlightSingleOnly();
-    enforceOwnerAdminAccess();
+  function initSidebar() {
+    sortMenu1To11();
+    setSingleActiveItem(null);
+    applyOwnerAdminRule();
   }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function () {
-      runAllSidebarFixes();
-      setTimeout(runAllSidebarFixes, 200);
+      initSidebar();
+      setTimeout(initSidebar, 250);
     });
   } else {
-    runAllSidebarFixes();
-    setTimeout(runAllSidebarFixes, 200);
+    initSidebar();
+    setTimeout(initSidebar, 250);
   }
 })();
 </script>
