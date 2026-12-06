@@ -5732,766 +5732,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
-<script>
-(function () {
-  if (window.__bpKycAdminLookupBound) return;
-  window.__bpKycAdminLookupBound = true;
-
-  var STORAGE_KEY = "bp_kyc_records_by_user_v1";
-
-  function loadKycMap() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      var parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch (_e) {
-      return {};
-    }
-  }
-
-  function saveKycMap(map) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-    } catch (_e) {}
-  }
-
-  function esc(v) {
-    return String(v == null || v === "" ? "-" : v)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function getActiveUserId() {
-    var m = document.body ? document.body.innerText.match(/\bID:\s*([A-Za-z0-9_-]+)/) : null;
-    if (m && m[1]) return m[1].trim();
-    if (window.currentUserId) return String(window.currentUserId).trim();
-    return "BP001";
-  }
-
-  function readCurrentKycValues() {
-    var fullNameEl = document.getElementById("kycFullName");
-    var idNumberEl = document.getElementById("kycIdNumber");
-    var idTypeEl = document.getElementById("kycIdType");
-    var panEl = document.getElementById("kycPan");
-    var phoneEl = document.getElementById("kycPhone");
-    var instaEl = document.getElementById("kycInstaInput");
-
-    var uid = getActiveUserId();
-    var map = loadKycMap();
-    var prev = map[uid.toUpperCase()] || {};
-
-    return {
-      userId: uid,
-      name: fullNameEl && String(fullNameEl.value || "").trim() ? String(fullNameEl.value).trim() : (prev.name || ""),
-      idType: idTypeEl && String(idTypeEl.value || "").trim() ? String(idTypeEl.value).trim() : (prev.idType || "ID"),
-      idNumber: idNumberEl && String(idNumberEl.value || "").trim() ? String(idNumberEl.value).trim() : (prev.idNumber || ""),
-      pan: panEl && String(panEl.value || "").trim() ? String(panEl.value).trim().toUpperCase() : (prev.pan || ""),
-      phone: phoneEl && String(phoneEl.value || "").trim() ? String(phoneEl.value).trim() : (prev.phone || ""),
-      instagram: instaEl && String(instaEl.value || "").trim() ? String(instaEl.value).trim() : (prev.instagram || ""),
-      status: prev.status || "pending_review",
-      updatedAt: new Date().toLocaleString()
-    };
-  }
-
-  function saveKycSnapshot() {
-    var rec = readCurrentKycValues();
-    var map = loadKycMap();
-    map[String(rec.userId || "BP001").toUpperCase()] = rec;
-    saveKycMap(map);
-  }
-
-  // Also include phone & instagram in fetch / XHR submit_kyc requests
-  if (typeof window.fetch === "function" && !window.__bpFetchKycPatched) {
-    window.__bpFetchKycPatched = true;
-    var origFetch = window.fetch.bind(window);
-    window.fetch = function (input, init) {
-      try {
-        if (init && typeof init.body === "string" && init.body.indexOf('"submit_kyc"') !== -1) {
-          var parsedBody = JSON.parse(init.body);
-          var vals = readCurrentKycValues();
-          if (!parsedBody.phone && vals.phone) parsedBody.phone = vals.phone;
-          if (!parsedBody.instagram && vals.instagram) parsedBody.instagram = vals.instagram;
-          init = Object.assign({}, init, { body: JSON.stringify(parsedBody) });
-        }
-      } catch (_e) {}
-      return origFetch(input, init).then(function (resp) {
-        try {
-          resp.clone().json().then(function (data) {
-            if (data && data.ok && data.user && data.user.kyc) {
-              var k = data.user.kyc;
-              var map = loadKycMap();
-              var uidKey = String(k.bpId || data.user.bpId || vals.userId || "BP001").toUpperCase();
-              map[uidKey] = {
-                userId: k.bpId || data.user.bpId || uidKey,
-                name: k.fullName || "",
-                idType: k.idType || "ID",
-                idNumber: k.idNumber || "",
-                pan: k.panNumber || "",
-                phone: k.phone || "",
-                instagram: k.instagram || "",
-                status: k.status || "submitted",
-                updatedAt: new Date().toLocaleString()
-              };
-              saveKycMap(map);
-            }
-          }).catch(function () {});
-        } catch (_e) {}
-        return resp;
-      });
-    };
-  }
-
-  function findRecordFromServerState(query) {
-    var q = String(query || "").trim().toLowerCase();
-    if (!q) return null;
-    var pools = [];
-    if (window.currentState && Array.isArray(window.currentState.kycRequests)) pools = pools.concat(window.currentState.kycRequests);
-    if (window.currentState && Array.isArray(window.currentState.users)) {
-      for (var i = 0; i < window.currentState.users.length; i++) {
-        var u = window.currentState.users[i];
-        if (u && u.kyc) {
-          pools.push(Object.assign({}, u.kyc, {
-            bpId: u.kyc.bpId || u.bpId,
-            fullName: u.kyc.fullName || u.name,
-            phone: u.kyc.phone || u.phone
-          }));
-        }
-      }
-    }
-    for (var j = 0; j < pools.length; j++) {
-      var item = pools[j];
-      var idVal = String(item.bpId || item.userId || "").toLowerCase();
-      var mailVal = String(item.email || "").toLowerCase();
-      var phoneVal = String(item.phone || "").toLowerCase();
-      if (idVal === q || mailVal === q || phoneVal === q) {
-        return {
-          userId: item.bpId || item.userId || query,
-          name: item.fullName || item.name || "",
-          idType: item.idType || "ID",
-          idNumber: item.idNumber || "",
-          pan: item.panNumber || item.pan || "",
-          phone: item.phone || "",
-          instagram: item.instagram || "",
-          status: item.status || "submitted",
-          updatedAt: item.submittedAt || new Date().toLocaleString()
-        };
-      }
-    }
-    return null;
-  }
-
-  function renderSingleKycCard(rec, queryId) {
-    var box = document.getElementById("adminKycResultCard");
-    if (!box) return;
-    if (!rec) {
-      box.innerHTML =
-        '<div class="info-box" style="padding:12px 14px;border-radius:10px;">' +
-          '<strong>No KYC record found for User ID:</strong> <span class="badge">' + esc(queryId) + '</span>' +
-          '<div class="muted" style="font-size:12px;margin-top:4px;">Check the User ID or submit KYC details first.</div>' +
-        '</div>';
-      return;
-    }
-
-    box.innerHTML =
-      '<div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-left:4px solid #34D399;border-radius:12px;padding:14px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
-          '<div><strong style="font-size:15px;">User ID: ' + esc(rec.userId) + '</strong></div>' +
-          '<span class="badge">' + esc(rec.status || "KYC RECORD") + '</span>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;font-size:13px;">' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.name) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ID NUMBER (' + esc(rec.idType || "ID") + ')</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.idNumber) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.pan) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.phone) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.instagram || "Not provided") + '</div></div>' +
-        '</div>' +
-        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Updated: ' + esc(rec.updatedAt) + '</div>' +
-      '</div>';
-  }
-
-  function renderAllKycRecords() {
-    var box = document.getElementById("adminKycResultCard");
-    if (!box) return;
-    var map = loadKycMap();
-    var keys = Object.keys(map);
-    if (!keys.length) {
-      box.innerHTML = '<div class="muted" style="font-size:12.5px;">No KYC records found yet.</div>';
-      return;
-    }
-    box.innerHTML = keys.map(function (k) {
-      var r = map[k];
-      return '<div class="info-box" style="margin-bottom:10px;padding:12px;border-radius:10px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
-          '<strong>User ID: ' + esc(r.userId) + ' &bull; ' + esc(r.name) + '</strong>' +
-          '<button type="button" class="act-btn" style="padding:4px 10px;font-size:11px;" data-open-kyc-uid="' + esc(r.userId) + '">View Full</button>' +
-        '</div>' +
-        '<div class="muted" style="font-size:12px;margin-top:6px;">' +
-          'ID (' + esc(r.idType || "ID") + '): <strong>' + esc(r.idNumber) + '</strong> &bull; ' +
-          'PAN: <strong>' + esc(r.pan) + '</strong> &bull; ' +
-          'Phone: <strong>' + esc(r.phone) + '</strong> &bull; ' +
-          'Insta: <strong>' + esc(r.instagram || "Not provided") + '</strong>' +
-        '</div>' +
-      '</div>';
-    }).join("");
-  }
-
-  function lookupByUserId(uidRaw) {
-    var uid = String(uidRaw || "").trim();
-    if (!uid) return;
-    var map = loadKycMap();
-    var rec = map[uid.toUpperCase()] || null;
-    if (!rec) {
-      var keys = Object.keys(map);
-      for (var i = 0; i < keys.length; i++) {
-        var item = map[keys[i]];
-        if (String(item.userId || "").toLowerCase() === uid.toLowerCase() || String(item.phone || "").toLowerCase() === uid.toLowerCase()) {
-          rec = item;
-          break;
-        }
-      }
-    }
-    if (!rec) {
-      rec = findRecordFromServerState(uid);
-    }
-    renderSingleKycCard(rec, uid);
-  }
-
-  document.addEventListener("input", function (ev) {
-    var t = ev.target;
-    if (!t) return;
-    if (t.closest && t.closest("#view-auth")) {
-      saveKycSnapshot();
-    }
-  }, true);
-
-  document.addEventListener("click", function (ev) {
-    var target = ev.target && ev.target.closest ? ev.target.closest("button, [data-open-kyc-uid]") : null;
-    if (!target) return;
-
-    if (target.closest && target.closest("#view-auth")) {
-      setTimeout(saveKycSnapshot, 40);
-    }
-
-    if (target.id === "adminKycLookupBtn") {
-      var inp = document.getElementById("adminKycLookupInput");
-      lookupByUserId(inp ? inp.value : "");
-    } else if (target.id === "adminKycShowAllBtn") {
-      renderAllKycRecords();
-    } else if (target.hasAttribute("data-open-kyc-uid")) {
-      var uid = target.getAttribute("data-open-kyc-uid");
-      var inp2 = document.getElementById("adminKycLookupInput");
-      if (inp2) inp2.value = uid;
-      lookupByUserId(uid);
-    }
-  }, true);
-
-  document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Enter" && ev.target && ev.target.id === "adminKycLookupInput") {
-      ev.preventDefault();
-      lookupByUserId(ev.target.value);
-    }
-  }, true);
-})();
-</script>
-<script>
-(function () {
-  if (window.__bpTvChart2000Bound) return;
-  window.__bpTvChart2000Bound = true;
-
-  var tvChart = null;
-  var candleSeries = null;
-  var orderPriceLines = [];
-  var customLevelLines = [];
-  var addLevelMode = false;
-  var currentBars = [];
-  var currentPairText = "BTC / USD";
-  var currentTfText = "15m";
-  var loadToken = 0;
-
-  function tfToSeconds(tfLabel) {
-    var s = String(tfLabel || "15m").toLowerCase();
-    if (s.indexOf("1m") !== -1) return 60;
-    if (s.indexOf("5m") !== -1) return 300;
-    if (s.indexOf("15m") !== -1) return 900;
-    if (s.indexOf("1h") !== -1) return 3600;
-    if (s.indexOf("4h") !== -1) return 14400;
-    if (s.indexOf("1d") !== -1) return 86400;
-    return 900;
-  }
-
-  function tfToBinanceInterval(tfLabel) {
-    var s = String(tfLabel || "15m").toLowerCase();
-    if (s.indexOf("1m") !== -1) return "1m";
-    if (s.indexOf("5m") !== -1) return "5m";
-    if (s.indexOf("15m") !== -1) return "15m";
-    if (s.indexOf("1h") !== -1) return "1h";
-    if (s.indexOf("4h") !== -1) return "4h";
-    if (s.indexOf("1d") !== -1) return "1d";
-    return "15m";
-  }
-
-  function pairToBinanceSymbol(pairLabel) {
-    var p = String(pairLabel || "BTC/USD").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (p.indexOf("BTC") !== -1) return "BTCUSDT";
-    if (p.indexOf("ETH") !== -1) return "ETHUSDT";
-    if (p.indexOf("SOL") !== -1) return "SOLUSDT";
-    if (p.indexOf("BNB") !== -1) return "BNBUSDT";
-    if (p.indexOf("XRP") !== -1) return "XRPUSDT";
-    if (p.indexOf("DOGE") !== -1) return "DOGEUSDT";
-    if (p.indexOf("ADA") !== -1) return "ADAUSDT";
-    if (p.indexOf("AVAX") !== -1) return "AVAXUSDT";
-    if (p.indexOf("LINK") !== -1) return "LINKUSDT";
-    return p.endsWith("USD") ? p + "T" : (p.endsWith("USDT") ? p : p + "USDT");
-  }
-
-  function readLiveHeaderPrice() {
-    var txt = document.body ? document.body.innerText : "";
-    var m = txt.match(/(?:BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK)[^\n$]{0,20}\$\s*([0-9]+(?:\.[0-9]+)?)/i);
-    if (m && m[1]) {
-      var n = parseFloat(m[1]);
-      if (!isNaN(n) && n > 0) return n;
-    }
-    return 45965.01;
-  }
-
-  function readSelectedPairAndTf() {
-    var selects = Array.prototype.slice.call(document.querySelectorAll("select"));
-    var pair = "";
-    var tf = "";
-    for (var i = 0; i < selects.length; i++) {
-      var opts = Array.prototype.slice.call(selects[i].options || []);
-      var allText = opts.map(function (o) { return (o.textContent || "") + " " + (o.value || ""); }).join(" ").toLowerCase();
-      var chosen = selects[i].options[selects[i].selectedIndex];
-      var chosenText = chosen ? ((chosen.textContent || chosen.value || "").trim()) : "";
-      if (!pair && (allText.indexOf("btc") !== -1 || allText.indexOf("eth") !== -1 || allText.indexOf("sol") !== -1)) {
-        pair = chosenText;
-      } else if (!tf && (allText.indexOf("candle") !== -1 || allText.indexOf("15m") !== -1 || allText.indexOf("1h") !== -1)) {
-        tf = chosenText;
-      }
-    }
-    return {
-      pair: pair || "BTC / USD",
-      tf: tf || "15m Candle"
-    };
-  }
-
-  function generate2000HistoricalCandles(anchorClose, stepSec, seedKey) {
-    var count = 2100;
-    var endPrice = Number(anchorClose) > 0 ? Number(anchorClose) : 45965.01;
-    var nowSec = Math.floor(Date.now() / 1000);
-    nowSec = nowSec - (nowSec % stepSec);
-
-    var h = 2166136261;
-    var str = String(seedKey || "BTCUSDT_15m");
-    for (var k = 0; k < str.length; k++) {
-      h ^= str.charCodeAt(k);
-      h = Math.imul(h, 16777619);
-    }
-    function nextRand() {
-      h ^= h << 13;
-      h ^= h >>> 17;
-      h ^= h << 5;
-      return ((h >>> 0) % 1000000) / 1000000;
-    }
-
-    // Walk backward from anchorClose so the latest candle ends right at anchorClose
-    var closes = new Array(count);
-    closes[count - 1] = endPrice;
-    var volRatio = endPrice < 10 ? 0.004 : (endPrice < 500 ? 0.0028 : 0.0018);
-
-    for (var i = count - 2; i >= 0; i--) {
-      var r = (nextRand() - 0.5) * 2;
-      var wave = Math.sin(i / 45) * 0.25;
-      var stepPct = (r * 0.85 + wave * 0.25) * volRatio;
-      var prevClose = closes[i + 1] / (1 + stepPct);
-      closes[i] = Math.max(0.0001, prevClose);
-    }
-
-    var bars = new Array(count);
-    for (var j = 0; j < count; j++) {
-      var c = closes[j];
-      var o = j === 0 ? c : closes[j - 1];
-      var wickUp = nextRand() * c * volRatio * 0.9;
-      var wickDn = nextRand() * c * volRatio * 0.9;
-      var hi = Math.max(o, c) + wickUp;
-      var lo = Math.max(0.00005, Math.min(o, c) - wickDn);
-      var decimals = c < 1 ? 5 : (c < 100 ? 3 : 2);
-      bars[j] = {
-        time: nowSec - (count - 1 - j) * stepSec,
-        open: Number(o.toFixed(decimals)),
-        high: Number(hi.toFixed(decimals)),
-        low: Number(lo.toFixed(decimals)),
-        close: Number(c.toFixed(decimals))
-      };
-    }
-    return bars;
-  }
-
-  function fetch2000BinanceCandles(symbol, interval, token) {
-    var url1 = "https://api.binance.com/api/v3/klines?symbol=" + encodeURIComponent(symbol) + "&interval=" + encodeURIComponent(interval) + "&limit=1000";
-    return fetch(url1).then(function (r1) {
-      if (!r1.ok) throw new Error("k1");
-      return r1.json();
-    }).then(function (batch1) {
-      if (!Array.isArray(batch1) || !batch1.length) throw new Error("empty1");
-      var firstOpenMs = Number(batch1[0][0]);
-      var url2 = url1 + "&endTime=" + encodeURIComponent(String(Math.max(0, firstOpenMs - 1)));
-      return fetch(url2).then(function (r2) {
-        if (!r2.ok) return batch1;
-        return r2.json();
-      }).then(function (batch2) {
-        if (token !== loadToken) return null;
-        var combined = (Array.isArray(batch2) ? batch2 : []).concat(batch1);
-        var dedupMap = Object.create(null);
-        for (var i = 0; i < combined.length; i++) {
-          var row = combined[i];
-          if (!Array.isArray(row) || row.length < 5) continue;
-          var sec = Math.floor(Number(row[0]) / 1000);
-          var o = parseFloat(row[1]);
-          var h = parseFloat(row[2]);
-          var l = parseFloat(row[3]);
-          var c = parseFloat(row[4]);
-          if (!isNaN(sec) && !isNaN(o) && !isNaN(h) && !isNaN(l) && !isNaN(c)) {
-            dedupMap[sec] = { time: sec, open: o, high: h, low: l, close: c };
-          }
-        }
-        var secs = Object.keys(dedupMap).map(Number).sort(function (a, b) { return a - b; });
-        var bars = secs.map(function (s) { return dedupMap[s]; });
-        return bars.length >= 200 ? bars : null;
-      }).catch(function () {
-        return null;
-      });
-    }).catch(function () {
-      return null;
-    });
-  }
-
-  function applyPricePrecisionFromBars(bars) {
-    if (!candleSeries || !bars || !bars.length) return;
-    var sample = Number(bars[bars.length - 1].close || 100);
-    var precision = sample < 1 ? 5 : (sample < 100 ? 3 : 2);
-    var minMove = Number((1 / Math.pow(10, precision)).toFixed(precision));
-    try {
-      candleSeries.applyOptions({
-        priceFormat: { type: "price", precision: precision, minMove: minMove }
-      });
-    } catch (_e) {}
-  }
-
-  function clearOrderPriceLines() {
-    if (!candleSeries) return;
-    for (var i = 0; i < orderPriceLines.length; i++) {
-      try { candleSeries.removePriceLine(orderPriceLines[i]); } catch (_e) {}
-    }
-    orderPriceLines = [];
-  }
-
-  function clearCustomLevelLines() {
-    if (!candleSeries) return;
-    for (var i = 0; i < customLevelLines.length; i++) {
-      try { candleSeries.removePriceLine(customLevelLines[i]); } catch (_e) {}
-    }
-    customLevelLines = [];
-  }
-
-  function renderOrderLinesOnChart(side, entryPrice, slPrice, tpPrice) {
-    if (!candleSeries) return;
-    clearOrderPriceLines();
-    var isBuy = String(side || "BUY").toUpperCase().indexOf("SELL") === -1;
-    var entry = Number(entryPrice);
-    if (!entry || isNaN(entry) || entry <= 0) {
-      entry = currentBars.length ? Number(currentBars[currentBars.length - 1].close) : 0;
-    }
-    if (entry > 0) {
-      orderPriceLines.push(candleSeries.createPriceLine({
-        price: entry,
-        color: isBuy ? "#10B981" : "#EF4444",
-        lineWidth: 2,
-        lineStyle: 0,
-        axisLabelVisible: true,
-        title: (isBuy ? "BUY Entry " : "SELL Entry ") + entry.toFixed(2)
-      }));
-    }
-    var sl = Number(slPrice);
-    if (sl > 0) {
-      orderPriceLines.push(candleSeries.createPriceLine({
-        price: sl,
-        color: "#F59E0B",
-        lineWidth: 2,
-        lineStyle: 2,
-        axisLabelVisible: true,
-        title: "SL " + sl.toFixed(2)
-      }));
-    }
-    var tp = Number(tpPrice);
-    if (tp > 0) {
-      orderPriceLines.push(candleSeries.createPriceLine({
-        price: tp,
-        color: "#38BDF8",
-        lineWidth: 2,
-        lineStyle: 2,
-        axisLabelVisible: true,
-        title: "TP " + tp.toFixed(2)
-      }));
-    }
-  }
-
-  function loadSeriesForCurrentSelection() {
-    if (!candleSeries) return;
-    var sel = readSelectedPairAndTf();
-    currentPairText = sel.pair;
-    currentTfText = sel.tf;
-    var token = ++loadToken;
-    var stepSec = tfToSeconds(currentTfText);
-    var interval = tfToBinanceInterval(currentTfText);
-    var symbol = pairToBinanceSymbol(currentPairText);
-    var anchorPrice = readLiveHeaderPrice();
-
-    // Immediately show 2,100 historical candles anchored to live price so there is never an empty/short chart
-    var fallbackBars = generate2000HistoricalCandles(anchorPrice, stepSec, symbol + "_" + interval);
-    currentBars = fallbackBars;
-    applyPricePrecisionFromBars(currentBars);
-    candleSeries.setData(currentBars);
-    if (tvChart) {
-      tvChart.timeScale().scrollToPosition(2, false);
-    }
-    var readout = document.getElementById("bpTvOhlcReadout");
-    if (readout) {
-      readout.textContent = currentPairText + " (" + currentTfText + ") • " + currentBars.length + " historical candles • Close: " + currentBars[currentBars.length - 1].close;
-    }
-
-    // Upgrade seamlessly with real 2,000 Binance klines when available
-    fetch2000BinanceCandles(symbol, interval, token).then(function (realBars) {
-      if (token !== loadToken || !realBars || !realBars.length || !candleSeries) return;
-      currentBars = realBars;
-      applyPricePrecisionFromBars(currentBars);
-      candleSeries.setData(currentBars);
-      if (readout) {
-        readout.textContent = currentPairText + " (" + currentTfText + ") • " + currentBars.length + " historical candles • Live: " + currentBars[currentBars.length - 1].close;
-      }
-    });
-  }
-
-  function findChartHostContainer() {
-    var canvases = Array.prototype.slice.call(document.querySelectorAll("canvas"));
-    var bestCanvas = null;
-    var bestArea = 0;
-    for (var i = 0; i < canvases.length; i++) {
-      var rect = canvases[i].getBoundingClientRect();
-      var area = rect.width * rect.height;
-      if (rect.width >= 240 && rect.height >= 120 && area > bestArea) {
-        bestArea = area;
-        bestCanvas = canvases[i];
-      }
-    }
-    if (bestCanvas && bestCanvas.parentElement) {
-      return bestCanvas.parentElement;
-    }
-    var chartSec = document.getElementById("view-chart");
-    if (chartSec) {
-      var cards = chartSec.querySelectorAll(".card");
-      if (cards.length) return cards[0];
-    }
-    return null;
-  }
-
-  function mountTradingViewProChart() {
-    if (!window.LightweightCharts) return;
-    var host = findChartHostContainer();
-    if (!host) return;
-    if (document.getElementById("bpTvProMount")) return;
-
-    var oldCanvases = host.querySelectorAll("canvas");
-    for (var i = 0; i < oldCanvases.length; i++) {
-      oldCanvases[i].style.display = "none";
-    }
-
-    var toolbar = document.createElement("div");
-    toolbar.id = "bpTvProToolbar";
-    toolbar.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.2);border-radius:10px;font-size:12px;";
-    toolbar.innerHTML =
-      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
-        '<span style="font-weight:700;color:#38BDF8;">TradingView Chart</span>' +
-        '<button type="button" id="bpTvAddLevelBtn" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
-        '<button type="button" id="bpTvClearLevelsBtn" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
-        '<button type="button" id="bpTvFit2000Btn" class="act-btn" style="padding:4px 10px;font-size:11px;">Show 2,000 Candles</button>' +
-      '</div>' +
-      '<div id="bpTvOhlcReadout" class="muted" style="font-size:11.5px;">2,000+ historical candles • Scroll to zoom • Drag to pan</div>';
-
-    var mount = document.createElement("div");
-    mount.id = "bpTvProMount";
-    mount.style.cssText = "width:100%;height:440px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;";
-
-    host.insertBefore(toolbar, host.firstChild);
-    toolbar.insertAdjacentElement("afterend", mount);
-
-    tvChart = window.LightweightCharts.createChart(mount, {
-      width: mount.clientWidth || 780,
-      height: 440,
-      layout: {
-        background: { type: "solid", color: "#090D16" },
-        textColor: "#CBD5E1"
-      },
-      grid: {
-        vertLines: { color: "rgba(148,163,184,0.08)" },
-        horzLines: { color: "rgba(148,163,184,0.08)" }
-      },
-      crosshair: { mode: 0 },
-      rightPriceScale: { borderColor: "rgba(148,163,184,0.2)" },
-      timeScale: {
-        borderColor: "rgba(148,163,184,0.2)",
-        timeVisible: true,
-        secondsVisible: false
-      }
-    });
-
-    candleSeries = tvChart.addCandlestickSeries({
-      upColor: "#10B981",
-      downColor: "#EF4444",
-      borderVisible: false,
-      wickUpColor: "#10B981",
-      wickDownColor: "#EF4444"
-    });
-
-    loadSeriesForCurrentSelection();
-
-    tvChart.subscribeCrosshairMove(function (param) {
-      var readout = document.getElementById("bpTvOhlcReadout");
-      if (!readout) return;
-      if (param && param.seriesData && candleSeries) {
-        var bar = param.seriesData.get(candleSeries);
-        if (bar && bar.open != null) {
-          readout.textContent =
-            currentPairText + " (" + currentTfText + ")  O:" + bar.open + "  H:" + bar.high + "  L:" + bar.low + "  C:" + bar.close;
-          return;
-        }
-      }
-      var last = currentBars[currentBars.length - 1];
-      if (last) {
-        readout.textContent = currentPairText + " (" + currentTfText + ") • " + currentBars.length + " candles • Close: " + last.close;
-      }
-    });
-
-    tvChart.subscribeClick(function (param) {
-      if (!addLevelMode || !param || !param.point || !candleSeries) return;
-      var priceVal = candleSeries.coordinateToPrice(param.point.y);
-      if (priceVal && !isNaN(priceVal)) {
-        customLevelLines.push(candleSeries.createPriceLine({
-          price: Number(priceVal.toFixed(2)),
-          color: "#A78BFA",
-          lineWidth: 1,
-          lineStyle: 1,
-          axisLabelVisible: true,
-          title: "Level " + Number(priceVal).toFixed(2)
-        }));
-      }
-      addLevelMode = false;
-      var btn = document.getElementById("bpTvAddLevelBtn");
-      if (btn) btn.classList.remove("primary");
-    });
-
-    if (typeof ResizeObserver === "function") {
-      var ro = new ResizeObserver(function () {
-        if (tvChart && mount) {
-          tvChart.applyOptions({ width: mount.clientWidth || 780, height: 440 });
-        }
-      });
-      ro.observe(mount);
-    }
-
-    setInterval(function () {
-      if (!candleSeries || !currentBars.length) return;
-      var prev = currentBars[currentBars.length - 1];
-      var liveRef = readLiveHeaderPrice();
-      var targetPrice = liveRef > 0 ? liveRef : prev.close;
-      var blended = prev.close + (targetPrice - prev.close) * 0.25 + ((Math.random() - 0.5) * prev.close * 0.0006);
-      var nextClose = Math.max(0.0001, Number(blended.toFixed(prev.close < 1 ? 5 : (prev.close < 100 ? 3 : 2))));
-      var updated = {
-        time: prev.time,
-        open: prev.open,
-        high: Math.max(prev.high, nextClose),
-        low: Math.min(prev.low, nextClose),
-        close: nextClose
-      };
-      currentBars[currentBars.length - 1] = updated;
-      candleSeries.update(updated);
-    }, 1500);
-  }
-
-  function extractSlAndTpFromForm() {
-    var sl = 0;
-    var tp = 0;
-    var inputs = document.querySelectorAll("input");
-    for (var i = 0; i < inputs.length; i++) {
-      var ph = String(inputs[i].placeholder || "").toLowerCase();
-      var id = String(inputs[i].id || "").toLowerCase();
-      var val = parseFloat(inputs[i].value);
-      if (!isNaN(val) && val > 0) {
-        if (ph.indexOf("stop loss") !== -1 || id.indexOf("sl") !== -1) sl = val;
-        if (ph.indexOf("take profit") !== -1 || id.indexOf("tp") !== -1) tp = val;
-      }
-    }
-    return { sl: sl, tp: tp };
-  }
-
-  document.addEventListener("change", function (ev) {
-    if (ev && ev.target && ev.target.tagName === "SELECT") {
-      mountTradingViewProChart();
-      setTimeout(loadSeriesForCurrentSelection, 50);
-    }
-  }, true);
-
-  document.addEventListener("click", function (ev) {
-    var target = ev.target && ev.target.closest ? ev.target.closest("button") : null;
-    if (!target) return;
-
-    if (target.id === "bpTvAddLevelBtn") {
-      addLevelMode = !addLevelMode;
-      target.classList.toggle("primary", addLevelMode);
-      return;
-    }
-    if (target.id === "bpTvClearLevelsBtn") {
-      clearCustomLevelLines();
-      return;
-    }
-    if (target.id === "bpTvFit2000Btn") {
-      if (tvChart) tvChart.timeScale().fitContent();
-      return;
-    }
-
-    var label = String(target.textContent || "").toUpperCase();
-    if (label.indexOf("BUY / LONG") !== -1 || label.indexOf("SELL / SHORT") !== -1) {
-      mountTradingViewProChart();
-      var st = extractSlAndTpFromForm();
-      var lastClose = currentBars.length ? currentBars[currentBars.length - 1].close : readLiveHeaderPrice();
-      renderOrderLinesOnChart(label.indexOf("SELL") !== -1 ? "SELL" : "BUY", lastClose, st.sl, st.tp);
-    }
-  }, true);
-
-  function bootChart() {
-    mountTradingViewProChart();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      setTimeout(bootChart, 200);
-      setTimeout(bootChart, 800);
-    });
-  } else {
-    setTimeout(bootChart, 200);
-    setTimeout(bootChart, 800);
-  }
-})();
-</script>
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<style id="bpCleanUiStyle">
+<style id="bpFreshCleanStyle">
   aside .side-item, nav .side-item, .sidebar .side-item, [id^="nav-"] {
     border-left: 3px solid transparent !important;
     box-shadow: none !important;
   }
-  aside .side-item.bp-active-item, nav .side-item.bp-active-item, .sidebar .side-item.bp-active-item, [id^="nav-"].bp-active-item {
+  aside .side-item.bp-sel, nav .side-item.bp-sel, .sidebar .side-item.bp-sel, [id^="nav-"].bp-sel {
     border-left: 3px solid #34D399 !important;
     background: rgba(30, 41, 59, 0.85) !important;
   }
@@ -6502,10 +5749,10 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   window.__bpMasterUiLoaded = true;
 
   var OWNER_EMAIL = "bharatpipsofficial@gmail.com";
-  var KYC_KEY = "bp_kyc_records_by_user_v1";
-  var LAST_UID_KEY = "bp_kyc_last_user_id_v1";
+  var KYC_STORAGE = "bp_kyc_records_by_user_v1";
+  var LAST_UID = "bp_kyc_last_user_id_v1";
 
-  var MENU_ORDER = [
+  var ORDER_1_TO_11 = [
     "overview",
     "chart",
     "dashboard",
@@ -6519,7 +5766,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     "admin"
   ];
 
-  function esc(v) {
+  function escHtml(v) {
     return String(v == null || v === "" ? "-" : v)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -6527,19 +5774,19 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       .replace(/"/g, "&quot;");
   }
 
-  /* ---------------- SIDEBAR 1..11 + SINGLE ACTIVE + OWNER ADMIN ---------------- */
-  function menuKey(el) {
+  /* ---------------- SIDEBAR 1..11 + SINGLE ACTIVE + OWNER EMAIL LOCK ---------------- */
+  function getNavKey(el) {
     var dn = String(el.getAttribute("data-nav") || "").toLowerCase().trim();
     if (dn === "trade" || dn === "chart-trade") return "chart";
     if (dn === "kyc" || dn === "otp") return "auth";
     if (dn === "galaxy-admin") return "admin";
-    if (MENU_ORDER.indexOf(dn) !== -1) return dn;
+    if (ORDER_1_TO_11.indexOf(dn) !== -1) return dn;
 
     var id = String(el.id || "").toLowerCase().replace(/^nav-/, "").trim();
     if (id === "trade" || id === "chart-trade") return "chart";
     if (id === "kyc" || id === "otp") return "auth";
     if (id === "galaxy-admin") return "admin";
-    if (MENU_ORDER.indexOf(id) !== -1) return id;
+    if (ORDER_1_TO_11.indexOf(id) !== -1) return id;
 
     var t = String(el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
     if (t.indexOf("overview") !== -1) return "overview";
@@ -6556,228 +5803,225 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     return "";
   }
 
-  function getSideItems() {
-    var all = Array.prototype.slice.call(
+  function listSidebarItems() {
+    var rawList = Array.prototype.slice.call(
       document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item, aside [id^='nav-'], nav [id^='nav-'], .sidebar [id^='nav-']")
     );
-    var out = [];
-    for (var i = 0; i < all.length; i++) {
-      if (out.indexOf(all[i]) === -1 && menuKey(all[i]) !== "") out.push(all[i]);
+    var res = [];
+    for (var i = 0; i < rawList.length; i++) {
+      if (res.indexOf(rawList[i]) === -1 && getNavKey(rawList[i]) !== "") res.push(rawList[i]);
     }
-    return out;
+    return res;
   }
 
-  function sortSidebar() {
-    var items = getSideItems();
+  function sortSidebar1To11() {
+    var items = listSidebarItems();
     if (!items.length) return;
-    var parents = [];
-    var groups = [];
+    var parentMap = new Map();
     for (var i = 0; i < items.length; i++) {
       var p = items[i].parentElement;
       if (!p) continue;
-      var idx = parents.indexOf(p);
-      if (idx === -1) { idx = parents.length; parents.push(p); groups.push([]); }
-      groups[idx].push(items[i]);
+      if (!parentMap.has(p)) parentMap.set(p, []);
+      parentMap.get(p).push(items[i]);
     }
-    for (var g = 0; g < groups.length; g++) {
-      groups[g].sort(function (a, b) {
-        var ia = MENU_ORDER.indexOf(menuKey(a));
-        var ib = MENU_ORDER.indexOf(menuKey(b));
+    parentMap.forEach(function (arr, parent) {
+      arr.sort(function (a, b) {
+        var ia = ORDER_1_TO_11.indexOf(getNavKey(a));
+        var ib = ORDER_1_TO_11.indexOf(getNavKey(b));
         return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
       });
-      for (var k = 0; k < groups[g].length; k++) parents[g].appendChild(groups[g][k]);
-    }
+      for (var j = 0; j < arr.length; j++) parent.appendChild(arr[j]);
+    });
   }
 
-  function highlightOne(chosen) {
-    var items = getSideItems();
-    var activeEl = chosen || null;
-    if (!activeEl) {
+  function markSingleActive(chosen) {
+    var items = listSidebarItems();
+    var target = chosen || null;
+    if (!target) {
       for (var i = 0; i < items.length; i++) {
-        if (items[i].classList.contains("bp-active-item") || items[i].classList.contains("active")) {
-          activeEl = items[i];
+        if (items[i].classList.contains("bp-sel") || items[i].classList.contains("active")) {
+          target = items[i];
           break;
         }
       }
     }
-    if (!activeEl && items.length) activeEl = items[0];
+    if (!target && items.length) target = items[0];
 
     for (var j = 0; j < items.length; j++) {
       var el = items[j];
       el.classList.remove("active");
-      el.classList.remove("bp-active-item");
+      el.classList.remove("bp-sel");
       el.removeAttribute("aria-current");
       el.style.setProperty("border-left", "3px solid transparent", "important");
       el.style.setProperty("background", "transparent", "important");
     }
-    if (activeEl) {
-      activeEl.classList.add("active");
-      activeEl.classList.add("bp-active-item");
-      activeEl.setAttribute("aria-current", "page");
-      activeEl.style.setProperty("border-left", "3px solid #34D399", "important");
-      activeEl.style.setProperty("background", "rgba(30, 41, 59, 0.85)", "important");
+    if (target) {
+      target.classList.add("active");
+      target.classList.add("bp-sel");
+      target.setAttribute("aria-current", "page");
+      target.style.setProperty("border-left", "3px solid #34D399", "important");
+      target.style.setProperty("background", "rgba(30, 41, 59, 0.85)", "important");
     }
   }
 
-  function currentEmail() {
-    var vals = [
+  function getSignedInEmail() {
+    var candidates = [
       window.currentUserEmail,
       window.userEmail,
       (window.currentState && window.currentState.user && window.currentState.user.email),
       (window.currentState && window.currentState.email)
     ];
-    for (var i = 0; i < vals.length; i++) {
-      if (vals[i] && String(vals[i]).trim()) return String(vals[i]).trim().toLowerCase();
+    for (var i = 0; i < candidates.length; i++) {
+      if (candidates[i] && String(candidates[i]).trim()) return String(candidates[i]).trim().toLowerCase();
     }
-    var inp = document.querySelector('input[type="email"]');
-    if (inp && String(inp.value || "").trim()) return String(inp.value).trim().toLowerCase();
-    var m = (document.body ? document.body.innerText : "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-    return m ? m[0].trim().toLowerCase() : "";
+    var emailInp = document.querySelector('input[type="email"]');
+    if (emailInp && String(emailInp.value || "").trim()) return String(emailInp.value).trim().toLowerCase();
+    var match = (document.body ? document.body.innerText : "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    return match ? match[0].trim().toLowerCase() : "";
   }
 
-  function syncAdminAccess() {
-    var ok = currentEmail() === OWNER_EMAIL.toLowerCase();
-    var admNavs = document.querySelectorAll('[data-nav="admin"], [data-nav="galaxy-admin"], #nav-admin');
-    for (var i = 0; i < admNavs.length; i++) {
-      admNavs[i].style.display = ok ? "" : "none";
+  function enforceOwnerAdminOnly() {
+    var ok = getSignedInEmail() === OWNER_EMAIL.toLowerCase();
+    var adminBtns = document.querySelectorAll('[data-nav="admin"], [data-nav="galaxy-admin"], #nav-admin');
+    for (var i = 0; i < adminBtns.length; i++) {
+      adminBtns[i].style.display = ok ? "" : "none";
     }
-    var admView = document.getElementById("view-admin");
-    if (admView && !ok) admView.style.display = "none";
+    var adminSec = document.getElementById("view-admin");
+    if (adminSec && !ok) adminSec.style.display = "none";
   }
 
-  /* ---------------- KYC PERSISTENCE + ADMIN USER ID LOOKUP ---------------- */
-  function loadKycMap() {
+  /* ---------------- KYC PERSISTENCE & ADMIN USER ID LOOKUP ---------------- */
+  function readKycStore() {
     try {
-      var raw = localStorage.getItem(KYC_KEY);
-      var obj = raw ? JSON.parse(raw) : {};
-      return obj && typeof obj === "object" ? obj : {};
+      var raw = localStorage.getItem(KYC_STORAGE);
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
     } catch (_e) { return {}; }
   }
 
-  function saveKycMap(map) {
-    try { localStorage.setItem(KYC_KEY, JSON.stringify(map)); } catch (_e) {}
+  function writeKycStore(map) {
+    try { localStorage.setItem(KYC_STORAGE, JSON.stringify(map)); } catch (_e) {}
   }
 
-  function activeUserId() {
+  function getCurrentBpId() {
     var m = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
     if (m && m[1]) return m[1].trim();
     try {
-      var last = localStorage.getItem(LAST_UID_KEY);
-      if (last) return last.trim();
+      var u = localStorage.getItem(LAST_UID);
+      if (u) return u.trim();
     } catch (_e) {}
     return "BP001";
   }
 
-  function snapshotKyc() {
-    var uid = activeUserId();
-    var map = loadKycMap();
+  function saveKycFormSnapshot() {
+    var uid = getCurrentBpId();
+    var map = readKycStore();
     var prev = map[uid.toUpperCase()] || {};
-    function g(id, fb) {
+    function valOf(id, fb) {
       var el = document.getElementById(id);
       var v = el ? String(el.value || "").trim() : "";
       return v || fb || "";
     }
-    var rec = {
+    map[uid.toUpperCase()] = {
       userId: uid,
-      name: g("kycFullName", prev.name),
-      dob: g("kycDob", prev.dob),
-      country: g("kycCountry", prev.country || "India"),
-      stateName: g("kycState", prev.stateName),
-      city: g("kycCity", prev.city),
-      address: g("kycAddress", prev.address),
-      pincode: g("kycPincode", prev.pincode),
-      pan: g("kycPan", prev.pan).toUpperCase(),
-      idType: g("kycIdType", prev.idType || "Aadhaar"),
-      idNumber: g("kycIdNumber", prev.idNumber),
-      phone: g("kycPhone", prev.phone),
-      instagram: g("kycInstaInput", prev.instagram),
+      name: valOf("kycFullName", prev.name),
+      dob: valOf("kycDob", prev.dob),
+      country: valOf("kycCountry", prev.country || "India"),
+      stateName: valOf("kycState", prev.stateName),
+      city: valOf("kycCity", prev.city),
+      address: valOf("kycAddress", prev.address),
+      pincode: valOf("kycPincode", prev.pincode),
+      pan: valOf("kycPan", prev.pan).toUpperCase(),
+      idType: valOf("kycIdType", prev.idType || "Aadhaar"),
+      idNumber: valOf("kycIdNumber", prev.idNumber),
+      phone: valOf("kycPhone", prev.phone),
+      instagram: valOf("kycInstaInput", prev.instagram),
       updatedAt: new Date().toLocaleString()
     };
-    map[uid.toUpperCase()] = rec;
-    saveKycMap(map);
-    try { localStorage.setItem(LAST_UID_KEY, uid.toUpperCase()); } catch (_e) {}
+    writeKycStore(map);
+    try { localStorage.setItem(LAST_UID, uid.toUpperCase()); } catch (_e) {}
   }
 
-  function restoreKyc() {
-    var uid = activeUserId();
-    var map = loadKycMap();
+  function hydrateKycFormSnapshot() {
+    var uid = getCurrentBpId();
+    var map = readKycStore();
     var rec = map[uid.toUpperCase()];
     if (!rec) {
-      var ks = Object.keys(map);
-      if (ks.length) rec = map[ks[0]];
+      var keys = Object.keys(map);
+      if (keys.length) rec = map[keys[0]];
     }
     if (!rec) return;
-    function setVal(id, val) {
+    function putIfEmpty(id, val) {
       var el = document.getElementById(id);
       if (el && !String(el.value || "").trim() && val) el.value = val;
     }
-    setVal("kycFullName", rec.name);
-    setVal("kycDob", rec.dob);
-    setVal("kycCountry", rec.country);
-    setVal("kycState", rec.stateName);
-    setVal("kycCity", rec.city);
-    setVal("kycAddress", rec.address);
-    setVal("kycPincode", rec.pincode);
-    setVal("kycPan", rec.pan);
-    setVal("kycIdType", rec.idType);
-    setVal("kycIdNumber", rec.idNumber);
-    setVal("kycPhone", rec.phone);
-    setVal("kycInstaInput", rec.instagram);
+    putIfEmpty("kycFullName", rec.name);
+    putIfEmpty("kycDob", rec.dob);
+    putIfEmpty("kycCountry", rec.country);
+    putIfEmpty("kycState", rec.stateName);
+    putIfEmpty("kycCity", rec.city);
+    putIfEmpty("kycAddress", rec.address);
+    putIfEmpty("kycPincode", rec.pincode);
+    putIfEmpty("kycPan", rec.pan);
+    putIfEmpty("kycIdType", rec.idType);
+    putIfEmpty("kycIdNumber", rec.idNumber);
+    putIfEmpty("kycPhone", rec.phone);
+    putIfEmpty("kycInstaInput", rec.instagram);
   }
 
-  function renderKycLookupCard(rec, query) {
-    var box = document.getElementById("adminKycResultCard");
-    if (!box) return;
+  function showAdminKycRecord(rec, query) {
+    var card = document.getElementById("adminKycResultCard");
+    if (!card) return;
     if (!rec) {
-      box.innerHTML = '<div class="info-box" style="padding:12px;border-radius:10px;"><strong>No KYC found for User ID:</strong> <span class="badge">' + esc(query) + '</span></div>';
+      card.innerHTML = '<div class="info-box" style="padding:12px;border-radius:10px;"><strong>No KYC found for User ID:</strong> <span class="badge">' + escHtml(query) + '</span></div>';
       return;
     }
-    box.innerHTML =
+    card.innerHTML =
       '<div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-left:4px solid #34D399;border-radius:12px;padding:14px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-          '<strong style="font-size:15px;">User ID: ' + esc(rec.userId) + '</strong>' +
-          '<span class="badge">KYC DETAILS</span>' +
+          '<strong style="font-size:15px;">User ID: ' + escHtml(rec.userId) + '</strong>' +
+          '<span class="badge">KYC RECORD</span>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:13px;">' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.name) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ID NUMBER (' + esc(rec.idType || "ID") + ')</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.idNumber) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.pan) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.phone) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.instagram || "Not provided") + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.name) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ID NUMBER (' + escHtml(rec.idType || "ID") + ')</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.idNumber) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.pan) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.phone) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.instagram || "Not provided") + '</div></div>' +
         '</div>' +
-        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Updated: ' + esc(rec.updatedAt) + '</div>' +
+        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Updated: ' + escHtml(rec.updatedAt) + '</div>' +
       '</div>';
   }
 
-  function lookupKyc(qRaw) {
+  function lookupKycById(qRaw) {
     var q = String(qRaw || "").trim();
     if (!q) return;
-    var map = loadKycMap();
+    var map = readKycStore();
     var rec = map[q.toUpperCase()] || null;
     if (!rec) {
       var ks = Object.keys(map);
       for (var i = 0; i < ks.length; i++) {
-        var item = map[ks[i]];
-        if (String(item.userId || "").toLowerCase() === q.toLowerCase() || String(item.phone || "") === q) {
-          rec = item;
+        var row = map[ks[i]];
+        if (String(row.userId || "").toLowerCase() === q.toLowerCase() || String(row.phone || "") === q) {
+          rec = row;
           break;
         }
       }
     }
-    renderKycLookupCard(rec, q);
+    showAdminKycRecord(rec, q);
   }
 
-  /* ---------------- TRADINGVIEW 2,100 CANDLES + LIVE ORDER LINES ---------------- */
-  var chartInst = null;
-  var seriesInst = null;
-  var barsData = [];
-  var orderLines = [];
-  var customLines = [];
-  var levelPickMode = false;
-  var reqSeq = 0;
+  /* ---------------- TRADINGVIEW 2,100 HISTORICAL CANDLES + ORDER LINES ---------------- */
+  var tvObj = null;
+  var tvSeries = null;
+  var tvBars = [];
+  var tvOrderLines = [];
+  var tvLevelLines = [];
+  var tvPickLevel = false;
+  var tvReqId = 0;
 
-  function tfSec(lbl) {
-    var s = String(lbl || "15m").toLowerCase();
+  function tfToSec(label) {
+    var s = String(label || "15m").toLowerCase();
     if (s.indexOf("1m") !== -1) return 60;
     if (s.indexOf("5m") !== -1) return 300;
     if (s.indexOf("15m") !== -1) return 900;
@@ -6787,8 +6031,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     return 900;
   }
 
-  function tfBin(lbl) {
-    var s = String(lbl || "15m").toLowerCase();
+  function tfToInterval(label) {
+    var s = String(label || "15m").toLowerCase();
     if (s.indexOf("1m") !== -1) return "1m";
     if (s.indexOf("5m") !== -1) return "5m";
     if (s.indexOf("15m") !== -1) return "15m";
@@ -6798,8 +6042,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     return "15m";
   }
 
-  function symBin(pairLbl) {
-    var p = String(pairLbl || "BTC/USD").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  function pairToSymbol(pairText) {
+    var p = String(pairText || "BTC/USD").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (p.indexOf("BTC") !== -1) return "BTCUSDT";
     if (p.indexOf("ETH") !== -1) return "ETHUSDT";
     if (p.indexOf("SOL") !== -1) return "SOLUSDT";
@@ -6809,16 +6053,15 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     return p.endsWith("USDT") ? p : (p.endsWith("USD") ? p + "T" : p + "USDT");
   }
 
-  function livePrice() {
+  function getHeaderPrice() {
     var m = (document.body ? document.body.innerText : "").match(/(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\n$]{0,20}\$\s*([0-9]+(?:\.[0-9]+)?)/i);
     var n = m && m[1] ? parseFloat(m[1]) : 46192.06;
     return (!isNaN(n) && n > 0) ? n : 46192.06;
   }
 
-  function selPairTf() {
+  function getPairAndTf() {
     var sels = Array.prototype.slice.call(document.querySelectorAll("select"));
-    var pair = "";
-    var tf = "";
+    var pair = "", tf = "";
     for (var i = 0; i < sels.length; i++) {
       var opts = Array.prototype.slice.call(sels[i].options || []);
       var all = opts.map(function (o) { return (o.textContent || "") + " " + (o.value || ""); }).join(" ").toLowerCase();
@@ -6827,43 +6070,45 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       if (!pair && (all.indexOf("btc") !== -1 || all.indexOf("eth") !== -1 || all.indexOf("sol") !== -1)) pair = txt;
       else if (!tf && (all.indexOf("candle") !== -1 || all.indexOf("15m") !== -1 || all.indexOf("1h") !== -1)) tf = txt;
     }
-    return { pair: pair || "BTC / USD", tf: tf || "1m Candle" };
+    return { pair: pair || "BTC / USD", tf: tf || "15m Candle" };
   }
 
-  function gen2100(anchor, sec, key) {
-    var n = 2100;
+  function make2100Bars(anchor, sec, seedStr) {
+    var total = 2100;
     var endP = anchor > 0 ? anchor : 46192.06;
     var nowS = Math.floor(Date.now() / 1000);
     nowS = nowS - (nowS % sec);
     var h = 2166136261;
-    for (var k = 0; k < key.length; k++) { h ^= key.charCodeAt(k); h = Math.imul(h, 16777619); }
+    for (var k = 0; k < seedStr.length; k++) { h ^= seedStr.charCodeAt(k); h = Math.imul(h, 16777619); }
     function rnd() { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000000) / 1000000; }
-    var cl = new Array(n);
-    cl[n - 1] = endP;
+
+    var closes = new Array(total);
+    closes[total - 1] = endP;
     var vol = endP < 10 ? 0.004 : (endP < 500 ? 0.0028 : 0.0018);
-    for (var i = n - 2; i >= 0; i--) {
+    for (var i = total - 2; i >= 0; i--) {
       var pct = ((rnd() - 0.5) * 1.7 + Math.sin(i / 40) * 0.25) * vol;
-      cl[i] = Math.max(0.0001, cl[i + 1] / (1 + pct));
+      closes[i] = Math.max(0.0001, closes[i + 1] / (1 + pct));
     }
+
     var dec = endP < 1 ? 5 : (endP < 100 ? 3 : 2);
-    var out = new Array(n);
-    for (var j = 0; j < n; j++) {
-      var c = cl[j];
-      var o = j === 0 ? c : cl[j - 1];
+    var out = new Array(total);
+    for (var j = 0; j < total; j++) {
+      var c = closes[j];
+      var o = j === 0 ? c : closes[j - 1];
       var hi = Math.max(o, c) + rnd() * c * vol * 0.85;
       var lo = Math.max(0.00005, Math.min(o, c) - rnd() * c * vol * 0.85);
-      out[j] = { time: nowS - (n - 1 - j) * sec, open: Number(o.toFixed(dec)), high: Number(hi.toFixed(dec)), low: Number(lo.toFixed(dec)), close: Number(c.toFixed(dec)) };
+      out[j] = { time: nowS - (total - 1 - j) * sec, open: Number(o.toFixed(dec)), high: Number(hi.toFixed(dec)), low: Number(lo.toFixed(dec)), close: Number(c.toFixed(dec)) };
     }
     return out;
   }
 
-  function load2000FromBinance(sym, iv, token) {
+  function fetch2000Klines(sym, iv, token) {
     var u1 = "https://api.binance.com/api/v3/klines?symbol=" + encodeURIComponent(sym) + "&interval=" + encodeURIComponent(iv) + "&limit=1000";
     return fetch(u1).then(function (r1) { return r1.ok ? r1.json() : null; }).then(function (b1) {
       if (!Array.isArray(b1) || !b1.length) return null;
       var u2 = u1 + "&endTime=" + encodeURIComponent(String(Math.max(0, Number(b1[0][0]) - 1)));
       return fetch(u2).then(function (r2) { return r2.ok ? r2.json() : b1; }).then(function (b2) {
-        if (token !== reqSeq) return null;
+        if (token !== tvReqId) return null;
         var all = (Array.isArray(b2) ? b2 : []).concat(b1);
         var map = Object.create(null);
         for (var i = 0; i < all.length; i++) {
@@ -6880,38 +6125,38 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     }).catch(function () { return null; });
   }
 
-  function refreshChartSeries() {
-    if (!seriesInst) return;
-    var st = selPairTf();
-    var tok = ++reqSeq;
-    var sec = tfSec(st.tf);
-    var iv = tfBin(st.tf);
-    var sym = symBin(st.pair);
-    var anc = livePrice();
+  function loadChartData() {
+    if (!tvSeries) return;
+    var info = getPairAndTf();
+    var tok = ++tvReqId;
+    var sec = tfToSec(info.tf);
+    var iv = tfToInterval(info.tf);
+    var sym = pairToSymbol(info.pair);
+    var anc = getHeaderPrice();
 
-    barsData = gen2100(anc, sec, sym + "_" + iv);
-    seriesInst.setData(barsData);
-    var ro = document.getElementById("bpTvOhlc");
-    if (ro) ro.textContent = st.pair + " (" + st.tf + ") • " + barsData.length + " candles • Close: " + barsData[barsData.length - 1].close;
+    tvBars = make2100Bars(anc, sec, sym + "_" + iv);
+    tvSeries.setData(tvBars);
+    var lbl = document.getElementById("bpTvStatus");
+    if (lbl) lbl.textContent = info.pair + " (" + info.tf + ") • " + tvBars.length + " historical candles • " + tvBars[tvBars.length - 1].close;
 
-    load2000FromBinance(sym, iv, tok).then(function (real) {
-      if (tok !== reqSeq || !real || !seriesInst) return;
-      barsData = real;
-      seriesInst.setData(barsData);
-      if (ro) ro.textContent = st.pair + " (" + st.tf + ") • " + barsData.length + " candles • Live: " + barsData[barsData.length - 1].close;
+    fetch2000Klines(sym, iv, tok).then(function (real) {
+      if (tok !== tvReqId || !real || !tvSeries) return;
+      tvBars = real;
+      tvSeries.setData(tvBars);
+      if (lbl) lbl.textContent = info.pair + " (" + info.tf + ") • " + tvBars.length + " historical candles • Live: " + tvBars[tvBars.length - 1].close;
     });
   }
 
-  function applyOrderLines(side, entry, sl, tp) {
-    if (!seriesInst) return;
-    for (var i = 0; i < orderLines.length; i++) {
-      try { seriesInst.removePriceLine(orderLines[i]); } catch (_e) {}
+  function drawTradeLines(side, entry, sl, tp) {
+    if (!tvSeries) return;
+    for (var i = 0; i < tvOrderLines.length; i++) {
+      try { tvSeries.removePriceLine(tvOrderLines[i]); } catch (_e) {}
     }
-    orderLines = [];
+    tvOrderLines = [];
     var isBuy = String(side || "BUY").toUpperCase().indexOf("SELL") === -1;
-    var e = Number(entry) > 0 ? Number(entry) : (barsData.length ? barsData[barsData.length - 1].close : 0);
+    var e = Number(entry) > 0 ? Number(entry) : (tvBars.length ? tvBars[tvBars.length - 1].close : 0);
     if (e > 0) {
-      orderLines.push(seriesInst.createPriceLine({
+      tvOrderLines.push(tvSeries.createPriceLine({
         price: e,
         color: isBuy ? "#10B981" : "#EF4444",
         lineWidth: 2,
@@ -6921,21 +6166,21 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       }));
     }
     if (Number(sl) > 0) {
-      orderLines.push(seriesInst.createPriceLine({ price: Number(sl), color: "#F59E0B", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "SL " + Number(sl).toFixed(2) }));
+      tvOrderLines.push(tvSeries.createPriceLine({ price: Number(sl), color: "#F59E0B", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "SL " + Number(sl).toFixed(2) }));
     }
     if (Number(tp) > 0) {
-      orderLines.push(seriesInst.createPriceLine({ price: Number(tp), color: "#38BDF8", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "TP " + Number(tp).toFixed(2) }));
+      tvOrderLines.push(tvSeries.createPriceLine({ price: Number(tp), color: "#38BDF8", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "TP " + Number(tp).toFixed(2) }));
     }
   }
 
-  function mountChart() {
-    if (!window.LightweightCharts || document.getElementById("bpTvBox")) return;
+  function initTvChart() {
+    if (!window.LightweightCharts || document.getElementById("bpTvCanvasBox")) return;
     var cans = Array.prototype.slice.call(document.querySelectorAll("canvas"));
-    var best = null, bestA = 0;
+    var best = null, bestArea = 0;
     for (var i = 0; i < cans.length; i++) {
       var r = cans[i].getBoundingClientRect();
       var a = r.width * r.height;
-      if (r.width >= 220 && r.height >= 110 && a > bestA) { bestA = a; best = cans[i]; }
+      if (r.width >= 220 && r.height >= 110 && a > bestArea) { bestArea = a; best = cans[i]; }
     }
     var host = best && best.parentElement ? best.parentElement : null;
     if (!host) return;
@@ -6948,20 +6193,20 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     bar.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;padding:6px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.2);border-radius:10px;font-size:12px;";
     bar.innerHTML =
       '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-        '<button type="button" id="bpAddLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
-        '<button type="button" id="bpClrLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
-        '<button type="button" id="bpFitAll" class="act-btn" style="padding:4px 10px;font-size:11px;">Show 2,000 Candles</button>' +
+        '<button type="button" id="bpBtnAddLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
+        '<button type="button" id="bpBtnClrLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
+        '<button type="button" id="bpBtnFit2k" class="act-btn" style="padding:4px 10px;font-size:11px;">Show 2,000 Candles</button>' +
       '</div>' +
-      '<div id="bpTvOhlc" class="muted" style="font-size:11.5px;">2,000+ historical candles</div>';
+      '<div id="bpTvStatus" class="muted" style="font-size:11.5px;">2,100 historical candles</div>';
 
     var box = document.createElement("div");
-    box.id = "bpTvBox";
+    box.id = "bpTvCanvasBox";
     box.style.cssText = "width:100%;height:430px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;";
 
     host.insertBefore(bar, host.firstChild);
     bar.insertAdjacentElement("afterend", box);
 
-    chartInst = window.LightweightCharts.createChart(box, {
+    tvObj = window.LightweightCharts.createChart(box, {
       width: box.clientWidth || 760,
       height: 430,
       layout: { background: { type: "solid", color: "#090D16" }, textColor: "#CBD5E1" },
@@ -6971,7 +6216,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       timeScale: { borderColor: "rgba(148,163,184,0.2)", timeVisible: true, secondsVisible: false }
     });
 
-    seriesInst = chartInst.addCandlestickSeries({
+    tvSeries = tvObj.addCandlestickSeries({
       upColor: "#10B981",
       downColor: "#EF4444",
       borderVisible: false,
@@ -6979,44 +6224,44 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       wickDownColor: "#EF4444"
     });
 
-    refreshChartSeries();
+    loadChartData();
 
-    chartInst.subscribeClick(function (param) {
-      if (!levelPickMode || !param || !param.point || !seriesInst) return;
-      var pv = seriesInst.coordinateToPrice(param.point.y);
+    tvObj.subscribeClick(function (param) {
+      if (!tvPickLevel || !param || !param.point || !tvSeries) return;
+      var pv = tvSeries.coordinateToPrice(param.point.y);
       if (pv && !isNaN(pv)) {
-        customLines.push(seriesInst.createPriceLine({ price: Number(pv.toFixed(2)), color: "#A78BFA", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "Lvl " + Number(pv).toFixed(2) }));
+        tvLevelLines.push(tvSeries.createPriceLine({ price: Number(pv.toFixed(2)), color: "#A78BFA", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "Level " + Number(pv).toFixed(2) }));
       }
-      levelPickMode = false;
-      var b = document.getElementById("bpAddLvl");
+      tvPickLevel = false;
+      var b = document.getElementById("bpBtnAddLvl");
       if (b) b.classList.remove("primary");
     });
 
     if (typeof ResizeObserver === "function") {
       new ResizeObserver(function () {
-        if (chartInst && box) chartInst.applyOptions({ width: box.clientWidth || 760, height: 430 });
+        if (tvObj && box) tvObj.applyOptions({ width: box.clientWidth || 760, height: 430 });
       }).observe(box);
     }
 
     setInterval(function () {
-      if (!seriesInst || !barsData.length) return;
-      var last = barsData[barsData.length - 1];
-      var tgt = livePrice();
+      if (!tvSeries || !tvBars.length) return;
+      var last = tvBars[tvBars.length - 1];
+      var tgt = getHeaderPrice();
       var nextC = Number((last.close + (tgt - last.close) * 0.25 + (Math.random() - 0.5) * last.close * 0.0005).toFixed(2));
       var upd = { time: last.time, open: last.open, high: Math.max(last.high, nextC), low: Math.min(last.low, nextC), close: nextC };
-      barsData[barsData.length - 1] = upd;
-      seriesInst.update(upd);
+      tvBars[tvBars.length - 1] = upd;
+      tvSeries.update(upd);
     }, 1500);
   }
 
   document.addEventListener("input", function (ev) {
-    if (ev && ev.target && ev.target.closest && ev.target.closest("#view-auth")) snapshotKyc();
+    if (ev && ev.target && ev.target.closest && ev.target.closest("#view-auth")) saveKycFormSnapshot();
   }, true);
 
   document.addEventListener("change", function (ev) {
     if (ev && ev.target && ev.target.tagName === "SELECT") {
-      mountChart();
-      setTimeout(refreshChartSeries, 40);
+      initTvChart();
+      setTimeout(loadChartData, 40);
     }
   }, true);
 
@@ -7024,23 +6269,23 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
     if (!btn) return;
 
-    if (btn.id === "bpAddLvl") { levelPickMode = !levelPickMode; btn.classList.toggle("primary", levelPickMode); return; }
-    if (btn.id === "bpClrLvl") {
-      for (var i = 0; i < customLines.length; i++) { try { seriesInst.removePriceLine(customLines[i]); } catch (_e) {} }
-      customLines = [];
+    if (btn.id === "bpBtnAddLvl") { tvPickLevel = !tvPickLevel; btn.classList.toggle("primary", tvPickLevel); return; }
+    if (btn.id === "bpBtnClrLvl") {
+      for (var i = 0; i < tvLevelLines.length; i++) { try { tvSeries.removePriceLine(tvLevelLines[i]); } catch (_e) {} }
+      tvLevelLines = [];
       return;
     }
-    if (btn.id === "bpFitAll") { if (chartInst) chartInst.timeScale().fitContent(); return; }
+    if (btn.id === "bpBtnFit2k") { if (tvObj) tvObj.timeScale().fitContent(); return; }
 
     if (btn.id === "adminKycLookupBtn") {
       var inp = document.getElementById("adminKycLookupInput");
-      lookupKyc(inp ? inp.value : "");
+      lookupKycById(inp ? inp.value : "");
       return;
     }
 
     var lbl = String(btn.textContent || "").toUpperCase();
     if (lbl.indexOf("BUY / LONG") !== -1 || lbl.indexOf("SELL / SHORT") !== -1) {
-      mountChart();
+      initTvChart();
       var sl = 0, tp = 0;
       var allInps = document.querySelectorAll("input");
       for (var j = 0; j < allInps.length; j++) {
@@ -7051,23 +6296,23 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           if (ph.indexOf("take profit") !== -1) tp = v;
         }
       }
-      applyOrderLines(lbl.indexOf("SELL") !== -1 ? "SELL" : "BUY", barsData.length ? barsData[barsData.length - 1].close : livePrice(), sl, tp);
+      drawTradeLines(lbl.indexOf("SELL") !== -1 ? "SELL" : "BUY", tvBars.length ? tvBars[tvBars.length - 1].close : getHeaderPrice(), sl, tp);
     }
   }, true);
 
-  function boot() {
-    sortSidebar();
-    highlightOne(null);
-    syncAdminAccess();
-    restoreKyc();
-    mountChart();
+  function startCleanApp() {
+    sortSidebar1To11();
+    markSingleActive(null);
+    enforceOwnerAdminOnly();
+    hydrateKycFormSnapshot();
+    initTvChart();
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { setTimeout(boot, 150); setTimeout(boot, 700); });
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(startCleanApp, 150); setTimeout(startCleanApp, 700); });
   } else {
-    setTimeout(boot, 150);
-    setTimeout(boot, 700);
+    setTimeout(startCleanApp, 150);
+    setTimeout(startCleanApp, 700);
   }
 })();
 </script>
