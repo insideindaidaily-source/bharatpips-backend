@@ -3361,6 +3361,248 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           })();
           </script>
         </section>
+<!-- RULES & POLICIES -->
+        <section id="view-rules" class="screen-view">
+          <div style="max-width:1180px;width:100%;display:grid;gap:18px;">
+            <div class="card" style="background:linear-gradient(145deg,rgba(15,23,42,0.98),rgba(10,15,28,0.98));border:1px solid rgba(148,163,184,0.22);border-radius:16px;padding:20px;">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:14px;">
+                <div style="max-width:680px;">
+                  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                    <h2 class="card-title" style="margin:0;font-size:22px;letter-spacing:-0.01em;">Rules, Terms &amp; Payout Policies</h2>
+                  </div>
+                  <p class="muted" style="margin:8px 0 0 0;font-size:13.5px;line-height:1.55;">
+                    Clear guidelines for account conduct, trading discipline, competitions, and payouts.
+                  </p>
+                  <p class="muted" style="margin:3px 0 0 0;font-size:13px;line-height:1.5;color:#CBD5E1;">
+                    Account rules, trading discipline, competitions aur payouts ke liye saaf aur seedhi guidelines.
+                  </p>
+                </div>
+                <div id="bpRulesFilterBar" style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <button type="button" class="act-btn primary" data-rules-filter="all" style="padding:8px 13px;font-size:12px;border-radius:10px;">All Rules</button>
+                  <button type="button" class="act-btn" data-rules-filter="tc" style="padding:8px 13px;font-size:12px;border-radius:10px;">Terms &amp; Conditions</button>
+                  <button type="button" class="act-btn" data-rules-filter="trading" style="padding:8px 13px;font-size:12px;border-radius:10px;">Trading &amp; Risk</button>
+                  <button type="button" class="act-btn" data-rules-filter="payout" style="padding:8px 13px;font-size:12px;border-radius:10px;">Payouts &amp; Claims</button>
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid rgba(148,163,184,0.14);">
+                <div style="background:rgba(30,41,59,0.55);border:1px solid rgba(148,163,184,0.16);border-left:3px solid #38BDF8;border-radius:10px;padding:10px 12px;">
+                  <div style="font-size:11px;font-weight:800;color:#38BDF8;text-transform:uppercase;">Platform &amp; Conduct</div>
+                  <div style="font-size:12.5px;color:#E2E8F0;margin-top:3px;">One account per member &bull; Verified profile &amp; fair play</div>
+                  <div style="font-size:11.5px;color:#94A3B8;margin-top:2px;">Ek user ka ek account &bull; Verified profile aur fair play</div>
+                </div>
+                <div style="background:rgba(30,41,59,0.55);border:1px solid rgba(148,163,184,0.16);border-left:3px solid #FBBF24;border-radius:10px;padding:10px 12px;">
+                  <div style="font-size:11px;font-weight:800;color:#FBBF24;text-transform:uppercase;">Risk &amp; Drawdown</div>
+                  <div style="font-size:12.5px;color:#E2E8F0;margin-top:3px;">Daily loss, max drawdown, target &amp; active trading days</div>
+                  <div style="font-size:11.5px;color:#94A3B8;margin-top:2px;">Daily limit, max drawdown, target aur trading days ka dhyan</div>
+                </div>
+                <div style="background:rgba(30,41,59,0.55);border:1px solid rgba(148,163,184,0.16);border-left:3px solid #34D399;border-radius:10px;padding:10px 12px;">
+                  <div style="font-size:11px;font-weight:800;color:#34D399;text-transform:uppercase;">Payouts &amp; Claims</div>
+                  <div style="font-size:12.5px;color:#E2E8F0;margin-top:3px;">Eligible profit &amp; rewards &bull; Approved payout details</div>
+                  <div style="font-size:11.5px;color:#94A3B8;margin-top:2px;">Eligible profit aur rewards &bull; Approved payout details par release</div>
+                </div>
+              </div>
+            </div>
+
+            <div id="bpCategorizedRulesBook" style="display:grid;gap:18px;">
+              <!-- 1. TERMS & CONDITIONS -->
+              <div class="card" data-rules-cat="tc" style="border-radius:16px;padding:18px;border-left:4px solid #38BDF8;">
+                <div class="card-head" style="margin-bottom:14px;">
+                  <div>
+                    <h3 class="card-title" style="margin:0;font-size:17px;">Terms &amp; Conditions</h3>
+                    <div class="muted" style="font-size:12px;margin-top:3px;">Membership terms, account integrity, service updates &amp; billing</div>
+                  </div>
+                  <span class="badge">TERMS</span>
+                </div>
+                <div id="bp-cat-tc" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;">
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:5px;">01 &bull; Platform Scope</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">BharatPips operates structured trading challenges, competitions, and practice environments under the rules listed here.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      BharatPips par challenges, competitions aur practice sessions yahan diye gaye rules ke hisaab se chalte hain.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:5px;">02 &bull; Independent Decisions</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Every trade, entry, and challenge attempt is taken independently by the user, and past performance does not guarantee future results.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Har trade, entry aur challenge decision user khud leta hai, aur pichle results se aage ke results ki guarantee nahi hoti.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:5px;">03 &bull; Rule Acceptance &amp; Maintenance</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Participating in any event or plan confirms acceptance of these terms; brief feed delays or scheduled maintenance may occur.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Kisi competition ya plan mein hissa lene ka matlab rules ko manna hai; kabhi-kabhi price feed delay ya maintenance aa sakta hai.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:5px;">04 &bull; Payment Integrity &amp; Disputes</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Raise any billing concern with support first; unwarranted payment disputes or chargebacks may lead to account review or suspension.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Kisi bhi payment issue par pehle support se baat karein; bina wajah dispute ya chargeback karne par account review ya suspend ho sakta hai.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#38BDF8;margin-bottom:5px;">05 &bull; Account Security &amp; Session Safety</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Keep your login credentials and session private; actions taken under your authenticated account are treated as authorized.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Apni login details aur session surakshit rakhein; aapke verified account se hui activities aapki taraf se maani jayengi.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. TRADING, ACCOUNT & DRAWDOWN RULES -->
+              <div class="card" data-rules-cat="trading" style="border-radius:16px;padding:18px;border-left:4px solid #FBBF24;">
+                <div class="card-head" style="margin-bottom:14px;">
+                  <div>
+                    <h3 class="card-title" style="margin:0;font-size:17px;">Trading, Account &amp; Risk Rules</h3>
+                    <div class="muted" style="font-size:12px;margin-top:3px;">Identity lock, drawdown limits, targets, active days &amp; fair execution</div>
+                  </div>
+                  <span class="badge">TRADING RULES</span>
+                </div>
+                <div id="bp-cat-trading" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;">
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#FBBF24;margin-bottom:5px;">01 &bull; Single Identity &amp; KYC Lock</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Each member must use their own verified identity; once KYC is approved, key profile or payout details need admin approval to update.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Har user ko apni asli identity se account chalana hoga; KYC approve hone ke baad zaroori profile ya payout details badalne ke liye admin approval lagegi.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#FBBF24;margin-bottom:5px;">02 &bull; Daily &amp; Maximum Drawdown</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Exceeding the configured daily loss limit or maximum overall drawdown breaches the account under active rule settings.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Jo daily loss ya maximum overall drawdown limit set hogi, usse paar karne par active rules ke hisaab se account breach ho jayega.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#FBBF24;margin-bottom:5px;">03 &bull; Profit Target &amp; Minimum Trading Days</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Both the profit target and minimum required trading days set for the challenge or contest must be completed.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Challenge ya competition ke liye jo profit target aur minimum trading days tay hain, dono poore karna zaroori hoga.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#FBBF24;margin-bottom:5px;">04 &bull; Fair Trading &amp; Allowed Methods</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Trade within standard market hours and approved instruments; automated or coordinated methods that distort fair competition are prohibited.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Tay instruments aur rules ke andar trade karein; aise automated ya coordinated tarike mana hain jo fair competition ko kharab karte hain.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#FBBF24;margin-bottom:5px;">05 &bull; Position Sizing &amp; Risk Control</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Manage lot size, leverage, and open exposure carefully; unchecked over-leverage can trigger quick drawdown breaches.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Lot size, leverage aur open trades ka risk sambhal kar rakhein; zyada heavy positions se drawdown limit jaldi hit ho sakti hai.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. COMPETITION & PAYOUT POLICIES -->
+              <div class="card" data-rules-cat="payout" style="border-radius:16px;padding:18px;border-left:4px solid #34D399;">
+                <div class="card-head" style="margin-bottom:14px;">
+                  <div>
+                    <h3 class="card-title" style="margin:0;font-size:17px;">Competition &amp; Payout Policies</h3>
+                    <div class="muted" style="font-size:12px;margin-top:3px;">Entry limits, isolated accounts, profit payouts, claims &amp; refunds</div>
+                  </div>
+                  <span class="badge">PAYOUT POLICIES</span>
+                </div>
+                <div id="bp-cat-payout" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;">
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#34D399;margin-bottom:5px;">01 &bull; Entry Limits &amp; Separate Accounts</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Free or passcode entries follow set per-user limits, and each competition or challenge runs with its own separate account and standing.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Free ya passcode entries ki set limit apply hogi, aur har competition ya challenge ka account aur ranking alag rahega.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#34D399;margin-bottom:5px;">02 &bull; Profit-Only Payouts &amp; Base Balance</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Starting balance stays in the account; payouts apply only to eligible profit above base capital or announced rewards on active accounts.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Starting balance withdraw nahi hota; sirf active account ke base capital ke upar ka eligible profit ya declared reward payout mein count hoga.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#34D399;margin-bottom:5px;">03 &bull; Winner Claim, Verification &amp; Refunds</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Selected winners submit payout details after notice for verification and approval; breached accounts do not qualify for fee refunds.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Winner select hone par notice ke baad payout details submit karni hongi aur verification/approval ke baad payout milega; breached account par fee refund nahi hoga.
+                    </div>
+                  </div>
+
+                  <div style="background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+                    <div>
+                      <div style="font-size:12px;font-weight:800;color:#34D399;margin-bottom:5px;">04 &bull; Payout Timelines &amp; Accurate Details</div>
+                      <div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">Payouts are processed after rule verification and approval; incorrect UPI or payout details can delay settlement.</div>
+                    </div>
+                    <div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">
+                      Rules verification aur approval ke baad payout process hota hai; galat UPI ya payout details dene par payment mein deri ho sakti hai.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <script>
+          (function () {
+            if (window.__bpRulesFilterBound) return;
+            window.__bpRulesFilterBound = true;
+            document.addEventListener("click", function (ev) {
+              var btn = ev.target && ev.target.closest ? ev.target.closest("[data-rules-filter]") : null;
+              if (!btn) return;
+              var f = btn.getAttribute("data-rules-filter") || "all";
+              document.querySelectorAll("[data-rules-filter]").forEach(function (b) {
+                if (b.getAttribute("data-rules-filter") === f) b.classList.add("primary");
+                else b.classList.remove("primary");
+              });
+              document.querySelectorAll("#bpCategorizedRulesBook [data-rules-cat]").forEach(function (sec) {
+                var cat = sec.getAttribute("data-rules-cat");
+                sec.style.display = (f === "all" || f === cat) ? "" : "none";
+              });
+            });
+          })();
+          </script>
+        </section>
 <section id="view-admin" class="screen-view">
           <div id="adminLoginGate" class="galaxy-card admin-auth-shell">
             <div class="card-head">
@@ -5600,39 +5842,88 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       function saveCustomRules(list) {
         try { localStorage.setItem(BP_CUSTOM_RULES_KEY, JSON.stringify(list)); } catch (_e) {}
       }
+      function normalizeRuleCategory(catRaw) {
+        const s = String(catRaw || "").toLowerCase();
+        if (s.includes("payout") || s.includes("claim") || s.includes("reward") || s.includes("refund")) return "payout";
+        if (s.includes("trade") || s.includes("trading") || s.includes("risk") || s.includes("drawdown")) return "trading";
+        return "tc";
+      }
+
+      function escapeHtmlSafe(v) {
+        return String(v == null ? "" : v)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function splitEnglishAndHinglish(bodyText) {
+        const rawText = String(bodyText || "").trim();
+        if (!rawText) return { en: "", hi: "" };
+        const splitMatch = rawText.split(/\s*\|\|\s*|\s*\/\s*Hinglish[:\-]?\s*|\s*Hinglish[:\-]\s*/i);
+        if (splitMatch.length >= 2) {
+          return {
+            en: splitMatch[0].trim(),
+            hi: splitMatch.slice(1).join(" ").trim()
+          };
+        }
+        return { en: rawText, hi: "" };
+      }
+
       function renderDynamicRulesEverywhere() {
         const list = loadCustomRules();
         const adminBox = document.getElementById("adminCustomRulesList");
         if (adminBox) {
           if (!list.length) {
-            adminBox.innerHTML = '<span class="muted">No custom rules or T&amp;C added yet. Use the form above to publish live rules without touching code.</span>';
+            adminBox.innerHTML = '<span class="muted">No rules added from admin yet. Choose a category, enter rule title &amp; English + Hinglish text to add directly into that section.</span>';
           } else {
             adminBox.innerHTML = list.map(function (r, idx) {
-              return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.14);">' +
-                '<div><span class="badge" style="margin-right:6px;">' + String(r.category || "Rule") + '</span><strong>' + String(r.title || "") + '</strong><div class="muted" style="font-size:12px;margin-top:3px;">' + String(r.body || "") + '</div></div>' +
+              const catKey = normalizeRuleCategory(r.category);
+              const catLabel = catKey === "payout" ? "Payouts & Claims" : (catKey === "trading" ? "Trading & Risk" : "Terms & Conditions");
+              return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid rgba(148,163,184,0.14);">' +
+                '<div><span class="badge" style="margin-right:6px;">' + escapeHtmlSafe(catLabel) + '</span><strong>' + escapeHtmlSafe(r.title || "Rule") + '</strong><div class="muted" style="font-size:12px;margin-top:3px;">' + escapeHtmlSafe(r.body || "") + '</div></div>' +
                 '<button type="button" class="act-btn danger" style="padding:5px 11px;font-size:11px;flex-shrink:0;white-space:nowrap;" data-del-rule="' + idx + '">Remove</button>' +
               '</div>';
             }).join("");
           }
         }
-        const rulesSec = document.getElementById("view-rules");
-        if (rulesSec) {
-          let dynWrap = document.getElementById("userPublishedRulesBox");
-          if (!dynWrap) {
-            dynWrap = document.createElement("div");
-            dynWrap.id = "userPublishedRulesBox";
-            dynWrap.className = "card";
-            rulesSec.appendChild(dynWrap);
+
+        const catTargets = {
+          tc: { grid: document.getElementById("bp-cat-tc"), accent: "#38BDF8" },
+          trading: { grid: document.getElementById("bp-cat-trading"), accent: "#FBBF24" },
+          payout: { grid: document.getElementById("bp-cat-payout"), accent: "#34D399" }
+        };
+
+        Object.keys(catTargets).forEach(function (k) {
+          const g = catTargets[k].grid;
+          if (g) {
+            g.querySelectorAll("[data-admin-injected-rule='1']").forEach(function (el) { el.remove(); });
           }
-          if (!list.length) {
-            dynWrap.innerHTML = '<div class="card-head"><h2 class="card-title">Published Admin Rules &amp; T&amp;C</h2><span class="badge">LIVE</span></div><div class="muted">All core simulator rules &amp; policies are active below.</div>';
-          } else {
-            dynWrap.innerHTML = '<div class="card-head"><h2 class="card-title">Published Admin Rules &amp; T&amp;C</h2><span class="badge">' + list.length + ' ACTIVE</span></div>' +
-              list.map(function (r) {
-                return '<div class="info-box" style="margin-bottom:10px;"><div style="font-weight:800;color:#38BDF8;">[' + String(r.category || "Rule") + '] ' + String(r.title || "") + '</div><div style="margin-top:4px;">' + String(r.body || "") + '</div></div>';
-              }).join("");
-          }
-        }
+        });
+
+        list.forEach(function (r, i) {
+          const catKey = normalizeRuleCategory(r.category);
+          const target = catTargets[catKey];
+          if (!target || !target.grid) return;
+          const parts = splitEnglishAndHinglish(r.body);
+          const numStr = String(i + 6).padStart(2, "0");
+          const titleText = escapeHtmlSafe(r.title || ("Rule " + numStr));
+          const enText = escapeHtmlSafe(parts.en || r.body || "");
+          const hiText = escapeHtmlSafe(parts.hi || "");
+
+          const card = document.createElement("div");
+          card.setAttribute("data-admin-injected-rule", "1");
+          card.style.cssText = "background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;";
+          card.innerHTML =
+            '<div>' +
+              '<div style="font-size:12px;font-weight:800;color:' + target.accent + ';margin-bottom:5px;">' + numStr + ' &bull; ' + titleText + '</div>' +
+              '<div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">' + enText + '</div>' +
+            '</div>' +
+            (hiText
+              ? '<div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">' + hiText + '</div>'
+              : '');
+          target.grid.appendChild(card);
+        });
       }
       function renderOverviewOutcomeBuckets() {
         const accounts = Array.isArray(currentState.accounts) ? currentState.accounts : [];
