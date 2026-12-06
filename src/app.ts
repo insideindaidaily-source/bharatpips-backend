@@ -730,7 +730,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         u.lastActiveAt = nowIso;
         return u;
       }
-      const seq = Number(stAny.nextBpSeq || (stAny.users.length + 1));
+      const seq = Math.max(Number(stAny.nextBpSeq || 1), Number((stAny.users || []).length + 1));
       stAny.nextBpSeq = seq + 1;
       const bpId = "BP" + String(seq).padStart(3, "0");
       u = {
@@ -1330,7 +1330,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         const nc: any = await import("node:crypto");
         const hashPw = (pw: string) => nc.createHash("sha256").update(String(pw || "")).digest("hex");
         const nextId = () => {
-          const n = Math.max(Number(st.nextBpSeq || 1), st.users.length + 1);
+          const n = Math.max(Number(st.nextBpSeq || 1), Number(stAny.nextBpSeq || 1), (st.users || []).length + 1);
           st.nextBpSeq = n + 1;
           return "BP" + String(n).padStart(3, "0");
         };
@@ -2071,8 +2071,8 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
   @keyframes bpPulseGlow {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.18), 0 18px 40px rgba(2, 6, 23, 0.55); }
-    50% { box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.08), 0 22px 48px rgba(15, 23, 42, 0.72); }
+    0%, 100% { box-shadow: 0 18px 40px rgba(2, 6, 23, 0.55); }
+    50% { box-shadow: 0 22px 48px rgba(15, 23, 42, 0.72); }
   }
   .screen-view.active {
     animation: bpPanelEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1);
@@ -2163,7 +2163,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
     width: 100%;
     background: linear-gradient(160deg, rgba(15, 23, 42, 0.96), rgba(8, 13, 26, 0.98)) !important;
     border: 1px solid rgba(56, 189, 248, 0.32) !important;
-    animation: bpPanelEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1), bpPulseGlow 4.5s ease-in-out infinite;
+    animation: bpPanelEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   }
   #adminProtectedArea.admin-unlocked {
     display: flex !important;
@@ -2286,6 +2286,123 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
     border-radius: 10px;
   }
 
+
+/* === BharatPips Soft Matte Theme & Motion Polish === */
+:root {
+  --bp-bg-deep: #090d14;
+  --bp-card-bg: rgba(17, 24, 39, 0.88);
+  --bp-card-border: rgba(148, 163, 184, 0.14);
+  --bp-accent-emerald: #10b981;
+  --bp-accent-soft-cyan: #67e8f9;
+  --bp-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background:
+    radial-gradient(circle at 15% 12%, rgba(16, 185, 129, 0.04), transparent 45%),
+    radial-gradient(circle at 85% 18%, rgba(100, 116, 139, 0.05), transparent 45%),
+    var(--bp-bg-deep) !important;
+}
+
+.card, .panel, .box, [class*="card"] {
+  border-color: var(--bp-card-border);
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.45);
+  transition: transform 0.22s var(--bp-ease-spring), border-color 0.22s ease, box-shadow 0.22s var(--bp-ease-spring);
+}
+
+.card:hover, .panel:hover {
+  border-color: rgba(148, 163, 184, 0.26);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.55);
+}
+
+button, .act-btn, .side-item, .badge {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  transition:
+    transform 0.16s var(--bp-ease-spring),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    opacity 0.2s ease !important;
+  will-change: transform;
+}
+
+button:hover, .act-btn:hover, .side-item:hover {
+  transform: translateY(-1px);
+}
+
+button:active, .act-btn:active, .side-item:active, .badge:active {
+  transform: scale(0.97) translateY(0) !important;
+}
+
+.act-btn.primary, button.primary {
+  background: #0f766e !important;
+  border-color: rgba(45, 212, 191, 0.28) !important;
+  color: #f0fdfa !important;
+}
+
+.act-btn.primary:hover, button.primary:hover {
+  background: #0d9488 !important;
+}
+
+.side-item.active, #nav-admin.active, #nav-admin {
+  background: rgba(30, 41, 59, 0.72) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-left: 3px solid #34d399 !important;
+  box-shadow: none !important;
+}
+
+@keyframes bpFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bp-reveal {
+  animation: bpFadeUp 0.3s var(--bp-ease-spring) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* === BharatPips Strict Anti-Neon Soft Matte Override === */
+@keyframes bpPulseGlow {
+  0%, 100% { box-shadow: none !important; }
+  50% { box-shadow: none !important; }
+}
+
+.side-nav .side-item,
+.side-nav .side-item.active,
+#nav-admin,
+#nav-admin.active {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  outline: none !important;
+}
+
+#nav-admin,
+#nav-admin.active {
+  background: rgba(30, 41, 59, 0.72) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-left: 3px solid #34d399 !important;
+  color: #f1f5f9 !important;
+}
 </style>
 </head>
 <body>
@@ -4217,11 +4334,19 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         }
 
         // Admin views
-        const usersList = currentState.users || [];
+        const usersList = Array.isArray(currentState.users) ? currentState.users : [];
+        const cutoff24h = Date.now() - (24 * 60 * 60 * 1000);
+        const newUsersCount = usersList.filter(function (u) {
+          const ts = Date.parse(u.createdAt || u.created_at || "");
+          return Number.isFinite(ts) ? ts >= cutoff24h : true;
+        }).length;
+        const activeUsersCount = usersList.filter(function (u) {
+          return String(u.status || "active").toLowerCase() === "active";
+        }).length;
         if (document.getElementById("admTotalReg")) document.getElementById("admTotalReg").textContent = String(usersList.length);
         if (document.getElementById("admTotalUsers")) document.getElementById("admTotalUsers").textContent = String(usersList.length);
-        if (document.getElementById("admNewUsers")) document.getElementById("admNewUsers").textContent = String(usersList.length);
-        if (document.getElementById("admActiveUsers")) document.getElementById("admActiveUsers").textContent = String(usersList.filter(function (u) { return u.status === "active"; }).length);
+        if (document.getElementById("admNewUsers")) document.getElementById("admNewUsers").textContent = String(newUsersCount);
+        if (document.getElementById("admActiveUsers")) document.getElementById("admActiveUsers").textContent = String(activeUsersCount);
         renderAdminUsersTable((document.getElementById("adminBpSearchInput") || {}).value || "");
 
         const cpnBody = document.getElementById("adminCouponRows");
@@ -5094,7 +5219,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             adminBox.innerHTML = list.map(function (r, idx) {
               return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.14);">' +
                 '<div><span class="badge" style="margin-right:6px;">' + String(r.category || "Rule") + '</span><strong>' + String(r.title || "") + '</strong><div class="muted" style="font-size:12px;margin-top:3px;">' + String(r.body || "") + '</div></div>' +
-                '<button type="button" class="act-btn danger" style="padding:4px 9px;font-size:11px;" data-del-rule="' + idx + '">Remove</button>' +
+                '<button type="button" class="act-btn danger" style="padding:5px 11px;font-size:11px;flex-shrink:0;white-space:nowrap;" data-del-rule="' + idx + '">Remove</button>' +
               '</div>';
             }).join("");
           }
@@ -5238,6 +5363,94 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
       });
     })();
   </script>
+<script>
+(function () {
+  if (window.__bpMotionBound) return;
+  window.__bpMotionBound = true;
+
+  var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion) return;
+
+  function revealTarget(el) {
+    if (!el || el.nodeType !== 1) return;
+    el.classList.remove("bp-reveal");
+    void el.offsetWidth;
+    el.classList.add("bp-reveal");
+  }
+
+  function animateVisibleCards() {
+    var items = document.querySelectorAll(".card, .panel, [class*='card']");
+    items.forEach(function (el, i) {
+      var rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.96 && rect.bottom > 0) {
+        setTimeout(function () { revealTarget(el); }, Math.min(i * 35, 210));
+      }
+    });
+  }
+
+  document.addEventListener("click", function (ev) {
+    var navEl = ev.target && ev.target.closest ? ev.target.closest("[data-nav]") : null;
+    if (navEl) {
+      setTimeout(animateVisibleCards, 60);
+    }
+  }, true);
+
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          revealTarget(entry.target);
+          io.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+
+    document.querySelectorAll(".card, .panel, [class*='card']").forEach(function (el) {
+      io.observe(el);
+    });
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    setTimeout(animateVisibleCards, 80);
+  });
+})();
+</script>
+<script>
+(function () {
+  if (window.__bpRulesNavFixBound) return;
+  window.__bpRulesNavFixBound = true;
+
+  function activateRulesView() {
+    var views = document.querySelectorAll(".screen-view, section[id^='view-']");
+    if (views.length) {
+      views.forEach(function (v) {
+        if (v.id === "view-rules") {
+          v.classList.add("active");
+          v.style.display = "block";
+        } else {
+          v.classList.remove("active");
+          if (v.classList && v.classList.contains("screen-view")) {
+            v.style.display = "none";
+          }
+        }
+      });
+    }
+    document.querySelectorAll(".side-item[data-nav]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-nav") === "rules");
+    });
+    if (typeof window.renderDynamicRulesEverywhere === "function") {
+      window.renderDynamicRulesEverywhere();
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    var el = ev.target && ev.target.closest ? ev.target.closest("[data-nav='rules'], #nav-rules") : null;
+    if (!el) return;
+    setTimeout(activateRulesView, 30);
+    setTimeout(activateRulesView, 140);
+  }, true);
+})();
+</script>
 </body>
 </html>`;
 
