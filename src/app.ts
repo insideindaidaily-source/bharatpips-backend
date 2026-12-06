@@ -5481,6 +5481,68 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
 
 
+<script>
+(function () {
+  if (window.__bpRulesForceOpenBound) return;
+  window.__bpRulesForceOpenBound = true;
+
+  var rulesModeActive = false;
+
+  function applyRulesViewNow() {
+    if (!rulesModeActive) return;
+    var allViews = document.querySelectorAll(".screen-view, section[id^='view-']");
+    allViews.forEach(function (sec) {
+      if (sec.id === "view-rules") {
+        sec.classList.add("active");
+        sec.style.setProperty("display", "block", "important");
+        sec.style.visibility = "visible";
+        sec.style.opacity = "1";
+      } else {
+        sec.classList.remove("active");
+        sec.style.setProperty("display", "none", "important");
+      }
+    });
+
+    document.querySelectorAll(".side-item[data-nav]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-nav") === "rules");
+    });
+
+    var topPill = document.querySelector(".topbar .badge, header .badge, #activeViewBadge, #viewBadge");
+    if (topPill) {
+      topPill.textContent = "RULES & POLICIES";
+    }
+
+    if (typeof window.renderDynamicRulesEverywhere === "function") {
+      window.renderDynamicRulesEverywhere();
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    var target = ev.target && ev.target.closest ? ev.target.closest("[data-nav], .side-item") : null;
+    if (!target) return;
+    var navVal = target.getAttribute("data-nav") || (target.id === "nav-rules" ? "rules" : "");
+    if (navVal === "rules") {
+      rulesModeActive = true;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      applyRulesViewNow();
+      setTimeout(applyRulesViewNow, 25);
+      setTimeout(applyRulesViewNow, 120);
+      setTimeout(applyRulesViewNow, 300);
+    } else if (navVal) {
+      rulesModeActive = false;
+      var allViews = document.querySelectorAll(".screen-view, section[id^='view-']");
+      allViews.forEach(function (sec) {
+        sec.style.removeProperty("display");
+      });
+    }
+  }, true);
+
+  setInterval(function () {
+    if (rulesModeActive) applyRulesViewNow();
+  }, 500);
+})();
+</script>
 </body>
 </html>`;
 
