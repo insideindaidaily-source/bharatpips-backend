@@ -295,6 +295,9 @@ function loadState(): PersistedState {
       tickets: Array.isArray(raw.tickets) ? raw.tickets : [],
       notifications: Array.isArray(raw.notifications) ? raw.notifications : base.notifications,
       fraudFlags: Array.isArray(raw.fraudFlags) ? raw.fraudFlags : [],
+// BP_PRESERVE_PERSISTED_ARRAYS
+      compEntries: Array.isArray((raw as any).compEntries) ? (raw as any).compEntries : base.compEntries,
+      ledger: Array.isArray(raw.ledger) ? raw.ledger : base.ledger,
     };
   } catch {
     const initial = createInitialState();
