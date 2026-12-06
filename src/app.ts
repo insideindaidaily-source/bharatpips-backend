@@ -6620,6 +6620,259 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 // BP_KYC_LOCK_EDIT_VIEW_END
+// BP_RANK_TICKET_KYC_FORM_FIX_START
+<script>
+(function () {
+  if (window.__bpRankTicketKycFixLoaded) return;
+  window.__bpRankTicketKycFixLoaded = true;
+
+  var TICKET_STORE_KEY = "bp_support_tickets_sync_v1";
+
+  function esc(v) {
+    return String(v == null || v === "" ? "-" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function parseMoney(str) {
+    var n = parseFloat(String(str || "").replace(/[^0-9.-]+/g, ""));
+    return isNaN(n) ? 0 : n;
+  }
+
+  /* ---------------- 1. RANKING BY CAPITAL GROWTH % ---------------- */
+  function recomputeLeaderboardByGrowth() {
+    var rankSec = document.getElementById("view-ranking");
+    if (!rankSec) return;
+    var rows = Array.prototype.slice.call(rankSec.querySelectorAll("table tbody tr"));
+    if (!rows.length) return;
+
+    var entries = rows.map(function (tr, idx) {
+      var cells = Array.prototype.slice.call(tr.children);
+      var playerText = cells[1] ? cells[1].textContent.trim() : ("Player #" + (idx + 1));
+      var retText = cells[2] ? cells[2].textContent.trim() : "0.00%";
+      var ddText = cells[3] ? cells[3].textContent.trim() : "0.00%";
+      var eqText = cells[4] ? cells[4].textContent.trim() : "$0";
+      var stateText = cells[5] ? cells[5].textContent.trim() : "active";
+
+      var eqVal = parseMoney(eqText);
+      var retPct = parseFloat(retText.replace(/[^0-9.-]+/g, ""));
+      if (isNaN(retPct)) retPct = 0;
+
+      // If retPct is 0, check if account/position equity differs from default 10000
+      var startCap = 10000;
+      var st = window.currentState || window.appState || null;
+      if (st) {
+        var pool = []
+          .concat(Array.isArray(st.accounts) ? st.accounts : [])
+          .concat(Array.isArray(st.competitionAccounts) ? st.competitionAccounts : [])
+          .concat(Array.isArray(st.leaderboards) ? st.leaderboards : []);
+        for (var i = 0; i < pool.length; i++) {
+          var item = pool[i];
+          if (!item) continue;
+          var labelMatch = playerText.indexOf(String(item.bpId || "")) !== -1 || playerText.indexOf(String(item.name || "")) !== -1;
+          if (labelMatch) {
+            var sCap = Number(item.startCapital || item.startingCapital || item.initialBalance || 10000);
+            var curEq = Number(item.equity || item.currentEquity || item.balance || eqVal || sCap);
+            if (sCap > 0) {
+              startCap = sCap;
+              eqVal = curEq;
+              retPct = ((curEq - sCap) / sCap) * 100;
+            }
+          }
+        }
+      }
+
+      if (retPct !== 0 && Math.abs(1 + retPct / 100) > 0.0001) {
+        startCap = eqVal / (1 + retPct / 100);
+      }
+
+      var pnlDollar = eqVal - startCap;
+
+      return {
+        tr: tr,
+        playerText: playerText,
+        startCap: startCap,
+        eqVal: eqVal,
+        pnlDollar: pnlDollar,
+        retPct: retPct,
+        ddText: ddText,
+        stateText: stateText
+      };
+    });
+
+    entries.sort(function (a, b) {
+      if (b.retPct !== a.retPct) return b.retPct - a.retPct;
+      return b.eqVal - a.eqVal;
+    });
+
+    var tbody = rows[0].parentElement;
+    if (!tbody) return;
+
+    for (var r = 0; r < entries.length; r++) {
+      var e = entries[r];
+      var sign = e.retPct > 0 ? "+" : "";
+      var pnlSign = e.pnlDollar > 0 ? "+" : (e.pnlDollar < 0 ? "-" : "");
+      var color = e.retPct > 0 ? "#34D399" : (e.retPct < 0 ? "#F87171" : "#CBD5E1");
+
+      e.tr.innerHTML =
+        '<td style="font-weight:700;">#' + (r + 1) + '</td>' +
+        '<td>' + esc(e.playerText) + '</td>' +
+        '<td style="font-weight:700;color:' + color + ';">' + sign + e.retPct.toFixed(2) + '% <span class="muted" style="font-size:11px;font-weight:400;">(' + pnlSign + '$' + Math.abs(e.pnlDollar).toFixed(2) + ')</span></td>' +
+        '<td>' + esc(e.ddText) + '</td>' +
+        '<td><strong>$' + e.eqVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong> <span class="muted" style="font-size:11px;">(Start: $' + e.startCap.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ')</span></td>' +
+        '<td>' + esc(e.stateText) + '</td>';
+
+      tbody.appendChild(e.tr);
+    }
+  }
+
+  /* ---------------- 2. HIDE STEP 2 KYC FORM WHEN VERIFIED ---------------- */
+  function hideVerifiedStep2KycForm() {
+    var authSec = document.getElementById("view-auth");
+    if (!authSec) return;
+    var hasVerified = /\bVERIFIED\b/i.test(authSec.innerText || "");
+    if (!hasVerified) return;
+
+    var step2Heading = null;
+    var hs = authSec.querySelectorAll("h2, h3, .card-title");
+    for (var i = 0; i < hs.length; i++) {
+      if ((hs[i].textContent || "").indexOf("Step 2: KYC Verification Details") !== -1) {
+        step2Heading = hs[i];
+        break;
+      }
+    }
+    if (!step2Heading) return;
+
+    // Walk up only to the inner Step 2 block/card (not the entire Step 1 + Step 2 wrapper)
+    var node = step2Heading.parentElement;
+    while (node && node !== authSec) {
+      var txt = node.innerText || "";
+      if (txt.indexOf("Step 1:") === -1 && (node.querySelector("#kycFullName") || node.querySelector("#kycIdNumber"))) {
+        node.style.display = "none";
+        return;
+      }
+      node = node.parentElement;
+    }
+
+    // Fallback: hide form elements directly after Step 2 heading until next heading
+    var sib = step2Heading.nextElementSibling;
+    while (sib) {
+      if (/^H[1-3]$/i.test(sib.tagName)) break;
+      sib.style.display = "none";
+      sib = sib.nextElementSibling;
+    }
+    step2Heading.style.display = "none";
+  }
+
+  /* ---------------- 3. SUPPORT TICKETS SYNC TO ADMIN PANEL ---------------- */
+  function readSyncedTickets() {
+    try {
+      var raw = localStorage.getItem(TICKET_STORE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_e) { return []; }
+  }
+
+  function writeSyncedTickets(arr) {
+    try { localStorage.setItem(TICKET_STORE_KEY, JSON.stringify(arr)); } catch (_e) {}
+  }
+
+  function captureTicketFromForm() {
+    var ticketSec = document.getElementById("view-tickets");
+    if (!ticketSec) return;
+    var inputs = Array.prototype.slice.call(ticketSec.querySelectorAll("input, textarea, select"));
+    var subject = "", category = "General", message = "";
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      var v = String(el.value || "").trim();
+      if (!v) continue;
+      if (el.tagName === "SELECT") category = v;
+      else if (el.tagName === "TEXTAREA") message = v;
+      else if (!subject) subject = v;
+    }
+    if (!subject && !message) return;
+
+    var uidMatch = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
+    var bpId = uidMatch && uidMatch[1] ? uidMatch[1].trim() : "BP001";
+    var list = readSyncedTickets();
+    list.unshift({
+      id: "TKT-" + String(Date.now()).slice(-6),
+      bpId: bpId,
+      category: category,
+      subject: subject || "Support Request",
+      message: message || subject,
+      status: "OPEN",
+      createdAt: new Date().toLocaleString()
+    });
+    writeSyncedTickets(list.slice(0, 100));
+  }
+
+  function renderTicketsInAdminView() {
+    var adminSec = document.getElementById("view-admin");
+    if (!adminSec) return;
+    var list = readSyncedTickets();
+    if (!list.length) return;
+
+    var box = document.getElementById("bpAdminSyncedTicketsBox");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "bpAdminSyncedTicketsBox";
+      box.style.cssText = "margin-top:14px;padding:14px;border-radius:12px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.22);";
+      adminSec.appendChild(box);
+    }
+
+    var rowsHtml = list.map(function (t) {
+      return (
+        '<div class="info-box" style="margin-bottom:8px;padding:10px;border-radius:10px;">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+            '<strong>' + esc(t.id) + ' • ' + esc(t.bpId) + ' (' + esc(t.category) + ')</strong>' +
+            '<span class="badge">' + esc(t.status) + '</span>' +
+          '</div>' +
+          '<div style="font-weight:700;margin-top:4px;">' + esc(t.subject) + '</div>' +
+          '<div style="font-size:12.5px;margin-top:2px;">' + esc(t.message) + '</div>' +
+          '<div class="muted" style="font-size:11px;margin-top:4px;">' + esc(t.createdAt) + '</div>' +
+        '</div>'
+      );
+    }).join("");
+
+    box.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+        '<strong style="font-size:14px;color:#38BDF8;">Raised User Tickets (' + list.length + ')</strong>' +
+        '<span class="badge">LIVE SYNC</span>' +
+      '</div>' + rowsHtml;
+  }
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+    if (btn.closest && btn.closest("#view-tickets")) {
+      var t = String(btn.textContent || "").toLowerCase();
+      if (t.indexOf("raise") !== -1 || t.indexOf("submit") !== -1 || t.indexOf("send") !== -1 || t.indexOf("create") !== -1) {
+        captureTicketFromForm();
+        setTimeout(renderTicketsInAdminView, 120);
+      }
+    }
+  }, true);
+
+  function runFixes() {
+    recomputeLeaderboardByGrowth();
+    hideVerifiedStep2KycForm();
+    renderTicketsInAdminView();
+  }
+
+  setInterval(runFixes, 3000);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(runFixes, 180); setTimeout(runFixes, 800); });
+  } else {
+    setTimeout(runFixes, 180);
+    setTimeout(runFixes, 800);
+  }
+})();
+</script>
+// BP_RANK_TICKET_KYC_FORM_FIX_END
 </body>
 </html>`;
 
