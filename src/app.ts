@@ -2367,9 +2367,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 }
 
-.bp-reveal {
-  animation: bpFadeUp 0.3s var(--bp-ease-spring) both;
-}
+.bp-reveal {\n  animation: none !important;\n  opacity: 1 !important;\n  transform: none !important;\n}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -5371,12 +5369,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reducedMotion) return;
 
-  function revealTarget(el) {
-    if (!el || el.nodeType !== 1) return;
-    el.classList.remove("bp-reveal");
-    void el.offsetWidth;
-    el.classList.add("bp-reveal");
-  }
+  function revealTarget(_el) { /* no blink on click/scroll */ }
 
   function animateVisibleCards() {
     var items = document.querySelectorAll(".card, .panel, [class*='card']");
