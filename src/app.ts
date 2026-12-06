@@ -6324,6 +6324,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
+
 // BP_KYC_LOCK_EDIT_VIEW_START
 <style id="bpKycLockStyle">
   .bp-kyc-locked-field {
