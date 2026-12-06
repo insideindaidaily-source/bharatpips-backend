@@ -5733,28 +5733,33 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 </script>
 
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<style id="bpFreshCleanStyle">
-  aside .side-item, nav .side-item, .sidebar .side-item, [id^="nav-"] {
+<style id="bpTargetedCleanStyle">
+  .side-nav .side-item,
+  .side-nav .side-item.active,
+  .side-nav #nav-admin,
+  .side-nav #nav-admin.active {
     border-left: 3px solid transparent !important;
+    background: transparent !important;
     box-shadow: none !important;
   }
-  aside .side-item.bp-sel, nav .side-item.bp-sel, .sidebar .side-item.bp-sel, [id^="nav-"].bp-sel {
+  .side-nav .side-item.bp-active-nav,
+  .side-nav #nav-admin.bp-active-nav {
     border-left: 3px solid #34D399 !important;
     background: rgba(30, 41, 59, 0.85) !important;
   }
 </style>
 <script>
 (function () {
-  if (window.__bpMasterUiLoaded) return;
-  window.__bpMasterUiLoaded = true;
+  if (window.__bpTargetedAppFixLoaded) return;
+  window.__bpTargetedAppFixLoaded = true;
 
-  var OWNER_EMAIL = "bharatpipsofficial@gmail.com";
-  var KYC_STORAGE = "bp_kyc_records_by_user_v1";
-  var LAST_UID = "bp_kyc_last_user_id_v1";
+  var OWNER_ADMIN_EMAIL = "bharatpipsofficial@gmail.com";
+  var KYC_STORE_KEY = "bp_kyc_records_by_user_v1";
+  var LAST_UID_KEY = "bp_kyc_last_user_id_v1";
 
-  var ORDER_1_TO_11 = [
+  var SIDEBAR_SEQUENCE = [
     "overview",
-    "chart",
+    "trade",
     "dashboard",
     "wallet",
     "competitions",
@@ -5766,7 +5771,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     "admin"
   ];
 
-  function escHtml(v) {
+  function esc(v) {
     return String(v == null || v === "" ? "-" : v)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -5774,276 +5779,245 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       .replace(/"/g, "&quot;");
   }
 
-  /* ---------------- SIDEBAR 1..11 + SINGLE ACTIVE + OWNER EMAIL LOCK ---------------- */
-  function getNavKey(el) {
-    var dn = String(el.getAttribute("data-nav") || "").toLowerCase().trim();
-    if (dn === "trade" || dn === "chart-trade") return "chart";
+  /* ---------------- 1. SIDEBAR 1..11 ORDER + SINGLE ACTIVE + OWNER ADMIN ---------------- */
+  function navSlug(btn) {
+    var dn = String(btn.getAttribute("data-nav") || "").toLowerCase().trim();
+    if (dn === "chart" || dn === "chart-trade") return "trade";
     if (dn === "kyc" || dn === "otp") return "auth";
     if (dn === "galaxy-admin") return "admin";
-    if (ORDER_1_TO_11.indexOf(dn) !== -1) return dn;
+    if (SIDEBAR_SEQUENCE.indexOf(dn) !== -1) return dn;
 
-    var id = String(el.id || "").toLowerCase().replace(/^nav-/, "").trim();
-    if (id === "trade" || id === "chart-trade") return "chart";
+    var id = String(btn.id || "").toLowerCase().replace(/^nav-/, "").trim();
+    if (id === "chart" || id === "chart-trade") return "trade";
     if (id === "kyc" || id === "otp") return "auth";
-    if (id === "galaxy-admin") return "admin";
-    if (ORDER_1_TO_11.indexOf(id) !== -1) return id;
-
-    var t = String(el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
-    if (t.indexOf("overview") !== -1) return "overview";
-    if (t.indexOf("chart") !== -1 || t.indexOf("trade") !== -1) return "chart";
-    if (t.indexOf("dashboard") !== -1) return "dashboard";
-    if (t.indexOf("wallet") !== -1 || t.indexOf("credit") !== -1) return "wallet";
-    if (t.indexOf("competition") !== -1) return "competitions";
-    if (t.indexOf("ranking") !== -1 || t.indexOf("rank") !== -1) return "ranking";
-    if (t.indexOf("otp") !== -1 || t.indexOf("kyc") !== -1) return "auth";
-    if (t.indexOf("rules") !== -1 || t.indexOf("polic") !== -1) return "rules";
-    if (t.indexOf("ticket") !== -1 || t.indexOf("alert") !== -1) return "tickets";
-    if (t.indexOf("setting") !== -1) return "settings";
-    if (t.indexOf("galaxy admin") !== -1 || t === "admin") return "admin";
+    if (SIDEBAR_SEQUENCE.indexOf(id) !== -1) return id;
     return "";
   }
 
-  function listSidebarItems() {
-    var rawList = Array.prototype.slice.call(
-      document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item, aside [id^='nav-'], nav [id^='nav-'], .sidebar [id^='nav-']")
-    );
-    var res = [];
-    for (var i = 0; i < rawList.length; i++) {
-      if (res.indexOf(rawList[i]) === -1 && getNavKey(rawList[i]) !== "") res.push(rawList[i]);
-    }
-    return res;
-  }
-
-  function sortSidebar1To11() {
-    var items = listSidebarItems();
-    if (!items.length) return;
-    var parentMap = new Map();
-    for (var i = 0; i < items.length; i++) {
-      var p = items[i].parentElement;
-      if (!p) continue;
-      if (!parentMap.has(p)) parentMap.set(p, []);
-      parentMap.get(p).push(items[i]);
-    }
-    parentMap.forEach(function (arr, parent) {
-      arr.sort(function (a, b) {
-        var ia = ORDER_1_TO_11.indexOf(getNavKey(a));
-        var ib = ORDER_1_TO_11.indexOf(getNavKey(b));
-        return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-      });
-      for (var j = 0; j < arr.length; j++) parent.appendChild(arr[j]);
+  function orderSideNav() {
+    var navBox = document.querySelector(".side-nav");
+    if (!navBox) return;
+    var btns = Array.prototype.slice.call(navBox.querySelectorAll(".side-item, #nav-admin"));
+    btns.sort(function (a, b) {
+      var ia = SIDEBAR_SEQUENCE.indexOf(navSlug(a));
+      var ib = SIDEBAR_SEQUENCE.indexOf(navSlug(b));
+      return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
     });
+    for (var i = 0; i < btns.length; i++) {
+      navBox.appendChild(btns[i]);
+    }
   }
 
-  function markSingleActive(chosen) {
-    var items = listSidebarItems();
-    var target = chosen || null;
-    if (!target) {
-      for (var i = 0; i < items.length; i++) {
-        if (items[i].classList.contains("bp-sel") || items[i].classList.contains("active")) {
-          target = items[i];
+  function setActiveNavButton(targetBtn) {
+    var navBox = document.querySelector(".side-nav");
+    if (!navBox) return;
+    var btns = Array.prototype.slice.call(navBox.querySelectorAll(".side-item, #nav-admin"));
+    var chosen = targetBtn || null;
+    if (!chosen) {
+      for (var i = 0; i < btns.length; i++) {
+        if (btns[i].classList.contains("bp-active-nav") || btns[i].classList.contains("active")) {
+          chosen = btns[i];
           break;
         }
       }
     }
-    if (!target && items.length) target = items[0];
+    if (!chosen && btns.length) chosen = btns[0];
 
-    for (var j = 0; j < items.length; j++) {
-      var el = items[j];
-      el.classList.remove("active");
-      el.classList.remove("bp-sel");
-      el.removeAttribute("aria-current");
-      el.style.setProperty("border-left", "3px solid transparent", "important");
-      el.style.setProperty("background", "transparent", "important");
+    for (var j = 0; j < btns.length; j++) {
+      btns[j].classList.remove("active");
+      btns[j].classList.remove("bp-active-nav");
+      btns[j].removeAttribute("aria-current");
     }
-    if (target) {
-      target.classList.add("active");
-      target.classList.add("bp-sel");
-      target.setAttribute("aria-current", "page");
-      target.style.setProperty("border-left", "3px solid #34D399", "important");
-      target.style.setProperty("background", "rgba(30, 41, 59, 0.85)", "important");
+    if (chosen) {
+      chosen.classList.add("active");
+      chosen.classList.add("bp-active-nav");
+      chosen.setAttribute("aria-current", "page");
     }
   }
 
-  function getSignedInEmail() {
-    var candidates = [
+  function getActiveUserEmail() {
+    var pool = [
       window.currentUserEmail,
       window.userEmail,
       (window.currentState && window.currentState.user && window.currentState.user.email),
       (window.currentState && window.currentState.email)
     ];
-    for (var i = 0; i < candidates.length; i++) {
-      if (candidates[i] && String(candidates[i]).trim()) return String(candidates[i]).trim().toLowerCase();
+    for (var i = 0; i < pool.length; i++) {
+      if (pool[i] && String(pool[i]).trim()) return String(pool[i]).trim().toLowerCase();
     }
-    var emailInp = document.querySelector('input[type="email"]');
-    if (emailInp && String(emailInp.value || "").trim()) return String(emailInp.value).trim().toLowerCase();
-    var match = (document.body ? document.body.innerText : "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-    return match ? match[0].trim().toLowerCase() : "";
+    var emInput = document.querySelector('input[type="email"]');
+    if (emInput && String(emInput.value || "").trim()) return String(emInput.value).trim().toLowerCase();
+    var m = (document.body ? document.body.innerText : "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    return m ? m[0].trim().toLowerCase() : "";
   }
 
-  function enforceOwnerAdminOnly() {
-    var ok = getSignedInEmail() === OWNER_EMAIL.toLowerCase();
-    var adminBtns = document.querySelectorAll('[data-nav="admin"], [data-nav="galaxy-admin"], #nav-admin');
-    for (var i = 0; i < adminBtns.length; i++) {
-      adminBtns[i].style.display = ok ? "" : "none";
+  function applyGalaxyAdminLock() {
+    var allowed = getActiveUserEmail() === OWNER_ADMIN_EMAIL.toLowerCase();
+    var adminBtn = document.getElementById("nav-admin");
+    if (adminBtn) {
+      adminBtn.style.display = allowed ? "" : "none";
+      if (!allowed) adminBtn.classList.remove("bp-active-nav", "active");
     }
-    var adminSec = document.getElementById("view-admin");
-    if (adminSec && !ok) adminSec.style.display = "none";
+    var adminView = document.getElementById("view-admin");
+    if (adminView && !allowed) {
+      adminView.style.display = "none";
+    }
   }
 
-  /* ---------------- KYC PERSISTENCE & ADMIN USER ID LOOKUP ---------------- */
-  function readKycStore() {
+  /* ---------------- 2. KYC PERSISTENCE + ADMIN USER ID LOOKUP ---------------- */
+  function readKycMap() {
     try {
-      var raw = localStorage.getItem(KYC_STORAGE);
-      var parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" ? parsed : {};
+      var raw = localStorage.getItem(KYC_STORE_KEY);
+      var obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === "object" ? obj : {};
     } catch (_e) { return {}; }
   }
 
-  function writeKycStore(map) {
-    try { localStorage.setItem(KYC_STORAGE, JSON.stringify(map)); } catch (_e) {}
+  function saveKycMap(map) {
+    try { localStorage.setItem(KYC_STORE_KEY, JSON.stringify(map)); } catch (_e) {}
   }
 
-  function getCurrentBpId() {
+  function currentBpId() {
     var m = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
     if (m && m[1]) return m[1].trim();
     try {
-      var u = localStorage.getItem(LAST_UID);
+      var u = localStorage.getItem(LAST_UID_KEY);
       if (u) return u.trim();
     } catch (_e) {}
     return "BP001";
   }
 
-  function saveKycFormSnapshot() {
-    var uid = getCurrentBpId();
-    var map = readKycStore();
+  function snapshotKyc() {
+    var uid = currentBpId();
+    var map = readKycMap();
     var prev = map[uid.toUpperCase()] || {};
-    function valOf(id, fb) {
+    function g(id, fb) {
       var el = document.getElementById(id);
       var v = el ? String(el.value || "").trim() : "";
       return v || fb || "";
     }
     map[uid.toUpperCase()] = {
       userId: uid,
-      name: valOf("kycFullName", prev.name),
-      dob: valOf("kycDob", prev.dob),
-      country: valOf("kycCountry", prev.country || "India"),
-      stateName: valOf("kycState", prev.stateName),
-      city: valOf("kycCity", prev.city),
-      address: valOf("kycAddress", prev.address),
-      pincode: valOf("kycPincode", prev.pincode),
-      pan: valOf("kycPan", prev.pan).toUpperCase(),
-      idType: valOf("kycIdType", prev.idType || "Aadhaar"),
-      idNumber: valOf("kycIdNumber", prev.idNumber),
-      phone: valOf("kycPhone", prev.phone),
-      instagram: valOf("kycInstaInput", prev.instagram),
+      name: g("kycFullName", prev.name),
+      dob: g("kycDob", prev.dob),
+      country: g("kycCountry", prev.country || "India"),
+      stateName: g("kycState", prev.stateName),
+      city: g("kycCity", prev.city),
+      address: g("kycAddress", prev.address),
+      pincode: g("kycPincode", prev.pincode),
+      pan: g("kycPan", prev.pan).toUpperCase(),
+      idType: g("kycIdType", prev.idType || "Aadhaar"),
+      idNumber: g("kycIdNumber", prev.idNumber),
+      phone: g("kycPhone", prev.phone),
+      instagram: g("kycInstaInput", prev.instagram),
       updatedAt: new Date().toLocaleString()
     };
-    writeKycStore(map);
-    try { localStorage.setItem(LAST_UID, uid.toUpperCase()); } catch (_e) {}
+    saveKycMap(map);
+    try { localStorage.setItem(LAST_UID_KEY, uid.toUpperCase()); } catch (_e) {}
   }
 
-  function hydrateKycFormSnapshot() {
-    var uid = getCurrentBpId();
-    var map = readKycStore();
+  function restoreKyc() {
+    var uid = currentBpId();
+    var map = readKycMap();
     var rec = map[uid.toUpperCase()];
     if (!rec) {
-      var keys = Object.keys(map);
-      if (keys.length) rec = map[keys[0]];
+      var ks = Object.keys(map);
+      if (ks.length) rec = map[ks[0]];
     }
     if (!rec) return;
-    function putIfEmpty(id, val) {
+    function fillIfEmpty(id, val) {
       var el = document.getElementById(id);
       if (el && !String(el.value || "").trim() && val) el.value = val;
     }
-    putIfEmpty("kycFullName", rec.name);
-    putIfEmpty("kycDob", rec.dob);
-    putIfEmpty("kycCountry", rec.country);
-    putIfEmpty("kycState", rec.stateName);
-    putIfEmpty("kycCity", rec.city);
-    putIfEmpty("kycAddress", rec.address);
-    putIfEmpty("kycPincode", rec.pincode);
-    putIfEmpty("kycPan", rec.pan);
-    putIfEmpty("kycIdType", rec.idType);
-    putIfEmpty("kycIdNumber", rec.idNumber);
-    putIfEmpty("kycPhone", rec.phone);
-    putIfEmpty("kycInstaInput", rec.instagram);
+    fillIfEmpty("kycFullName", rec.name);
+    fillIfEmpty("kycDob", rec.dob);
+    fillIfEmpty("kycCountry", rec.country);
+    fillIfEmpty("kycState", rec.stateName);
+    fillIfEmpty("kycCity", rec.city);
+    fillIfEmpty("kycAddress", rec.address);
+    fillIfEmpty("kycPincode", rec.pincode);
+    fillIfEmpty("kycPan", rec.pan);
+    fillIfEmpty("kycIdType", rec.idType);
+    fillIfEmpty("kycIdNumber", rec.idNumber);
+    fillIfEmpty("kycPhone", rec.phone);
+    fillIfEmpty("kycInstaInput", rec.instagram);
   }
 
-  function showAdminKycRecord(rec, query) {
-    var card = document.getElementById("adminKycResultCard");
-    if (!card) return;
+  function renderAdminKycLookup(rec, query) {
+    var box = document.getElementById("adminKycResultCard");
+    if (!box) return;
     if (!rec) {
-      card.innerHTML = '<div class="info-box" style="padding:12px;border-radius:10px;"><strong>No KYC found for User ID:</strong> <span class="badge">' + escHtml(query) + '</span></div>';
+      box.innerHTML = '<div class="info-box" style="padding:12px;border-radius:10px;"><strong>No KYC found for User ID:</strong> <span class="badge">' + esc(query) + '</span></div>';
       return;
     }
-    card.innerHTML =
+    box.innerHTML =
       '<div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-left:4px solid #34D399;border-radius:12px;padding:14px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-          '<strong style="font-size:15px;">User ID: ' + escHtml(rec.userId) + '</strong>' +
+          '<strong style="font-size:15px;">User ID: ' + esc(rec.userId) + '</strong>' +
           '<span class="badge">KYC RECORD</span>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:13px;">' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.name) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ID NUMBER (' + escHtml(rec.idType || "ID") + ')</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.idNumber) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.pan) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.phone) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + escHtml(rec.instagram || "Not provided") + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.name) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ID NUMBER (' + esc(rec.idType || "ID") + ')</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.idNumber) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.pan) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.phone) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.instagram || "Not provided") + '</div></div>' +
         '</div>' +
-        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Updated: ' + escHtml(rec.updatedAt) + '</div>' +
+        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Updated: ' + esc(rec.updatedAt) + '</div>' +
       '</div>';
   }
 
-  function lookupKycById(qRaw) {
-    var q = String(qRaw || "").trim();
+  function lookupKyc(rawQ) {
+    var q = String(rawQ || "").trim();
     if (!q) return;
-    var map = readKycStore();
+    var map = readKycMap();
     var rec = map[q.toUpperCase()] || null;
     if (!rec) {
       var ks = Object.keys(map);
       for (var i = 0; i < ks.length; i++) {
-        var row = map[ks[i]];
-        if (String(row.userId || "").toLowerCase() === q.toLowerCase() || String(row.phone || "") === q) {
-          rec = row;
+        var r = map[ks[i]];
+        if (String(r.userId || "").toLowerCase() === q.toLowerCase() || String(r.phone || "") === q) {
+          rec = r;
           break;
         }
       }
     }
-    showAdminKycRecord(rec, q);
+    renderAdminKycLookup(rec, q);
   }
 
-  /* ---------------- TRADINGVIEW 2,100 HISTORICAL CANDLES + ORDER LINES ---------------- */
-  var tvObj = null;
+  /* ---------------- 3. TRADINGVIEW 2,100 CANDLES + ORDER LINES ---------------- */
+  var tvChart = null;
   var tvSeries = null;
-  var tvBars = [];
+  var tvCandles = [];
   var tvOrderLines = [];
   var tvLevelLines = [];
-  var tvPickLevel = false;
-  var tvReqId = 0;
+  var tvLevelMode = false;
+  var tvLoadSeq = 0;
 
-  function tfToSec(label) {
-    var s = String(label || "15m").toLowerCase();
+  function intervalToSec(tfStr) {
+    var s = String(tfStr || "1m").toLowerCase();
     if (s.indexOf("1m") !== -1) return 60;
     if (s.indexOf("5m") !== -1) return 300;
     if (s.indexOf("15m") !== -1) return 900;
     if (s.indexOf("1h") !== -1) return 3600;
     if (s.indexOf("4h") !== -1) return 14400;
     if (s.indexOf("1d") !== -1) return 86400;
-    return 900;
+    return 60;
   }
 
-  function tfToInterval(label) {
-    var s = String(label || "15m").toLowerCase();
+  function intervalToBinance(tfStr) {
+    var s = String(tfStr || "1m").toLowerCase();
     if (s.indexOf("1m") !== -1) return "1m";
     if (s.indexOf("5m") !== -1) return "5m";
     if (s.indexOf("15m") !== -1) return "15m";
     if (s.indexOf("1h") !== -1) return "1h";
     if (s.indexOf("4h") !== -1) return "4h";
     if (s.indexOf("1d") !== -1) return "1d";
-    return "15m";
+    return "1m";
   }
 
-  function pairToSymbol(pairText) {
-    var p = String(pairText || "BTC/USD").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  function pairToBinanceSym(pairStr) {
+    var p = String(pairStr || "BTC/USD").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (p.indexOf("BTC") !== -1) return "BTCUSDT";
     if (p.indexOf("ETH") !== -1) return "ETHUSDT";
     if (p.indexOf("SOL") !== -1) return "SOLUSDT";
@@ -6053,14 +6027,15 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     return p.endsWith("USDT") ? p : (p.endsWith("USD") ? p + "T" : p + "USDT");
   }
 
-  function getHeaderPrice() {
+  function getMarketPrice() {
     var m = (document.body ? document.body.innerText : "").match(/(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\n$]{0,20}\$\s*([0-9]+(?:\.[0-9]+)?)/i);
-    var n = m && m[1] ? parseFloat(m[1]) : 46192.06;
-    return (!isNaN(n) && n > 0) ? n : 46192.06;
+    var v = m && m[1] ? parseFloat(m[1]) : 46304.07;
+    return (!isNaN(v) && v > 0) ? v : 46304.07;
   }
 
-  function getPairAndTf() {
-    var sels = Array.prototype.slice.call(document.querySelectorAll("select"));
+  function getSelectedPairAndTf() {
+    var chartSec = document.getElementById("view-chart") || document.body;
+    var sels = Array.prototype.slice.call(chartSec.querySelectorAll("select"));
     var pair = "", tf = "";
     for (var i = 0; i < sels.length; i++) {
       var opts = Array.prototype.slice.call(sels[i].options || []);
@@ -6068,47 +6043,47 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       var ch = sels[i].options[sels[i].selectedIndex];
       var txt = ch ? (ch.textContent || ch.value || "").trim() : "";
       if (!pair && (all.indexOf("btc") !== -1 || all.indexOf("eth") !== -1 || all.indexOf("sol") !== -1)) pair = txt;
-      else if (!tf && (all.indexOf("candle") !== -1 || all.indexOf("15m") !== -1 || all.indexOf("1h") !== -1)) tf = txt;
+      else if (!tf && (all.indexOf("candle") !== -1 || all.indexOf("1m") !== -1 || all.indexOf("15m") !== -1)) tf = txt;
     }
-    return { pair: pair || "BTC / USD", tf: tf || "15m Candle" };
+    return { pair: pair || "BTC / USD (Bitcoin)", tf: tf || "1m Candle" };
   }
 
-  function make2100Bars(anchor, sec, seedStr) {
-    var total = 2100;
-    var endP = anchor > 0 ? anchor : 46192.06;
+  function build2100Candles(anchor, sec, key) {
+    var count = 2100;
+    var endP = anchor > 0 ? anchor : 46304.07;
     var nowS = Math.floor(Date.now() / 1000);
     nowS = nowS - (nowS % sec);
     var h = 2166136261;
-    for (var k = 0; k < seedStr.length; k++) { h ^= seedStr.charCodeAt(k); h = Math.imul(h, 16777619); }
+    for (var k = 0; k < key.length; k++) { h ^= key.charCodeAt(k); h = Math.imul(h, 16777619); }
     function rnd() { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000000) / 1000000; }
 
-    var closes = new Array(total);
-    closes[total - 1] = endP;
+    var closes = new Array(count);
+    closes[count - 1] = endP;
     var vol = endP < 10 ? 0.004 : (endP < 500 ? 0.0028 : 0.0018);
-    for (var i = total - 2; i >= 0; i--) {
+    for (var i = count - 2; i >= 0; i--) {
       var pct = ((rnd() - 0.5) * 1.7 + Math.sin(i / 40) * 0.25) * vol;
       closes[i] = Math.max(0.0001, closes[i + 1] / (1 + pct));
     }
 
     var dec = endP < 1 ? 5 : (endP < 100 ? 3 : 2);
-    var out = new Array(total);
-    for (var j = 0; j < total; j++) {
+    var list = new Array(count);
+    for (var j = 0; j < count; j++) {
       var c = closes[j];
       var o = j === 0 ? c : closes[j - 1];
       var hi = Math.max(o, c) + rnd() * c * vol * 0.85;
       var lo = Math.max(0.00005, Math.min(o, c) - rnd() * c * vol * 0.85);
-      out[j] = { time: nowS - (total - 1 - j) * sec, open: Number(o.toFixed(dec)), high: Number(hi.toFixed(dec)), low: Number(lo.toFixed(dec)), close: Number(c.toFixed(dec)) };
+      list[j] = { time: nowS - (count - 1 - j) * sec, open: Number(o.toFixed(dec)), high: Number(hi.toFixed(dec)), low: Number(lo.toFixed(dec)), close: Number(c.toFixed(dec)) };
     }
-    return out;
+    return list;
   }
 
-  function fetch2000Klines(sym, iv, token) {
+  function fetch2000Binance(sym, iv, seq) {
     var u1 = "https://api.binance.com/api/v3/klines?symbol=" + encodeURIComponent(sym) + "&interval=" + encodeURIComponent(iv) + "&limit=1000";
     return fetch(u1).then(function (r1) { return r1.ok ? r1.json() : null; }).then(function (b1) {
       if (!Array.isArray(b1) || !b1.length) return null;
       var u2 = u1 + "&endTime=" + encodeURIComponent(String(Math.max(0, Number(b1[0][0]) - 1)));
       return fetch(u2).then(function (r2) { return r2.ok ? r2.json() : b1; }).then(function (b2) {
-        if (token !== tvReqId) return null;
+        if (seq !== tvLoadSeq) return null;
         var all = (Array.isArray(b2) ? b2 : []).concat(b1);
         var map = Object.create(null);
         for (var i = 0; i < all.length; i++) {
@@ -6125,36 +6100,36 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     }).catch(function () { return null; });
   }
 
-  function loadChartData() {
+  function load2100Series() {
     if (!tvSeries) return;
-    var info = getPairAndTf();
-    var tok = ++tvReqId;
-    var sec = tfToSec(info.tf);
-    var iv = tfToInterval(info.tf);
-    var sym = pairToSymbol(info.pair);
-    var anc = getHeaderPrice();
+    var ptf = getSelectedPairAndTf();
+    var seq = ++tvLoadSeq;
+    var sec = intervalToSec(ptf.tf);
+    var iv = intervalToBinance(ptf.tf);
+    var sym = pairToBinanceSym(ptf.pair);
+    var anc = getMarketPrice();
 
-    tvBars = make2100Bars(anc, sec, sym + "_" + iv);
-    tvSeries.setData(tvBars);
-    var lbl = document.getElementById("bpTvStatus");
-    if (lbl) lbl.textContent = info.pair + " (" + info.tf + ") • " + tvBars.length + " historical candles • " + tvBars[tvBars.length - 1].close;
+    tvCandles = build2100Candles(anc, sec, sym + "_" + iv);
+    tvSeries.setData(tvCandles);
+    var stEl = document.getElementById("bpTvInfoText");
+    if (stEl) stEl.textContent = ptf.pair + " (" + ptf.tf + ") • " + tvCandles.length + " historical candles • Close: " + tvCandles[tvCandles.length - 1].close;
 
-    fetch2000Klines(sym, iv, tok).then(function (real) {
-      if (tok !== tvReqId || !real || !tvSeries) return;
-      tvBars = real;
-      tvSeries.setData(tvBars);
-      if (lbl) lbl.textContent = info.pair + " (" + info.tf + ") • " + tvBars.length + " historical candles • Live: " + tvBars[tvBars.length - 1].close;
+    fetch2000Binance(sym, iv, seq).then(function (real) {
+      if (seq !== tvLoadSeq || !real || !tvSeries) return;
+      tvCandles = real;
+      tvSeries.setData(tvCandles);
+      if (stEl) stEl.textContent = ptf.pair + " (" + ptf.tf + ") • " + tvCandles.length + " historical candles • Live: " + tvCandles[tvCandles.length - 1].close;
     });
   }
 
-  function drawTradeLines(side, entry, sl, tp) {
+  function showTradeLines(side, entry, sl, tp) {
     if (!tvSeries) return;
     for (var i = 0; i < tvOrderLines.length; i++) {
       try { tvSeries.removePriceLine(tvOrderLines[i]); } catch (_e) {}
     }
     tvOrderLines = [];
     var isBuy = String(side || "BUY").toUpperCase().indexOf("SELL") === -1;
-    var e = Number(entry) > 0 ? Number(entry) : (tvBars.length ? tvBars[tvBars.length - 1].close : 0);
+    var e = Number(entry) > 0 ? Number(entry) : (tvCandles.length ? tvCandles[tvCandles.length - 1].close : 0);
     if (e > 0) {
       tvOrderLines.push(tvSeries.createPriceLine({
         price: e,
@@ -6173,42 +6148,58 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     }
   }
 
-  function initTvChart() {
-    if (!window.LightweightCharts || document.getElementById("bpTvCanvasBox")) return;
-    var cans = Array.prototype.slice.call(document.querySelectorAll("canvas"));
-    var best = null, bestArea = 0;
-    for (var i = 0; i < cans.length; i++) {
-      var r = cans[i].getBoundingClientRect();
-      var a = r.width * r.height;
-      if (r.width >= 220 && r.height >= 110 && a > bestArea) { bestArea = a; best = cans[i]; }
+  function mountTradingViewIntoChartSection() {
+    if (!window.LightweightCharts || document.getElementById("bpTvMountArea")) return;
+    var chartView = document.getElementById("view-chart");
+    var host = null;
+    if (chartView) {
+      var headings = chartView.querySelectorAll("h2, .card-title");
+      for (var i = 0; i < headings.length; i++) {
+        if ((headings[i].textContent || "").indexOf("Live Movable Multi-Pair Chart") !== -1) {
+          host = headings[i].closest(".card") || headings[i].parentElement;
+          break;
+        }
+      }
+      if (!host) {
+        var c = chartView.querySelector("canvas");
+        if (c && c.parentElement) host = c.parentElement;
+      }
     }
-    var host = best && best.parentElement ? best.parentElement : null;
     if (!host) return;
 
-    for (var j = 0; j < cans.length; j++) {
-      if (cans[j].parentElement === host) cans[j].style.display = "none";
+    var oldCans = host.querySelectorAll("canvas");
+    for (var j = 0; j < oldCans.length; j++) {
+      oldCans[j].style.display = "none";
     }
 
     var bar = document.createElement("div");
-    bar.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;padding:6px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.2);border-radius:10px;font-size:12px;";
+    bar.id = "bpTvToolRow";
+    bar.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;padding:8px 10px;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.22);border-radius:10px;font-size:12px;";
     bar.innerHTML =
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
-        '<button type="button" id="bpBtnAddLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
-        '<button type="button" id="bpBtnClrLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
-        '<button type="button" id="bpBtnFit2k" class="act-btn" style="padding:4px 10px;font-size:11px;">Show 2,000 Candles</button>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+        '<strong style="color:#34D399;">TradingView Pro</strong>' +
+        '<button type="button" id="bpAddPriceLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
+        '<button type="button" id="bpClrPriceLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
+        '<button type="button" id="bpShowAll2100" class="act-btn" style="padding:4px 10px;font-size:11px;">Fit 2,100 Candles</button>' +
       '</div>' +
-      '<div id="bpTvStatus" class="muted" style="font-size:11.5px;">2,100 historical candles</div>';
+      '<div id="bpTvInfoText" class="muted" style="font-size:11.5px;">2,100 historical candles</div>';
 
-    var box = document.createElement("div");
-    box.id = "bpTvCanvasBox";
-    box.style.cssText = "width:100%;height:430px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;";
+    var mount = document.createElement("div");
+    mount.id = "bpTvMountArea";
+    mount.style.cssText = "width:100%;height:440px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;margin-bottom:10px;";
 
-    host.insertBefore(bar, host.firstChild);
-    bar.insertAdjacentElement("afterend", box);
+    var anchorCanvas = host.querySelector("canvas");
+    if (anchorCanvas) {
+      host.insertBefore(bar, anchorCanvas);
+      host.insertBefore(mount, anchorCanvas);
+    } else {
+      host.appendChild(bar);
+      host.appendChild(mount);
+    }
 
-    tvObj = window.LightweightCharts.createChart(box, {
-      width: box.clientWidth || 760,
-      height: 430,
+    tvChart = window.LightweightCharts.createChart(mount, {
+      width: mount.clientWidth || 760,
+      height: 440,
       layout: { background: { type: "solid", color: "#090D16" }, textColor: "#CBD5E1" },
       grid: { vertLines: { color: "rgba(148,163,184,0.08)" }, horzLines: { color: "rgba(148,163,184,0.08)" } },
       crosshair: { mode: 0 },
@@ -6216,7 +6207,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       timeScale: { borderColor: "rgba(148,163,184,0.2)", timeVisible: true, secondsVisible: false }
     });
 
-    tvSeries = tvObj.addCandlestickSeries({
+    tvSeries = tvChart.addCandlestickSeries({
       upColor: "#10B981",
       downColor: "#EF4444",
       borderVisible: false,
@@ -6224,95 +6215,112 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       wickDownColor: "#EF4444"
     });
 
-    loadChartData();
+    load2100Series();
 
-    tvObj.subscribeClick(function (param) {
-      if (!tvPickLevel || !param || !param.point || !tvSeries) return;
+    tvChart.subscribeClick(function (param) {
+      if (!tvLevelMode || !param || !param.point || !tvSeries) return;
       var pv = tvSeries.coordinateToPrice(param.point.y);
       if (pv && !isNaN(pv)) {
         tvLevelLines.push(tvSeries.createPriceLine({ price: Number(pv.toFixed(2)), color: "#A78BFA", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "Level " + Number(pv).toFixed(2) }));
       }
-      tvPickLevel = false;
-      var b = document.getElementById("bpBtnAddLvl");
+      tvLevelMode = false;
+      var b = document.getElementById("bpAddPriceLvl");
       if (b) b.classList.remove("primary");
     });
 
     if (typeof ResizeObserver === "function") {
       new ResizeObserver(function () {
-        if (tvObj && box) tvObj.applyOptions({ width: box.clientWidth || 760, height: 430 });
-      }).observe(box);
+        if (tvChart && mount) tvChart.applyOptions({ width: mount.clientWidth || 760, height: 440 });
+      }).observe(mount);
     }
 
     setInterval(function () {
-      if (!tvSeries || !tvBars.length) return;
-      var last = tvBars[tvBars.length - 1];
-      var tgt = getHeaderPrice();
+      if (!tvSeries || !tvCandles.length) return;
+      var last = tvCandles[tvCandles.length - 1];
+      var tgt = getMarketPrice();
       var nextC = Number((last.close + (tgt - last.close) * 0.25 + (Math.random() - 0.5) * last.close * 0.0005).toFixed(2));
       var upd = { time: last.time, open: last.open, high: Math.max(last.high, nextC), low: Math.min(last.low, nextC), close: nextC };
-      tvBars[tvBars.length - 1] = upd;
+      tvCandles[tvCandles.length - 1] = upd;
       tvSeries.update(upd);
     }, 1500);
   }
 
   document.addEventListener("input", function (ev) {
-    if (ev && ev.target && ev.target.closest && ev.target.closest("#view-auth")) saveKycFormSnapshot();
+    if (ev && ev.target && ev.target.closest && ev.target.closest("#view-auth")) snapshotKyc();
   }, true);
 
   document.addEventListener("change", function (ev) {
-    if (ev && ev.target && ev.target.tagName === "SELECT") {
-      initTvChart();
-      setTimeout(loadChartData, 40);
+    if (ev && ev.target && ev.target.closest && ev.target.closest("#view-chart") && ev.target.tagName === "SELECT") {
+      mountTradingViewIntoChartSection();
+      setTimeout(load2100Series, 40);
     }
   }, true);
 
   document.addEventListener("click", function (ev) {
+    var navBtn = ev.target && ev.target.closest ? ev.target.closest(".side-nav .side-item, .side-nav #nav-admin") : null;
+    if (navBtn) {
+      if (navBtn.id === "nav-admin" && getActiveUserEmail() !== OWNER_ADMIN_EMAIL.toLowerCase()) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        applyGalaxyAdminLock();
+        return;
+      }
+      setActiveNavButton(navBtn);
+      setTimeout(function () {
+        orderSideNav();
+        setActiveNavButton(navBtn);
+        applyGalaxyAdminLock();
+        if (navSlug(navBtn) === "trade") mountTradingViewIntoChartSection();
+      }, 30);
+      return;
+    }
+
     var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
     if (!btn) return;
 
-    if (btn.id === "bpBtnAddLvl") { tvPickLevel = !tvPickLevel; btn.classList.toggle("primary", tvPickLevel); return; }
-    if (btn.id === "bpBtnClrLvl") {
+    if (btn.id === "bpAddPriceLvl") { tvLevelMode = !tvLevelMode; btn.classList.toggle("primary", tvLevelMode); return; }
+    if (btn.id === "bpClrPriceLvl") {
       for (var i = 0; i < tvLevelLines.length; i++) { try { tvSeries.removePriceLine(tvLevelLines[i]); } catch (_e) {} }
       tvLevelLines = [];
       return;
     }
-    if (btn.id === "bpBtnFit2k") { if (tvObj) tvObj.timeScale().fitContent(); return; }
-
+    if (btn.id === "bpShowAll2100") { if (tvChart) tvChart.timeScale().fitContent(); return; }
     if (btn.id === "adminKycLookupBtn") {
-      var inp = document.getElementById("adminKycLookupInput");
-      lookupKycById(inp ? inp.value : "");
+      var qInp = document.getElementById("adminKycLookupInput");
+      lookupKyc(qInp ? qInp.value : "");
       return;
     }
 
-    var lbl = String(btn.textContent || "").toUpperCase();
-    if (lbl.indexOf("BUY / LONG") !== -1 || lbl.indexOf("SELL / SHORT") !== -1) {
-      initTvChart();
+    var up = String(btn.textContent || "").toUpperCase();
+    if (up.indexOf("BUY / LONG") !== -1 || up.indexOf("SELL / SHORT") !== -1) {
+      mountTradingViewIntoChartSection();
       var sl = 0, tp = 0;
-      var allInps = document.querySelectorAll("input");
-      for (var j = 0; j < allInps.length; j++) {
-        var ph = String(allInps[j].placeholder || "").toLowerCase();
-        var v = parseFloat(allInps[j].value);
+      var inps = document.querySelectorAll("#view-chart input");
+      for (var j = 0; j < inps.length; j++) {
+        var ph = String(inps[j].placeholder || "").toLowerCase();
+        var v = parseFloat(inps[j].value);
         if (!isNaN(v) && v > 0) {
           if (ph.indexOf("stop loss") !== -1) sl = v;
           if (ph.indexOf("take profit") !== -1) tp = v;
         }
       }
-      drawTradeLines(lbl.indexOf("SELL") !== -1 ? "SELL" : "BUY", tvBars.length ? tvBars[tvBars.length - 1].close : getHeaderPrice(), sl, tp);
+      showTradeLines(up.indexOf("SELL") !== -1 ? "SELL" : "BUY", tvCandles.length ? tvCandles[tvCandles.length - 1].close : getMarketPrice(), sl, tp);
     }
   }, true);
 
-  function startCleanApp() {
-    sortSidebar1To11();
-    markSingleActive(null);
-    enforceOwnerAdminOnly();
-    hydrateKycFormSnapshot();
-    initTvChart();
+  function bootTargetedApp() {
+    orderSideNav();
+    setActiveNavButton(null);
+    applyGalaxyAdminLock();
+    restoreKyc();
+    mountTradingViewIntoChartSection();
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () { setTimeout(startCleanApp, 150); setTimeout(startCleanApp, 700); });
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(bootTargetedApp, 150); setTimeout(bootTargetedApp, 700); });
   } else {
-    setTimeout(startCleanApp, 150);
-    setTimeout(startCleanApp, 700);
+    setTimeout(bootTargetedApp, 150);
+    setTimeout(bootTargetedApp, 700);
   }
 })();
 </script>
