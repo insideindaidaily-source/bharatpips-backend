@@ -255,6 +255,26 @@ function createInitialState(): PersistedState {
   };
 }
 
+// BP_PERSIST_USERS_GUARD
+function mergePersistentUsers(incomingUsers: any[], fallbackUsers: any[]): any[] {
+  const map = new Map<string, any>();
+  for (const u of (Array.isArray(fallbackUsers) ? fallbackUsers : [])) {
+    if (u && typeof u === "object") {
+      const key = String(u.bpId || u.email || "").trim().toUpperCase();
+      if (key) map.set(key, u);
+    }
+  }
+  for (const u of (Array.isArray(incomingUsers) ? incomingUsers : [])) {
+    if (u && typeof u === "object") {
+      const key = String(u.bpId || u.email || "").trim().toUpperCase();
+      if (key) {
+        const prev = map.get(key);
+        map.set(key, prev ? Object.assign({}, prev, u) : u);
+      }
+    }
+  }
+  return Array.from(map.values());
+}
 function saveState(state: PersistedState): void {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(storePath, JSON.stringify(state, null, 2), "utf8");
@@ -6342,7 +6362,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
-// BP_KYC_LOCK_EDIT_VIEW_START
 <style id="bpKycLockStyle">
   .bp-kyc-locked-field {
     opacity: 0.72 !important;
@@ -6619,8 +6638,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
-// BP_KYC_LOCK_EDIT_VIEW_END
-// BP_RANK_TICKET_KYC_FORM_FIX_START
 <script>
 (function () {
   if (window.__bpRankTicketKycFixLoaded) return;
@@ -6872,7 +6889,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
-// BP_RANK_TICKET_KYC_FORM_FIX_END
 </body>
 </html>`;
 
