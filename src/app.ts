@@ -927,6 +927,27 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         }
         stAny.competition = stAny.competitions.find((c: any) => c.published) || null;
         stAny.audits.unshift({ action: "save_competition", reason: compObj.name + " (" + compObj.entryFeeBp + " BP -> $" + compObj.startingCapital + ")" });
+// BP_PERSIST_COMPETITIONS_DISK
+        try {
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const diskSt: any = loadState();
+            if (diskSt && typeof diskSt === "object") {
+              diskSt.competitions = stAny.competitions;
+              if (stAny.competition) {
+                diskSt.competition = Object.assign({}, diskSt.competition || {}, {
+                  id: stAny.competition.id,
+                  name: stAny.competition.name,
+                  entryPrice: BigInt(Math.max(0, Number(stAny.competition.entryFeeBp || 0))),
+                  startingBalance: BigInt(Math.max(1, Number(stAny.competition.startingCapital || 5000))),
+                  status: stAny.competition.published ? "active" : "draft",
+                  isPublished: Boolean(stAny.competition.published),
+                  rules: Object.assign({}, diskSt.competition && diskSt.competition.rules ? diskSt.competition.rules : {}, stAny.competition.rules || {})
+                });
+              }
+              saveState(diskSt);
+            }
+          }
+        } catch (_e) {}
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, competitions: stAny.competitions, competition: stAny.competition, competitionLeaderboards: stAny.competitionLeaderboards, audits: stAny.audits }));
         return;
@@ -938,6 +959,17 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           target.published = Boolean(body.published);
           stAny.competition = stAny.competitions.find((c: any) => c.published) || null;
           stAny.audits.unshift({ action: "toggle_competition", reason: target.name + " -> " + (target.published ? "Published" : "Hidden") });
+// BP_PERSIST_TOGGLE_COMP
+          try {
+            if (typeof loadState === "function" && typeof saveState === "function") {
+              const diskSt: any = loadState();
+              if (diskSt && typeof diskSt === "object") {
+                diskSt.competitions = stAny.competitions;
+                diskSt.competition.isPublished = Boolean(stAny.competition && stAny.competition.published);
+                saveState(diskSt);
+              }
+            }
+          } catch (_e) {}
         }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, competitions: stAny.competitions, competition: stAny.competition, audits: stAny.audits }));
@@ -4246,7 +4278,20 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         const joinedList = (usr && Array.isArray(usr.joinedCompetitions)) ? usr.joinedCompetitions : [];
         const activeAcc = getActiveCompetitionAccount();
         const comps = Array.isArray(currentState.competitions) ? currentState.competitions : [];
-        const publishedComps = comps.filter(function (c) { return c.published; });
+// BP_FRONTEND_COMPETITIONS_CACHE
+        var compsList = comps;
+        try {
+          var compStorageKey = "bp_competitions_cache_v1";
+          if (compsList.length > 0) {
+            localStorage.setItem(compStorageKey, JSON.stringify(compsList));
+          } else {
+            var cachedComps = JSON.parse(localStorage.getItem(compStorageKey) || "[]");
+            if (Array.isArray(cachedComps) && cachedComps.length > 0) {
+              compsList = cachedComps;
+            }
+          }
+        } catch (_e) {}
+        const publishedComps = compsList.filter(function (c) { return Boolean(c && (c.published || c.isPublished)); });
 
         if (joinedCard && joinedDetails && joinedRulesGrid) {
           if (activeAcc) {
