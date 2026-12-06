@@ -769,7 +769,16 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         joinedCompetitions: [],
         ledger: []
       };
+// BP_SYNC_NEW_USER_TO_STORE
       stAny.users.push(u);
+      try {
+        if (typeof saveState === "function" && typeof loadState === "function") {
+          const cur: any = loadState();
+          cur.users = stAny.users;
+          cur.nextBpSeq = stAny.nextBpSeq;
+          saveState(cur);
+        }
+      } catch (_e) {}
       return u;
     }
 
