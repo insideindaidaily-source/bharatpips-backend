@@ -6333,6 +6333,208 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 // BP_KYC_ADMIN_LOOKUP_END
+// BP_SIDEBAR_ORDER_ADMIN_LOCK_START
+<style id="bpSidebarCleanFixStyle">
+  /* Fix multi-button green left highlight bar glitch in sidebar */
+  aside .side-item,
+  nav .side-item,
+  .sidebar .side-item,
+  [id^="nav-"] {
+    border-left: 3px solid transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  aside .side-item.active,
+  nav .side-item.active,
+  .sidebar .side-item.active,
+  aside .side-item[aria-current="page"],
+  [id^="nav-"].active,
+  [id^="nav-"][aria-current="page"] {
+    border-left: 3px solid #34D399 !important;
+    background: rgba(30, 41, 59, 0.85) !important;
+  }
+</style>
+<script>
+(function () {
+  if (window.__bpSidebarOrderAdminBound) return;
+  window.__bpSidebarOrderAdminBound = true;
+
+  var OWNER_ADMIN_EMAIL = "bharatpipsofficial@gmail.com";
+
+  var DESIRED_ORDER = [
+    "chart",
+    "dashboard",
+    "overview",
+    "competitions",
+    "wallet",
+    "auth",
+    "ranking",
+    "tickets",
+    "rules",
+    "settings",
+    "admin"
+  ];
+
+  function detectNavKey(el) {
+    var dn = String(el.getAttribute("data-nav") || "").toLowerCase().trim();
+    if (dn) return dn;
+    var id = String(el.id || "").toLowerCase().replace(/^nav-/, "").trim();
+    if (id) return id;
+    var txt = String(el.textContent || "").toLowerCase();
+    if (txt.indexOf("chart") !== -1 || txt.indexOf("trade") !== -1) return "chart";
+    if (txt.indexOf("dashboard") !== -1) return "dashboard";
+    if (txt.indexOf("overview") !== -1) return "overview";
+    if (txt.indexOf("competition") !== -1) return "competitions";
+    if (txt.indexOf("wallet") !== -1 || txt.indexOf("credit") !== -1) return "wallet";
+    if (txt.indexOf("otp") !== -1 || txt.indexOf("kyc") !== -1) return "auth";
+    if (txt.indexOf("rank") !== -1 || txt.indexOf("leader") !== -1) return "ranking";
+    if (txt.indexOf("ticket") !== -1 || txt.indexOf("alert") !== -1) return "tickets";
+    if (txt.indexOf("rule") !== -1 || txt.indexOf("polic") !== -1) return "rules";
+    if (txt.indexOf("setting") !== -1) return "settings";
+    if (txt.indexOf("admin") !== -1) return "admin";
+    return "";
+  }
+
+  function applySidebarOrder() {
+    var items = Array.prototype.slice.call(document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item"));
+    if (!items.length) return;
+
+    var byParent = new Map();
+    for (var i = 0; i < items.length; i++) {
+      var el = items[i];
+      if (!el.parentElement) continue;
+      if (!byParent.has(el.parentElement)) byParent.set(el.parentElement, []);
+      byParent.get(el.parentElement).push(el);
+    }
+
+    byParent.forEach(function (group, parent) {
+      group.sort(function (a, b) {
+        var ka = detectNavKey(a);
+        var kb = detectNavKey(b);
+        var ia = DESIRED_ORDER.indexOf(ka);
+        var ib = DESIRED_ORDER.indexOf(kb);
+        if (ia === -1) ia = 999;
+        if (ib === -1) ib = 999;
+        return ia - ib;
+      });
+      for (var j = 0; j < group.length; j++) {
+        parent.appendChild(group[j]);
+      }
+    });
+  }
+
+  function getCurrentUserEmail() {
+    var candidates = [
+      window.currentUserEmail,
+      window.userEmail,
+      window.activeEmail,
+      (window.currentState && window.currentState.user && window.currentState.user.email),
+      (window.currentState && window.currentState.email)
+    ];
+    for (var i = 0; i < candidates.length; i++) {
+      if (candidates[i] && String(candidates[i]).trim()) {
+        return String(candidates[i]).trim().toLowerCase();
+      }
+    }
+    var emailInput = document.querySelector('input[type="email"]');
+    if (emailInput && String(emailInput.value || "").trim()) {
+      return String(emailInput.value).trim().toLowerCase();
+    }
+    var bodyText = document.body ? document.body.innerText : "";
+    var m = bodyText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    return m ? m[0].trim().toLowerCase() : "";
+  }
+
+  function isAuthorizedOwnerAdmin() {
+    var curEmail = getCurrentUserEmail();
+    return Boolean(curEmail && curEmail === OWNER_ADMIN_EMAIL.toLowerCase());
+  }
+
+  function enforceOwnerAdminAccess() {
+    var allowed = isAuthorizedOwnerAdmin();
+    var adminNavs = document.querySelectorAll('[data-nav="admin"], #nav-admin');
+    for (var i = 0; i < adminNavs.length; i++) {
+      var navEl = adminNavs[i];
+      navEl.style.display = allowed ? "" : "none";
+      navEl.setAttribute("aria-hidden", allowed ? "false" : "true");
+    }
+
+    var adminView = document.getElementById("view-admin");
+    if (adminView && !allowed) {
+      var isVisible = adminView.style.display && adminView.style.display !== "none";
+      if (isVisible) {
+        adminView.style.display = "none";
+        var dashView = document.getElementById("view-dashboard");
+        if (dashView) dashView.style.display = "grid";
+      }
+    }
+  }
+
+  function syncActiveHighlightSingleOnly() {
+    var allNavs = document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item");
+    var activeFound = false;
+    for (var i = 0; i < allNavs.length; i++) {
+      var el = allNavs[i];
+      var isAct = el.classList.contains("active") || el.getAttribute("aria-current") === "page";
+      if (isAct && !activeFound) {
+        activeFound = true;
+        el.style.borderLeftColor = "#34D399";
+        el.style.background = "rgba(30, 41, 59, 0.85)";
+      } else {
+        el.classList.remove("active");
+        el.removeAttribute("aria-current");
+        el.style.borderLeftColor = "transparent";
+        el.style.background = "transparent";
+      }
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    var navBtn = ev.target && ev.target.closest ? ev.target.closest('[data-nav="admin"], #nav-admin') : null;
+    if (navBtn && !isAuthorizedOwnerAdmin()) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      enforceOwnerAdminAccess();
+      return;
+    }
+
+    var clickedItem = ev.target && ev.target.closest ? ev.target.closest("aside .side-item, nav .side-item, .sidebar .side-item") : null;
+    if (clickedItem) {
+      setTimeout(function () {
+        var allNavs = document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item");
+        for (var i = 0; i < allNavs.length; i++) {
+          allNavs[i].classList.remove("active");
+          allNavs[i].removeAttribute("aria-current");
+          allNavs[i].style.borderLeftColor = "transparent";
+          allNavs[i].style.background = "transparent";
+        }
+        clickedItem.classList.add("active");
+        clickedItem.setAttribute("aria-current", "page");
+        clickedItem.style.borderLeftColor = "#34D399";
+        clickedItem.style.background = "rgba(30, 41, 59, 0.85)";
+        enforceOwnerAdminAccess();
+      }, 20);
+    }
+  }, true);
+
+  function runAllSidebarFixes() {
+    applySidebarOrder();
+    syncActiveHighlightSingleOnly();
+    enforceOwnerAdminAccess();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      runAllSidebarFixes();
+      setTimeout(runAllSidebarFixes, 200);
+    });
+  } else {
+    runAllSidebarFixes();
+    setTimeout(runAllSidebarFixes, 200);
+  }
+})();
+</script>
+// BP_SIDEBAR_ORDER_ADMIN_LOCK_END
 </body>
 </html>`;
 
