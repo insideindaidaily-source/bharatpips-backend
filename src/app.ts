@@ -5732,7 +5732,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
-// BP_KYC_ADMIN_LOOKUP_START
 <script>
 (function () {
   if (window.__bpKycAdminLookupBound) return;
@@ -5996,7 +5995,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }, true);
 })();
 </script>
-// BP_KYC_ADMIN_LOOKUP_END
 </body>
 </html>`;
 
