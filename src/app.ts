@@ -812,6 +812,23 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         }
         usr.kyc = kycObj;
         stAct.kycRequests = stAct.kycRequests.filter((k: any) => k.bpId !== usr.bpId);
+        // BP_STORE_KYC_ON_USER_RECORD
+        if (usr && typeof usr === "object") {
+          (usr as any).kyc = Object.assign({}, kycObj, {
+            panNumber: (kycObj as any).panNumber || (body as any).panNumber || (body as any).pan || "",
+            idType: (kycObj as any).idType || (body as any).idType || "",
+            idNumber: (kycObj as any).idNumber || (body as any).idNumber || "",
+            phone: (kycObj as any).phone || (body as any).phone || "",
+            instagram: (kycObj as any).instagram || (body as any).instagram || "",
+            address: (kycObj as any).address || (body as any).address || "",
+            city: (kycObj as any).city || (body as any).city || "",
+            state: (kycObj as any).state || (body as any).state || "",
+            pincode: (kycObj as any).pincode || (body as any).pincode || "",
+            dob: (kycObj as any).dob || (body as any).dob || "",
+            legalName: (kycObj as any).legalName || (kycObj as any).fullName || (body as any).fullName || ""
+          });
+          (usr as any).kycStatus = (usr as any).kycStatus || "SUBMITTED";
+        }
         stAct.kycRequests.unshift(kycObj);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, user: usr, users: stAct.users, kycRequests: stAct.kycRequests }));
