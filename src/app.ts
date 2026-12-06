@@ -6894,6 +6894,232 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
+// BP_ADMIN_STATS_AND_KYC_LOOKUP_START
+<script>
+(function () {
+  if (window.__bpAdminStatsAndKycLookupBound) return;
+  window.__bpAdminStatsAndKycLookupBound = true;
+
+  var KYC_MAP_KEY = "bp_kyc_records_by_user_v1";
+  var REG_EMAILS_KEY = "bp_registered_emails_v1";
+
+  function esc(v) {
+    return String(v == null || v === "" ? "-" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getStoredKycMap() {
+    try {
+      var r = localStorage.getItem(KYC_MAP_KEY);
+      var o = r ? JSON.parse(r) : {};
+      return o && typeof o === "object" ? o : {};
+    } catch (_e) { return {}; }
+  }
+
+  function getStoredEmailsMap() {
+    try {
+      var r = localStorage.getItem(REG_EMAILS_KEY);
+      var o = r ? JSON.parse(r) : {};
+      return o && typeof o === "object" ? o : {};
+    } catch (_e) { return {}; }
+  }
+
+  function collectAllUsersAndKyc() {
+    var byId = {};
+    var st = window.currentState || window.appState || null;
+
+    var dirRows = document.querySelectorAll("#view-admin table tbody tr");
+    for (var i = 0; i < dirRows.length; i++) {
+      var cells = dirRows[i].children;
+      if (cells && cells.length >= 3) {
+        var uid = String(cells[0].textContent || "").trim().toUpperCase();
+        var uname = String(cells[1].textContent || "").trim();
+        var uemail = String(cells[2].textContent || "").trim();
+        if (/^BP\d+/i.test(uid)) {
+          byId[uid] = Object.assign({ bpId: uid, name: uname, email: uemail }, byId[uid] || {});
+        }
+      }
+    }
+
+    var emails = getStoredEmailsMap();
+    Object.keys(emails).forEach(function (em) {
+      var info = emails[em] || {};
+      var uid = String(info.uid || "").trim().toUpperCase();
+      if (uid) {
+        byId[uid] = Object.assign({ bpId: uid, email: em, createdAt: info.updatedAt || Date.now() }, byId[uid] || {});
+      }
+    });
+
+    var kycMap = getStoredKycMap();
+    Object.keys(kycMap).forEach(function (rawUid) {
+      var uid = String(rawUid || "").trim().toUpperCase();
+      if (!uid) return;
+      var rec = kycMap[rawUid] || {};
+      byId[uid] = Object.assign({
+        bpId: uid,
+        name: rec.name || rec.fullName || "",
+        dob: rec.dob || "",
+        pan: rec.pan || rec.panNumber || "",
+        idNumber: rec.idNumber || "",
+        phone: rec.phone || "",
+        instagram: rec.instagram || "",
+        city: rec.city || "",
+        stateName: rec.stateName || "",
+        address: rec.address || "",
+        pincode: rec.pincode || ""
+      }, byId[uid] || {}, { kyc: rec });
+    });
+
+    if (st && Array.isArray(st.kycRequests)) {
+      for (var k = 0; k < st.kycRequests.length; k++) {
+        var kr = st.kycRequests[k];
+        var kuid = String((kr && kr.bpId) || "").trim().toUpperCase();
+        if (!kuid) continue;
+        byId[kuid] = Object.assign({
+          bpId: kuid,
+          name: kr.fullName || kr.name || "",
+          email: kr.email || ""
+        }, byId[kuid] || {}, { kyc: Object.assign({}, (byId[kuid] && byId[kuid].kyc) || {}, kr) });
+      }
+    }
+
+    return Object.keys(byId).sort().map(function (k) { return byId[k]; });
+  }
+
+  function syncAdminUserCounts() {
+    var adminSec = document.getElementById("view-admin");
+    if (!adminSec) return;
+    var users = collectAllUsersAndKyc();
+    var totalCount = Math.max(1, users.length);
+
+    var cards = adminSec.querySelectorAll("div, section, .card, .info-box");
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (c.children && c.children.length > 3) continue;
+      var txt = String(c.textContent || "");
+      if (
+        txt.indexOf("Total Registrations") !== -1 ||
+        txt.indexOf("New Users (24h)") !== -1 ||
+        txt.indexOf("Total Users") !== -1 ||
+        txt.indexOf("Active Users") !== -1
+      ) {
+        var numNodes = c.querySelectorAll("strong, b, h1, h2, h3, h4, span, div");
+        for (var j = 0; j < numNodes.length; j++) {
+          var nn = numNodes[j];
+          if (nn.children && nn.children.length > 0) continue;
+          if (/^\d+$/.test(String(nn.textContent || "").trim())) {
+            nn.textContent = String(totalCount);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  function ensureKycLookupResultBox() {
+    var headings = document.querySelectorAll("h1, h2, h3, h4, div, span");
+    var anchorCard = null;
+    for (var i = 0; i < headings.length; i++) {
+      if ((headings[i].textContent || "").indexOf("KYC Details Lookup by User ID") !== -1) {
+        anchorCard = headings[i].closest(".card, section, div") || headings[i].parentElement;
+        break;
+      }
+    }
+    if (!anchorCard) return null;
+
+    var box = document.getElementById("bpKycLookupResultBox");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "bpKycLookupResultBox";
+      box.style.cssText = "margin-top:12px;padding:12px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);font-size:13px;";
+      anchorCard.appendChild(box);
+    }
+    return box;
+  }
+
+  function formatKycCard(u) {
+    var k = u.kyc || {};
+    var fullName = k.fullName || k.name || u.name || "-";
+    var dob = k.dob || "-";
+    var pan = k.panNumber || k.pan || "-";
+    var idNum = k.idNumber || k.idDocumentNumber || "-";
+    var phone = k.phone || k.phoneNumber || u.phone || "-";
+    var insta = k.instagram || k.instagramId || "-";
+    var loc = [k.city, k.stateName].filter(Boolean).join(", ") || "-";
+    var addr = [k.address, k.pincode].filter(Boolean).join(" - ") || "-";
+
+    return (
+      '<div style="padding:10px;margin-bottom:8px;border-radius:8px;background:rgba(30,41,59,0.65);border:1px solid rgba(148,163,184,0.16);">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+          '<strong>' + esc(u.bpId) + ' — ' + esc(fullName) + '</strong>' +
+          '<span class="badge">' + esc(u.email || k.email || "-") + '</span>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px;font-size:12px;">' +
+          '<div><span class="muted">DOB:</span> <strong>' + esc(dob) + '</strong></div>' +
+          '<div><span class="muted">PAN:</span> <strong>' + esc(pan) + '</strong></div>' +
+          '<div><span class="muted">Aadhaar / ID:</span> <strong>' + esc(idNum) + '</strong></div>' +
+          '<div><span class="muted">Phone:</span> <strong>' + esc(phone) + '</strong></div>' +
+          '<div><span class="muted">Instagram:</span> <strong>' + esc(insta) + '</strong></div>' +
+          '<div><span class="muted">City / State:</span> <strong>' + esc(loc) + '</strong></div>' +
+          '<div style="grid-column:1/-1;"><span class="muted">Address / PIN:</span> <strong>' + esc(addr) + '</strong></div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function runKycLookup(showAll) {
+    var box = ensureKycLookupResultBox();
+    if (!box) return;
+    var all = collectAllUsersAndKyc();
+    var inp = document.querySelector('input[placeholder*="BP001"], input[id*="kycLookup"], input[id*="KycLookup"]');
+    var q = showAll ? "" : String((inp && inp.value) || "").trim().toUpperCase();
+
+    var matches = all.filter(function (u) {
+      if (!q) return Boolean(u.kyc && (u.kyc.panNumber || u.kyc.pan || u.kyc.idNumber || u.kyc.fullName || u.kyc.name));
+      return String(u.bpId || "").toUpperCase().indexOf(q) !== -1 ||
+             String(u.name || "").toUpperCase().indexOf(q) !== -1 ||
+             String(u.email || "").toUpperCase().indexOf(q) !== -1;
+    });
+
+    if (!matches.length) {
+      box.innerHTML = '<div class="muted">No KYC records found for ' + esc(q || "submitted users") + '.</div>';
+      return;
+    }
+
+    box.innerHTML = matches.map(formatKycCard).join("");
+  }
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+    var lbl = String(btn.textContent || "").trim().toUpperCase();
+    if (lbl.indexOf("SEARCH USER KYC") !== -1) {
+      setTimeout(function () { runKycLookup(false); }, 60);
+    } else if (lbl.indexOf("ALL SUBMITTED KYC") !== -1) {
+      setTimeout(function () { runKycLookup(true); }, 60);
+    }
+  }, true);
+
+  function tick() {
+    syncAdminUserCounts();
+    var box = document.getElementById("bpKycLookupResultBox");
+    if (box && box.innerHTML.trim() !== "") {
+      runKycLookup(false);
+    }
+  }
+
+  setInterval(tick, 3000);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(tick, 200); });
+  } else {
+    setTimeout(tick, 200);
+  }
+})();
+</script>
+// BP_ADMIN_STATS_AND_KYC_LOOKUP_END
 </body>
 </html>`;
 
