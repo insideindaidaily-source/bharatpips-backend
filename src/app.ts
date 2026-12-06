@@ -5995,577 +5995,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }, true);
 })();
 </script>
-// BP_KYC_ADMIN_LOOKUP_START
-<script>
-(function () {
-  if (window.__bpKycAdminLookupBound) return;
-  window.__bpKycAdminLookupBound = true;
-
-  var STORAGE_KEY = "bp_kyc_records_by_user_v1";
-  var LAST_UID_KEY = "bp_kyc_last_user_id_v1";
-
-  function loadKycMap() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      var parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === "object" ? parsed : {};
-    } catch (_e) {
-      return {};
-    }
-  }
-
-  function saveKycMap(map) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-    } catch (_e) {}
-  }
-
-  function esc(v) {
-    return String(v == null || v === "" ? "-" : v)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  function getActiveUserId() {
-    var m = document.body ? document.body.innerText.match(/\bID:\s*([A-Za-z0-9_-]+)/) : null;
-    if (m && m[1]) return m[1].trim();
-    if (window.currentUserId) return String(window.currentUserId).trim();
-    try {
-      var savedUid = localStorage.getItem(LAST_UID_KEY);
-      if (savedUid) return savedUid.trim();
-    } catch (_e) {}
-    return "BP001";
-  }
-
-  function readCurrentKycValues() {
-    var fullNameEl = document.getElementById("kycFullName");
-    var dobEl = document.getElementById("kycDob");
-    var countryEl = document.getElementById("kycCountry");
-    var stateEl = document.getElementById("kycState");
-    var cityEl = document.getElementById("kycCity");
-    var addressEl = document.getElementById("kycAddress");
-    var pincodeEl = document.getElementById("kycPincode");
-    var panEl = document.getElementById("kycPan");
-    var idTypeEl = document.getElementById("kycIdType");
-    var idNumberEl = document.getElementById("kycIdNumber");
-    var phoneEl = document.getElementById("kycPhone");
-    var instaEl = document.getElementById("kycInstaInput");
-
-    var uid = getActiveUserId();
-    var map = loadKycMap();
-    var prev = map[uid.toUpperCase()] || {};
-
-    return {
-      userId: uid,
-      name: fullNameEl && String(fullNameEl.value || "").trim() ? String(fullNameEl.value).trim() : (prev.name || ""),
-      dob: dobEl && String(dobEl.value || "").trim() ? String(dobEl.value).trim() : (prev.dob || ""),
-      country: countryEl && String(countryEl.value || "").trim() ? String(countryEl.value).trim() : (prev.country || "India"),
-      stateName: stateEl && String(stateEl.value || "").trim() ? String(stateEl.value).trim() : (prev.stateName || ""),
-      city: cityEl && String(cityEl.value || "").trim() ? String(cityEl.value).trim() : (prev.city || ""),
-      address: addressEl && String(addressEl.value || "").trim() ? String(addressEl.value).trim() : (prev.address || ""),
-      pincode: pincodeEl && String(pincodeEl.value || "").trim() ? String(pincodeEl.value).trim() : (prev.pincode || ""),
-      idType: idTypeEl && String(idTypeEl.value || "").trim() ? String(idTypeEl.value).trim() : (prev.idType || "Aadhaar"),
-      idNumber: idNumberEl && String(idNumberEl.value || "").trim() ? String(idNumberEl.value).trim() : (prev.idNumber || ""),
-      pan: panEl && String(panEl.value || "").trim() ? String(panEl.value).trim().toUpperCase() : (prev.pan || ""),
-      phone: phoneEl && String(phoneEl.value || "").trim() ? String(phoneEl.value).trim() : (prev.phone || ""),
-      instagram: instaEl && String(instaEl.value || "").trim() ? String(instaEl.value).trim() : (prev.instagram || ""),
-      status: prev.status || "submitted",
-      updatedAt: new Date().toLocaleString()
-    };
-  }
-
-  function saveKycSnapshot() {
-    var rec = readCurrentKycValues();
-    var key = String(rec.userId || "BP001").trim().toUpperCase();
-    var map = loadKycMap();
-    map[key] = rec;
-    saveKycMap(map);
-    try { localStorage.setItem(LAST_UID_KEY, key); } catch (_e) {}
-  }
-
-  function hydrateKycInputsFromStorage() {
-    var uid = getActiveUserId();
-    var map = loadKycMap();
-    var rec = map[uid.toUpperCase()];
-    if (!rec) {
-      var keys = Object.keys(map);
-      if (keys.length) rec = map[keys[0]];
-    }
-    if (!rec) return;
-
-    function setIfEmpty(id, val) {
-      var el = document.getElementById(id);
-      if (el && !String(el.value || "").trim() && val) {
-        el.value = val;
-      }
-    }
-
-    setIfEmpty("kycFullName", rec.name);
-    setIfEmpty("kycDob", rec.dob);
-    setIfEmpty("kycCountry", rec.country);
-    setIfEmpty("kycState", rec.stateName);
-    setIfEmpty("kycCity", rec.city);
-    setIfEmpty("kycAddress", rec.address);
-    setIfEmpty("kycPincode", rec.pincode);
-    setIfEmpty("kycPan", rec.pan);
-    setIfEmpty("kycIdType", rec.idType);
-    setIfEmpty("kycIdNumber", rec.idNumber);
-    setIfEmpty("kycPhone", rec.phone);
-    setIfEmpty("kycInstaInput", rec.instagram);
-  }
-
-  if (typeof window.fetch === "function" && !window.__bpFetchKycPatched) {
-    window.__bpFetchKycPatched = true;
-    var origFetch = window.fetch.bind(window);
-    window.fetch = function (input, init) {
-      var vals = readCurrentKycValues();
-      try {
-        if (init && typeof init.body === "string" && init.body.indexOf('"submit_kyc"') !== -1) {
-          var parsedBody = JSON.parse(init.body);
-          if (!parsedBody.phone && vals.phone) parsedBody.phone = vals.phone;
-          if (!parsedBody.instagram && vals.instagram) parsedBody.instagram = vals.instagram;
-          if (!parsedBody.fullName && vals.name) parsedBody.fullName = vals.name;
-          if (!parsedBody.idNumber && vals.idNumber) parsedBody.idNumber = vals.idNumber;
-          if (!parsedBody.panNumber && vals.pan) parsedBody.panNumber = vals.pan;
-          init = Object.assign({}, init, { body: JSON.stringify(parsedBody) });
-          saveKycSnapshot();
-        }
-      } catch (_e) {}
-
-      return origFetch(input, init).then(function (resp) {
-        try {
-          resp.clone().json().then(function (data) {
-            var map = loadKycMap();
-            if (data && Array.isArray(data.kycRequests)) {
-              for (var i = 0; i < data.kycRequests.length; i++) {
-                var k = data.kycRequests[i];
-                if (!k) continue;
-                var uidKey = String(k.bpId || k.userId || vals.userId || "BP001").toUpperCase();
-                var prev = map[uidKey] || {};
-                map[uidKey] = {
-                  userId: k.bpId || k.userId || uidKey,
-                  name: k.fullName || prev.name || "",
-                  dob: k.dob || prev.dob || "",
-                  country: k.country || prev.country || "India",
-                  stateName: k.stateName || prev.stateName || "",
-                  city: k.city || prev.city || "",
-                  address: k.address || prev.address || "",
-                  pincode: k.pincode || prev.pincode || "",
-                  idType: k.idType || prev.idType || "Aadhaar",
-                  idNumber: k.idNumber || prev.idNumber || "",
-                  pan: k.panNumber || prev.pan || "",
-                  phone: k.phone || prev.phone || "",
-                  instagram: k.instagram || prev.instagram || "",
-                  status: k.status || prev.status || "submitted",
-                  updatedAt: k.submittedAt || new Date().toLocaleString()
-                };
-              }
-              saveKycMap(map);
-              hydrateKycInputsFromStorage();
-            }
-          }).catch(function () {});
-        } catch (_e) {}
-        return resp;
-      });
-    };
-  }
-
-  function findRecordFromServerState(query) {
-    var q = String(query || "").trim().toLowerCase();
-    if (!q) return null;
-    var pools = [];
-    if (window.currentState && Array.isArray(window.currentState.kycRequests)) pools = pools.concat(window.currentState.kycRequests);
-    if (window.currentState && Array.isArray(window.currentState.users)) {
-      for (var i = 0; i < window.currentState.users.length; i++) {
-        var u = window.currentState.users[i];
-        if (u && u.kyc) {
-          pools.push(Object.assign({}, u.kyc, {
-            bpId: u.kyc.bpId || u.bpId,
-            fullName: u.kyc.fullName || u.name,
-            phone: u.kyc.phone || u.phone
-          }));
-        }
-      }
-    }
-    for (var j = 0; j < pools.length; j++) {
-      var item = pools[j];
-      var idVal = String(item.bpId || item.userId || "").toLowerCase();
-      var mailVal = String(item.email || "").toLowerCase();
-      var phoneVal = String(item.phone || "").toLowerCase();
-      if (idVal === q || mailVal === q || phoneVal === q) {
-        return {
-          userId: item.bpId || item.userId || query,
-          name: item.fullName || item.name || "",
-          idType: item.idType || "Aadhaar",
-          idNumber: item.idNumber || "",
-          pan: item.panNumber || item.pan || "",
-          phone: item.phone || "",
-          instagram: item.instagram || "",
-          status: item.status || "submitted",
-          updatedAt: item.submittedAt || new Date().toLocaleString()
-        };
-      }
-    }
-    return null;
-  }
-
-  function renderSingleKycCard(rec, queryId) {
-    var box = document.getElementById("adminKycResultCard");
-    if (!box) return;
-    if (!rec) {
-      box.innerHTML =
-        '<div class="info-box" style="padding:12px 14px;border-radius:10px;">' +
-          '<strong>No KYC record found for User ID:</strong> <span class="badge">' + esc(queryId) + '</span>' +
-          '<div class="muted" style="font-size:12px;margin-top:4px;">Check the User ID or submit KYC details first.</div>' +
-        '</div>';
-      return;
-    }
-
-    box.innerHTML =
-      '<div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-left:4px solid #34D399;border-radius:12px;padding:14px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
-          '<div><strong style="font-size:15px;">User ID: ' + esc(rec.userId) + '</strong></div>' +
-          '<span class="badge">' + esc(rec.status || "KYC RECORD") + '</span>' +
-        '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;font-size:13px;">' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.name) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ID NUMBER (' + esc(rec.idType || "ID") + ')</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.idNumber) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.pan) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.phone) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.instagram || "Not provided") + '</div></div>' +
-        '</div>' +
-        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Updated: ' + esc(rec.updatedAt) + '</div>' +
-      '</div>';
-  }
-
-  function renderAllKycRecords() {
-    var box = document.getElementById("adminKycResultCard");
-    if (!box) return;
-    var map = loadKycMap();
-    var keys = Object.keys(map);
-    if (!keys.length) {
-      box.innerHTML = '<div class="muted" style="font-size:12.5px;">No KYC records found yet.</div>';
-      return;
-    }
-    box.innerHTML = keys.map(function (k) {
-      var r = map[k];
-      return '<div class="info-box" style="margin-bottom:10px;padding:12px;border-radius:10px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
-          '<strong>User ID: ' + esc(r.userId) + ' &bull; ' + esc(r.name) + '</strong>' +
-          '<button type="button" class="act-btn" style="padding:4px 10px;font-size:11px;" data-open-kyc-uid="' + esc(r.userId) + '">View Full</button>' +
-        '</div>' +
-        '<div class="muted" style="font-size:12px;margin-top:6px;">' +
-          'ID (' + esc(r.idType || "ID") + '): <strong>' + esc(r.idNumber) + '</strong> &bull; ' +
-          'PAN: <strong>' + esc(r.pan) + '</strong> &bull; ' +
-          'Phone: <strong>' + esc(r.phone) + '</strong> &bull; ' +
-          'Insta: <strong>' + esc(r.instagram || "Not provided") + '</strong>' +
-        '</div>' +
-      '</div>';
-    }).join("");
-  }
-
-  function lookupByUserId(uidRaw) {
-    var uid = String(uidRaw || "").trim();
-    if (!uid) return;
-    var map = loadKycMap();
-    var rec = map[uid.toUpperCase()] || null;
-    if (!rec) {
-      var keys = Object.keys(map);
-      for (var i = 0; i < keys.length; i++) {
-        var item = map[keys[i]];
-        if (String(item.userId || "").toLowerCase() === uid.toLowerCase() || String(item.phone || "").toLowerCase() === uid.toLowerCase()) {
-          rec = item;
-          break;
-        }
-      }
-    }
-    if (!rec) {
-      rec = findRecordFromServerState(uid);
-    }
-    renderSingleKycCard(rec, uid);
-  }
-
-  document.addEventListener("input", function (ev) {
-    var t = ev.target;
-    if (!t) return;
-    if (t.closest && t.closest("#view-auth")) {
-      saveKycSnapshot();
-    }
-  }, true);
-
-  document.addEventListener("click", function (ev) {
-    var target = ev.target && ev.target.closest ? ev.target.closest("button, [data-open-kyc-uid]") : null;
-    if (!target) return;
-
-    if (target.closest && target.closest("#view-auth")) {
-      setTimeout(saveKycSnapshot, 50);
-    }
-
-    if (target.id === "adminKycLookupBtn") {
-      var inp = document.getElementById("adminKycLookupInput");
-      lookupByUserId(inp ? inp.value : "");
-    } else if (target.id === "adminKycShowAllBtn") {
-      renderAllKycRecords();
-    } else if (target.hasAttribute("data-open-kyc-uid")) {
-      var uid = target.getAttribute("data-open-kyc-uid");
-      var inp2 = document.getElementById("adminKycLookupInput");
-      if (inp2) inp2.value = uid;
-      lookupByUserId(uid);
-    }
-  }, true);
-
-  document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Enter" && ev.target && ev.target.id === "adminKycLookupInput") {
-      ev.preventDefault();
-      lookupByUserId(ev.target.value);
-    }
-  }, true);
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      setTimeout(hydrateKycInputsFromStorage, 120);
-    });
-  } else {
-    setTimeout(hydrateKycInputsFromStorage, 120);
-  }
-})();
-</script>
-// BP_KYC_ADMIN_LOOKUP_END
-
-// BP_SIDEBAR_ORDER_ADMIN_LOCK_START
-<style id="bpSidebarCleanFixStyle">
-  aside a, aside button, nav a, nav button, .sidebar a, .sidebar button, .side-item, [id^="nav-"] {
-    border-left: 3px solid transparent !important;
-    box-shadow: none !important;
-  }
-  aside .side-item.bp-active-only,
-  nav .side-item.bp-active-only,
-  .sidebar .side-item.bp-active-only,
-  [id^="nav-"].bp-active-only {
-    border-left: 3px solid #34D399 !important;
-    background: rgba(30, 41, 59, 0.85) !important;
-  }
-</style>
-<script>
-(function () {
-  if (window.__bpSidebarExact11Bound) return;
-  window.__bpSidebarExact11Bound = true;
-
-  var OWNER_ADMIN_EMAIL = "bharatpipsofficial@gmail.com";
-
-  var EXACT_ORDER = [
-    "overview",
-    "chart",
-    "dashboard",
-    "wallet",
-    "competitions",
-    "ranking",
-    "auth",
-    "rules",
-    "tickets",
-    "settings",
-    "admin"
-  ];
-
-  function resolveMenuKey(el) {
-    var dn = String(el.getAttribute("data-nav") || "").toLowerCase().trim();
-    if (dn === "trade" || dn === "chart-trade") return "chart";
-    if (dn === "kyc" || dn === "otp") return "auth";
-    if (dn === "galaxy-admin") return "admin";
-    if (EXACT_ORDER.indexOf(dn) !== -1) return dn;
-
-    var id = String(el.id || "").toLowerCase().replace(/^nav-/, "").trim();
-    if (id === "trade" || id === "chart-trade") return "chart";
-    if (id === "kyc" || id === "otp") return "auth";
-    if (id === "galaxy-admin") return "admin";
-    if (EXACT_ORDER.indexOf(id) !== -1) return id;
-
-    var t = String(el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
-    if (t.indexOf("overview") !== -1) return "overview";
-    if (t.indexOf("chart") !== -1 || t.indexOf("trade") !== -1) return "chart";
-    if (t.indexOf("dashboard") !== -1) return "dashboard";
-    if (t.indexOf("wallet") !== -1 || t.indexOf("credit") !== -1) return "wallet";
-    if (t.indexOf("competition") !== -1) return "competitions";
-    if (t.indexOf("ranking") !== -1 || t.indexOf("rank") !== -1) return "ranking";
-    if (t.indexOf("otp") !== -1 || t.indexOf("kyc") !== -1) return "auth";
-    if (t.indexOf("rules") !== -1 || t.indexOf("polic") !== -1) return "rules";
-    if (t.indexOf("ticket") !== -1 || t.indexOf("alert") !== -1) return "tickets";
-    if (t.indexOf("setting") !== -1) return "settings";
-    if (t.indexOf("galaxy admin") !== -1 || t === "admin") return "admin";
-    return "";
-  }
-
-  function getSidebarMenuElements() {
-    var nodes = Array.prototype.slice.call(
-      document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item, aside [id^='nav-'], nav [id^='nav-'], .sidebar [id^='nav-']")
-    );
-    var seen = [];
-    var out = [];
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (seen.indexOf(el) === -1 && resolveMenuKey(el) !== "") {
-        seen.push(el);
-        out.push(el);
-      }
-    }
-    return out;
-  }
-
-  function sortMenu1To11() {
-    var items = getSidebarMenuElements();
-    if (!items.length) return;
-
-    var parents = [];
-    var groups = [];
-    for (var i = 0; i < items.length; i++) {
-      var p = items[i].parentElement;
-      if (!p) continue;
-      var idx = parents.indexOf(p);
-      if (idx === -1) {
-        idx = parents.length;
-        parents.push(p);
-        groups.push([]);
-      }
-      groups[idx].push(items[i]);
-    }
-
-    for (var g = 0; g < groups.length; g++) {
-      var list = groups[g];
-      list.sort(function (a, b) {
-        var ka = resolveMenuKey(a);
-        var kb = resolveMenuKey(b);
-        var ia = EXACT_ORDER.indexOf(ka);
-        var ib = EXACT_ORDER.indexOf(kb);
-        if (ia === -1) ia = 999;
-        if (ib === -1) ib = 999;
-        return ia - ib;
-      });
-      for (var k = 0; k < list.length; k++) {
-        parents[g].appendChild(list[k]);
-      }
-    }
-  }
-
-  function setSingleActiveItem(chosenEl) {
-    var items = getSidebarMenuElements();
-    var target = chosenEl || null;
-
-    if (!target) {
-      for (var i = 0; i < items.length; i++) {
-        if (items[i].classList.contains("bp-active-only") || items[i].classList.contains("active")) {
-          target = items[i];
-          break;
-        }
-      }
-    }
-    if (!target && items.length) {
-      target = items[0];
-    }
-
-    for (var j = 0; j < items.length; j++) {
-      var el = items[j];
-      el.classList.remove("active");
-      el.classList.remove("bp-active-only");
-      el.removeAttribute("aria-current");
-      el.style.setProperty("border-left", "3px solid transparent", "important");
-      el.style.setProperty("background", "transparent", "important");
-      el.style.setProperty("box-shadow", "none", "important");
-    }
-
-    if (target) {
-      target.classList.add("active");
-      target.classList.add("bp-active-only");
-      target.setAttribute("aria-current", "page");
-      target.style.setProperty("border-left", "3px solid #34D399", "important");
-      target.style.setProperty("background", "rgba(30, 41, 59, 0.85)", "important");
-    }
-  }
-
-  function getActiveEmail() {
-    var vals = [
-      window.currentUserEmail,
-      window.userEmail,
-      window.activeEmail,
-      (window.currentState && window.currentState.user && window.currentState.user.email),
-      (window.currentState && window.currentState.email)
-    ];
-    for (var i = 0; i < vals.length; i++) {
-      if (vals[i] && String(vals[i]).trim()) {
-        return String(vals[i]).trim().toLowerCase();
-      }
-    }
-    var inp = document.querySelector('input[type="email"]');
-    if (inp && String(inp.value || "").trim()) {
-      return String(inp.value).trim().toLowerCase();
-    }
-    var txt = document.body ? document.body.innerText : "";
-    var m = txt.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-    return m ? m[0].trim().toLowerCase() : "";
-  }
-
-  function applyOwnerAdminRule() {
-    var allowed = getActiveEmail() === OWNER_ADMIN_EMAIL.toLowerCase();
-    var adminEls = document.querySelectorAll('[data-nav="admin"], [data-nav="galaxy-admin"], #nav-admin');
-    for (var i = 0; i < adminEls.length; i++) {
-      adminEls[i].style.display = allowed ? "" : "none";
-      adminEls[i].setAttribute("aria-hidden", allowed ? "false" : "true");
-    }
-    var adminView = document.getElementById("view-admin");
-    if (adminView && !allowed) {
-      adminView.style.display = "none";
-    }
-  }
-
-  document.addEventListener("click", function (ev) {
-    var items = getSidebarMenuElements();
-    var hit = null;
-    for (var i = 0; i < items.length; i++) {
-      if (items[i] === ev.target || (items[i].contains && items[i].contains(ev.target))) {
-        hit = items[i];
-        break;
-      }
-    }
-    if (!hit) return;
-
-    var key = resolveMenuKey(hit);
-    if (key === "admin" && getActiveEmail() !== OWNER_ADMIN_EMAIL.toLowerCase()) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      applyOwnerAdminRule();
-      return;
-    }
-
-    setSingleActiveItem(hit);
-    setTimeout(function () {
-      sortMenu1To11();
-      setSingleActiveItem(hit);
-      applyOwnerAdminRule();
-    }, 30);
-  }, true);
-
-  function initSidebar() {
-    sortMenu1To11();
-    setSingleActiveItem(null);
-    applyOwnerAdminRule();
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function () {
-      initSidebar();
-      setTimeout(initSidebar, 250);
-    });
-  } else {
-    initSidebar();
-    setTimeout(initSidebar, 250);
-  }
-})();
-</script>
-// BP_SIDEBAR_ORDER_ADMIN_LOCK_END
-
-// BP_TV_CHART_ORDER_LINES_START
-<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 (function () {
   if (window.__bpTvChart2000Bound) return;
@@ -7056,7 +6485,592 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
-// BP_TV_CHART_ORDER_LINES_END
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style id="bpCleanUiStyle">
+  aside .side-item, nav .side-item, .sidebar .side-item, [id^="nav-"] {
+    border-left: 3px solid transparent !important;
+    box-shadow: none !important;
+  }
+  aside .side-item.bp-active-item, nav .side-item.bp-active-item, .sidebar .side-item.bp-active-item, [id^="nav-"].bp-active-item {
+    border-left: 3px solid #34D399 !important;
+    background: rgba(30, 41, 59, 0.85) !important;
+  }
+</style>
+<script>
+(function () {
+  if (window.__bpMasterUiLoaded) return;
+  window.__bpMasterUiLoaded = true;
+
+  var OWNER_EMAIL = "bharatpipsofficial@gmail.com";
+  var KYC_KEY = "bp_kyc_records_by_user_v1";
+  var LAST_UID_KEY = "bp_kyc_last_user_id_v1";
+
+  var MENU_ORDER = [
+    "overview",
+    "chart",
+    "dashboard",
+    "wallet",
+    "competitions",
+    "ranking",
+    "auth",
+    "rules",
+    "tickets",
+    "settings",
+    "admin"
+  ];
+
+  function esc(v) {
+    return String(v == null || v === "" ? "-" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /* ---------------- SIDEBAR 1..11 + SINGLE ACTIVE + OWNER ADMIN ---------------- */
+  function menuKey(el) {
+    var dn = String(el.getAttribute("data-nav") || "").toLowerCase().trim();
+    if (dn === "trade" || dn === "chart-trade") return "chart";
+    if (dn === "kyc" || dn === "otp") return "auth";
+    if (dn === "galaxy-admin") return "admin";
+    if (MENU_ORDER.indexOf(dn) !== -1) return dn;
+
+    var id = String(el.id || "").toLowerCase().replace(/^nav-/, "").trim();
+    if (id === "trade" || id === "chart-trade") return "chart";
+    if (id === "kyc" || id === "otp") return "auth";
+    if (id === "galaxy-admin") return "admin";
+    if (MENU_ORDER.indexOf(id) !== -1) return id;
+
+    var t = String(el.textContent || "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (t.indexOf("overview") !== -1) return "overview";
+    if (t.indexOf("chart") !== -1 || t.indexOf("trade") !== -1) return "chart";
+    if (t.indexOf("dashboard") !== -1) return "dashboard";
+    if (t.indexOf("wallet") !== -1 || t.indexOf("credit") !== -1) return "wallet";
+    if (t.indexOf("competition") !== -1) return "competitions";
+    if (t.indexOf("ranking") !== -1 || t.indexOf("rank") !== -1) return "ranking";
+    if (t.indexOf("otp") !== -1 || t.indexOf("kyc") !== -1) return "auth";
+    if (t.indexOf("rules") !== -1 || t.indexOf("polic") !== -1) return "rules";
+    if (t.indexOf("ticket") !== -1 || t.indexOf("alert") !== -1) return "tickets";
+    if (t.indexOf("setting") !== -1) return "settings";
+    if (t.indexOf("galaxy admin") !== -1 || t === "admin") return "admin";
+    return "";
+  }
+
+  function getSideItems() {
+    var all = Array.prototype.slice.call(
+      document.querySelectorAll("aside .side-item, nav .side-item, .sidebar .side-item, aside [id^='nav-'], nav [id^='nav-'], .sidebar [id^='nav-']")
+    );
+    var out = [];
+    for (var i = 0; i < all.length; i++) {
+      if (out.indexOf(all[i]) === -1 && menuKey(all[i]) !== "") out.push(all[i]);
+    }
+    return out;
+  }
+
+  function sortSidebar() {
+    var items = getSideItems();
+    if (!items.length) return;
+    var parents = [];
+    var groups = [];
+    for (var i = 0; i < items.length; i++) {
+      var p = items[i].parentElement;
+      if (!p) continue;
+      var idx = parents.indexOf(p);
+      if (idx === -1) { idx = parents.length; parents.push(p); groups.push([]); }
+      groups[idx].push(items[i]);
+    }
+    for (var g = 0; g < groups.length; g++) {
+      groups[g].sort(function (a, b) {
+        var ia = MENU_ORDER.indexOf(menuKey(a));
+        var ib = MENU_ORDER.indexOf(menuKey(b));
+        return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+      });
+      for (var k = 0; k < groups[g].length; k++) parents[g].appendChild(groups[g][k]);
+    }
+  }
+
+  function highlightOne(chosen) {
+    var items = getSideItems();
+    var activeEl = chosen || null;
+    if (!activeEl) {
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].classList.contains("bp-active-item") || items[i].classList.contains("active")) {
+          activeEl = items[i];
+          break;
+        }
+      }
+    }
+    if (!activeEl && items.length) activeEl = items[0];
+
+    for (var j = 0; j < items.length; j++) {
+      var el = items[j];
+      el.classList.remove("active");
+      el.classList.remove("bp-active-item");
+      el.removeAttribute("aria-current");
+      el.style.setProperty("border-left", "3px solid transparent", "important");
+      el.style.setProperty("background", "transparent", "important");
+    }
+    if (activeEl) {
+      activeEl.classList.add("active");
+      activeEl.classList.add("bp-active-item");
+      activeEl.setAttribute("aria-current", "page");
+      activeEl.style.setProperty("border-left", "3px solid #34D399", "important");
+      activeEl.style.setProperty("background", "rgba(30, 41, 59, 0.85)", "important");
+    }
+  }
+
+  function currentEmail() {
+    var vals = [
+      window.currentUserEmail,
+      window.userEmail,
+      (window.currentState && window.currentState.user && window.currentState.user.email),
+      (window.currentState && window.currentState.email)
+    ];
+    for (var i = 0; i < vals.length; i++) {
+      if (vals[i] && String(vals[i]).trim()) return String(vals[i]).trim().toLowerCase();
+    }
+    var inp = document.querySelector('input[type="email"]');
+    if (inp && String(inp.value || "").trim()) return String(inp.value).trim().toLowerCase();
+    var m = (document.body ? document.body.innerText : "").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+    return m ? m[0].trim().toLowerCase() : "";
+  }
+
+  function syncAdminAccess() {
+    var ok = currentEmail() === OWNER_EMAIL.toLowerCase();
+    var admNavs = document.querySelectorAll('[data-nav="admin"], [data-nav="galaxy-admin"], #nav-admin');
+    for (var i = 0; i < admNavs.length; i++) {
+      admNavs[i].style.display = ok ? "" : "none";
+    }
+    var admView = document.getElementById("view-admin");
+    if (admView && !ok) admView.style.display = "none";
+  }
+
+  /* ---------------- KYC PERSISTENCE + ADMIN USER ID LOOKUP ---------------- */
+  function loadKycMap() {
+    try {
+      var raw = localStorage.getItem(KYC_KEY);
+      var obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === "object" ? obj : {};
+    } catch (_e) { return {}; }
+  }
+
+  function saveKycMap(map) {
+    try { localStorage.setItem(KYC_KEY, JSON.stringify(map)); } catch (_e) {}
+  }
+
+  function activeUserId() {
+    var m = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
+    if (m && m[1]) return m[1].trim();
+    try {
+      var last = localStorage.getItem(LAST_UID_KEY);
+      if (last) return last.trim();
+    } catch (_e) {}
+    return "BP001";
+  }
+
+  function snapshotKyc() {
+    var uid = activeUserId();
+    var map = loadKycMap();
+    var prev = map[uid.toUpperCase()] || {};
+    function g(id, fb) {
+      var el = document.getElementById(id);
+      var v = el ? String(el.value || "").trim() : "";
+      return v || fb || "";
+    }
+    var rec = {
+      userId: uid,
+      name: g("kycFullName", prev.name),
+      dob: g("kycDob", prev.dob),
+      country: g("kycCountry", prev.country || "India"),
+      stateName: g("kycState", prev.stateName),
+      city: g("kycCity", prev.city),
+      address: g("kycAddress", prev.address),
+      pincode: g("kycPincode", prev.pincode),
+      pan: g("kycPan", prev.pan).toUpperCase(),
+      idType: g("kycIdType", prev.idType || "Aadhaar"),
+      idNumber: g("kycIdNumber", prev.idNumber),
+      phone: g("kycPhone", prev.phone),
+      instagram: g("kycInstaInput", prev.instagram),
+      updatedAt: new Date().toLocaleString()
+    };
+    map[uid.toUpperCase()] = rec;
+    saveKycMap(map);
+    try { localStorage.setItem(LAST_UID_KEY, uid.toUpperCase()); } catch (_e) {}
+  }
+
+  function restoreKyc() {
+    var uid = activeUserId();
+    var map = loadKycMap();
+    var rec = map[uid.toUpperCase()];
+    if (!rec) {
+      var ks = Object.keys(map);
+      if (ks.length) rec = map[ks[0]];
+    }
+    if (!rec) return;
+    function setVal(id, val) {
+      var el = document.getElementById(id);
+      if (el && !String(el.value || "").trim() && val) el.value = val;
+    }
+    setVal("kycFullName", rec.name);
+    setVal("kycDob", rec.dob);
+    setVal("kycCountry", rec.country);
+    setVal("kycState", rec.stateName);
+    setVal("kycCity", rec.city);
+    setVal("kycAddress", rec.address);
+    setVal("kycPincode", rec.pincode);
+    setVal("kycPan", rec.pan);
+    setVal("kycIdType", rec.idType);
+    setVal("kycIdNumber", rec.idNumber);
+    setVal("kycPhone", rec.phone);
+    setVal("kycInstaInput", rec.instagram);
+  }
+
+  function renderKycLookupCard(rec, query) {
+    var box = document.getElementById("adminKycResultCard");
+    if (!box) return;
+    if (!rec) {
+      box.innerHTML = '<div class="info-box" style="padding:12px;border-radius:10px;"><strong>No KYC found for User ID:</strong> <span class="badge">' + esc(query) + '</span></div>';
+      return;
+    }
+    box.innerHTML =
+      '<div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-left:4px solid #34D399;border-radius:12px;padding:14px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<strong style="font-size:15px;">User ID: ' + esc(rec.userId) + '</strong>' +
+          '<span class="badge">KYC DETAILS</span>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:13px;">' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.name) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ID NUMBER (' + esc(rec.idType || "ID") + ')</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.idNumber) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.pan) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.phone) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.instagram || "Not provided") + '</div></div>' +
+        '</div>' +
+        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Updated: ' + esc(rec.updatedAt) + '</div>' +
+      '</div>';
+  }
+
+  function lookupKyc(qRaw) {
+    var q = String(qRaw || "").trim();
+    if (!q) return;
+    var map = loadKycMap();
+    var rec = map[q.toUpperCase()] || null;
+    if (!rec) {
+      var ks = Object.keys(map);
+      for (var i = 0; i < ks.length; i++) {
+        var item = map[ks[i]];
+        if (String(item.userId || "").toLowerCase() === q.toLowerCase() || String(item.phone || "") === q) {
+          rec = item;
+          break;
+        }
+      }
+    }
+    renderKycLookupCard(rec, q);
+  }
+
+  /* ---------------- TRADINGVIEW 2,100 CANDLES + LIVE ORDER LINES ---------------- */
+  var chartInst = null;
+  var seriesInst = null;
+  var barsData = [];
+  var orderLines = [];
+  var customLines = [];
+  var levelPickMode = false;
+  var reqSeq = 0;
+
+  function tfSec(lbl) {
+    var s = String(lbl || "15m").toLowerCase();
+    if (s.indexOf("1m") !== -1) return 60;
+    if (s.indexOf("5m") !== -1) return 300;
+    if (s.indexOf("15m") !== -1) return 900;
+    if (s.indexOf("1h") !== -1) return 3600;
+    if (s.indexOf("4h") !== -1) return 14400;
+    if (s.indexOf("1d") !== -1) return 86400;
+    return 900;
+  }
+
+  function tfBin(lbl) {
+    var s = String(lbl || "15m").toLowerCase();
+    if (s.indexOf("1m") !== -1) return "1m";
+    if (s.indexOf("5m") !== -1) return "5m";
+    if (s.indexOf("15m") !== -1) return "15m";
+    if (s.indexOf("1h") !== -1) return "1h";
+    if (s.indexOf("4h") !== -1) return "4h";
+    if (s.indexOf("1d") !== -1) return "1d";
+    return "15m";
+  }
+
+  function symBin(pairLbl) {
+    var p = String(pairLbl || "BTC/USD").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (p.indexOf("BTC") !== -1) return "BTCUSDT";
+    if (p.indexOf("ETH") !== -1) return "ETHUSDT";
+    if (p.indexOf("SOL") !== -1) return "SOLUSDT";
+    if (p.indexOf("BNB") !== -1) return "BNBUSDT";
+    if (p.indexOf("XRP") !== -1) return "XRPUSDT";
+    if (p.indexOf("DOGE") !== -1) return "DOGEUSDT";
+    return p.endsWith("USDT") ? p : (p.endsWith("USD") ? p + "T" : p + "USDT");
+  }
+
+  function livePrice() {
+    var m = (document.body ? document.body.innerText : "").match(/(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\n$]{0,20}\$\s*([0-9]+(?:\.[0-9]+)?)/i);
+    var n = m && m[1] ? parseFloat(m[1]) : 46192.06;
+    return (!isNaN(n) && n > 0) ? n : 46192.06;
+  }
+
+  function selPairTf() {
+    var sels = Array.prototype.slice.call(document.querySelectorAll("select"));
+    var pair = "";
+    var tf = "";
+    for (var i = 0; i < sels.length; i++) {
+      var opts = Array.prototype.slice.call(sels[i].options || []);
+      var all = opts.map(function (o) { return (o.textContent || "") + " " + (o.value || ""); }).join(" ").toLowerCase();
+      var ch = sels[i].options[sels[i].selectedIndex];
+      var txt = ch ? (ch.textContent || ch.value || "").trim() : "";
+      if (!pair && (all.indexOf("btc") !== -1 || all.indexOf("eth") !== -1 || all.indexOf("sol") !== -1)) pair = txt;
+      else if (!tf && (all.indexOf("candle") !== -1 || all.indexOf("15m") !== -1 || all.indexOf("1h") !== -1)) tf = txt;
+    }
+    return { pair: pair || "BTC / USD", tf: tf || "1m Candle" };
+  }
+
+  function gen2100(anchor, sec, key) {
+    var n = 2100;
+    var endP = anchor > 0 ? anchor : 46192.06;
+    var nowS = Math.floor(Date.now() / 1000);
+    nowS = nowS - (nowS % sec);
+    var h = 2166136261;
+    for (var k = 0; k < key.length; k++) { h ^= key.charCodeAt(k); h = Math.imul(h, 16777619); }
+    function rnd() { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000000) / 1000000; }
+    var cl = new Array(n);
+    cl[n - 1] = endP;
+    var vol = endP < 10 ? 0.004 : (endP < 500 ? 0.0028 : 0.0018);
+    for (var i = n - 2; i >= 0; i--) {
+      var pct = ((rnd() - 0.5) * 1.7 + Math.sin(i / 40) * 0.25) * vol;
+      cl[i] = Math.max(0.0001, cl[i + 1] / (1 + pct));
+    }
+    var dec = endP < 1 ? 5 : (endP < 100 ? 3 : 2);
+    var out = new Array(n);
+    for (var j = 0; j < n; j++) {
+      var c = cl[j];
+      var o = j === 0 ? c : cl[j - 1];
+      var hi = Math.max(o, c) + rnd() * c * vol * 0.85;
+      var lo = Math.max(0.00005, Math.min(o, c) - rnd() * c * vol * 0.85);
+      out[j] = { time: nowS - (n - 1 - j) * sec, open: Number(o.toFixed(dec)), high: Number(hi.toFixed(dec)), low: Number(lo.toFixed(dec)), close: Number(c.toFixed(dec)) };
+    }
+    return out;
+  }
+
+  function load2000FromBinance(sym, iv, token) {
+    var u1 = "https://api.binance.com/api/v3/klines?symbol=" + encodeURIComponent(sym) + "&interval=" + encodeURIComponent(iv) + "&limit=1000";
+    return fetch(u1).then(function (r1) { return r1.ok ? r1.json() : null; }).then(function (b1) {
+      if (!Array.isArray(b1) || !b1.length) return null;
+      var u2 = u1 + "&endTime=" + encodeURIComponent(String(Math.max(0, Number(b1[0][0]) - 1)));
+      return fetch(u2).then(function (r2) { return r2.ok ? r2.json() : b1; }).then(function (b2) {
+        if (token !== reqSeq) return null;
+        var all = (Array.isArray(b2) ? b2 : []).concat(b1);
+        var map = Object.create(null);
+        for (var i = 0; i < all.length; i++) {
+          var row = all[i];
+          if (!Array.isArray(row) || row.length < 5) continue;
+          var s = Math.floor(Number(row[0]) / 1000);
+          var o = parseFloat(row[1]), h = parseFloat(row[2]), l = parseFloat(row[3]), c = parseFloat(row[4]);
+          if (!isNaN(s) && !isNaN(o) && !isNaN(h) && !isNaN(l) && !isNaN(c)) map[s] = { time: s, open: o, high: h, low: l, close: c };
+        }
+        var keys = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+        var bars = keys.map(function (k) { return map[k]; });
+        return bars.length >= 200 ? bars : null;
+      }).catch(function () { return null; });
+    }).catch(function () { return null; });
+  }
+
+  function refreshChartSeries() {
+    if (!seriesInst) return;
+    var st = selPairTf();
+    var tok = ++reqSeq;
+    var sec = tfSec(st.tf);
+    var iv = tfBin(st.tf);
+    var sym = symBin(st.pair);
+    var anc = livePrice();
+
+    barsData = gen2100(anc, sec, sym + "_" + iv);
+    seriesInst.setData(barsData);
+    var ro = document.getElementById("bpTvOhlc");
+    if (ro) ro.textContent = st.pair + " (" + st.tf + ") • " + barsData.length + " candles • Close: " + barsData[barsData.length - 1].close;
+
+    load2000FromBinance(sym, iv, tok).then(function (real) {
+      if (tok !== reqSeq || !real || !seriesInst) return;
+      barsData = real;
+      seriesInst.setData(barsData);
+      if (ro) ro.textContent = st.pair + " (" + st.tf + ") • " + barsData.length + " candles • Live: " + barsData[barsData.length - 1].close;
+    });
+  }
+
+  function applyOrderLines(side, entry, sl, tp) {
+    if (!seriesInst) return;
+    for (var i = 0; i < orderLines.length; i++) {
+      try { seriesInst.removePriceLine(orderLines[i]); } catch (_e) {}
+    }
+    orderLines = [];
+    var isBuy = String(side || "BUY").toUpperCase().indexOf("SELL") === -1;
+    var e = Number(entry) > 0 ? Number(entry) : (barsData.length ? barsData[barsData.length - 1].close : 0);
+    if (e > 0) {
+      orderLines.push(seriesInst.createPriceLine({
+        price: e,
+        color: isBuy ? "#10B981" : "#EF4444",
+        lineWidth: 2,
+        lineStyle: 0,
+        axisLabelVisible: true,
+        title: (isBuy ? "BUY " : "SELL ") + e.toFixed(2)
+      }));
+    }
+    if (Number(sl) > 0) {
+      orderLines.push(seriesInst.createPriceLine({ price: Number(sl), color: "#F59E0B", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "SL " + Number(sl).toFixed(2) }));
+    }
+    if (Number(tp) > 0) {
+      orderLines.push(seriesInst.createPriceLine({ price: Number(tp), color: "#38BDF8", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "TP " + Number(tp).toFixed(2) }));
+    }
+  }
+
+  function mountChart() {
+    if (!window.LightweightCharts || document.getElementById("bpTvBox")) return;
+    var cans = Array.prototype.slice.call(document.querySelectorAll("canvas"));
+    var best = null, bestA = 0;
+    for (var i = 0; i < cans.length; i++) {
+      var r = cans[i].getBoundingClientRect();
+      var a = r.width * r.height;
+      if (r.width >= 220 && r.height >= 110 && a > bestA) { bestA = a; best = cans[i]; }
+    }
+    var host = best && best.parentElement ? best.parentElement : null;
+    if (!host) return;
+
+    for (var j = 0; j < cans.length; j++) {
+      if (cans[j].parentElement === host) cans[j].style.display = "none";
+    }
+
+    var bar = document.createElement("div");
+    bar.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;padding:6px 10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.2);border-radius:10px;font-size:12px;";
+    bar.innerHTML =
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+        '<button type="button" id="bpAddLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
+        '<button type="button" id="bpClrLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
+        '<button type="button" id="bpFitAll" class="act-btn" style="padding:4px 10px;font-size:11px;">Show 2,000 Candles</button>' +
+      '</div>' +
+      '<div id="bpTvOhlc" class="muted" style="font-size:11.5px;">2,000+ historical candles</div>';
+
+    var box = document.createElement("div");
+    box.id = "bpTvBox";
+    box.style.cssText = "width:100%;height:430px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;";
+
+    host.insertBefore(bar, host.firstChild);
+    bar.insertAdjacentElement("afterend", box);
+
+    chartInst = window.LightweightCharts.createChart(box, {
+      width: box.clientWidth || 760,
+      height: 430,
+      layout: { background: { type: "solid", color: "#090D16" }, textColor: "#CBD5E1" },
+      grid: { vertLines: { color: "rgba(148,163,184,0.08)" }, horzLines: { color: "rgba(148,163,184,0.08)" } },
+      crosshair: { mode: 0 },
+      rightPriceScale: { borderColor: "rgba(148,163,184,0.2)" },
+      timeScale: { borderColor: "rgba(148,163,184,0.2)", timeVisible: true, secondsVisible: false }
+    });
+
+    seriesInst = chartInst.addCandlestickSeries({
+      upColor: "#10B981",
+      downColor: "#EF4444",
+      borderVisible: false,
+      wickUpColor: "#10B981",
+      wickDownColor: "#EF4444"
+    });
+
+    refreshChartSeries();
+
+    chartInst.subscribeClick(function (param) {
+      if (!levelPickMode || !param || !param.point || !seriesInst) return;
+      var pv = seriesInst.coordinateToPrice(param.point.y);
+      if (pv && !isNaN(pv)) {
+        customLines.push(seriesInst.createPriceLine({ price: Number(pv.toFixed(2)), color: "#A78BFA", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "Lvl " + Number(pv).toFixed(2) }));
+      }
+      levelPickMode = false;
+      var b = document.getElementById("bpAddLvl");
+      if (b) b.classList.remove("primary");
+    });
+
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(function () {
+        if (chartInst && box) chartInst.applyOptions({ width: box.clientWidth || 760, height: 430 });
+      }).observe(box);
+    }
+
+    setInterval(function () {
+      if (!seriesInst || !barsData.length) return;
+      var last = barsData[barsData.length - 1];
+      var tgt = livePrice();
+      var nextC = Number((last.close + (tgt - last.close) * 0.25 + (Math.random() - 0.5) * last.close * 0.0005).toFixed(2));
+      var upd = { time: last.time, open: last.open, high: Math.max(last.high, nextC), low: Math.min(last.low, nextC), close: nextC };
+      barsData[barsData.length - 1] = upd;
+      seriesInst.update(upd);
+    }, 1500);
+  }
+
+  document.addEventListener("input", function (ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest("#view-auth")) snapshotKyc();
+  }, true);
+
+  document.addEventListener("change", function (ev) {
+    if (ev && ev.target && ev.target.tagName === "SELECT") {
+      mountChart();
+      setTimeout(refreshChartSeries, 40);
+    }
+  }, true);
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+
+    if (btn.id === "bpAddLvl") { levelPickMode = !levelPickMode; btn.classList.toggle("primary", levelPickMode); return; }
+    if (btn.id === "bpClrLvl") {
+      for (var i = 0; i < customLines.length; i++) { try { seriesInst.removePriceLine(customLines[i]); } catch (_e) {} }
+      customLines = [];
+      return;
+    }
+    if (btn.id === "bpFitAll") { if (chartInst) chartInst.timeScale().fitContent(); return; }
+
+    if (btn.id === "adminKycLookupBtn") {
+      var inp = document.getElementById("adminKycLookupInput");
+      lookupKyc(inp ? inp.value : "");
+      return;
+    }
+
+    var lbl = String(btn.textContent || "").toUpperCase();
+    if (lbl.indexOf("BUY / LONG") !== -1 || lbl.indexOf("SELL / SHORT") !== -1) {
+      mountChart();
+      var sl = 0, tp = 0;
+      var allInps = document.querySelectorAll("input");
+      for (var j = 0; j < allInps.length; j++) {
+        var ph = String(allInps[j].placeholder || "").toLowerCase();
+        var v = parseFloat(allInps[j].value);
+        if (!isNaN(v) && v > 0) {
+          if (ph.indexOf("stop loss") !== -1) sl = v;
+          if (ph.indexOf("take profit") !== -1) tp = v;
+        }
+      }
+      applyOrderLines(lbl.indexOf("SELL") !== -1 ? "SELL" : "BUY", barsData.length ? barsData[barsData.length - 1].close : livePrice(), sl, tp);
+    }
+  }, true);
+
+  function boot() {
+    sortSidebar();
+    highlightOne(null);
+    syncAdminAccess();
+    restoreKyc();
+    mountChart();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(boot, 150); setTimeout(boot, 700); });
+  } else {
+    setTimeout(boot, 150);
+    setTimeout(boot, 700);
+  }
+})();
+</script>
 </body>
 </html>`;
 
