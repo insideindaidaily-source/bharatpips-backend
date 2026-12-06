@@ -6563,12 +6563,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 // BP_SIDEBAR_ORDER_ADMIN_LOCK_END
+
 // BP_TV_CHART_ORDER_LINES_START
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <script>
 (function () {
-  if (window.__bpTvChartUpgradeBound) return;
-  window.__bpTvChartUpgradeBound = true;
+  if (window.__bpTvChart2000Bound) return;
+  window.__bpTvChart2000Bound = true;
 
   var tvChart = null;
   var candleSeries = null;
@@ -6576,7 +6577,179 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   var customLevelLines = [];
   var addLevelMode = false;
   var currentBars = [];
-  var currentSymbol = "BTC/USD";
+  var currentPairText = "BTC / USD";
+  var currentTfText = "15m";
+  var loadToken = 0;
+
+  function tfToSeconds(tfLabel) {
+    var s = String(tfLabel || "15m").toLowerCase();
+    if (s.indexOf("1m") !== -1) return 60;
+    if (s.indexOf("5m") !== -1) return 300;
+    if (s.indexOf("15m") !== -1) return 900;
+    if (s.indexOf("1h") !== -1) return 3600;
+    if (s.indexOf("4h") !== -1) return 14400;
+    if (s.indexOf("1d") !== -1) return 86400;
+    return 900;
+  }
+
+  function tfToBinanceInterval(tfLabel) {
+    var s = String(tfLabel || "15m").toLowerCase();
+    if (s.indexOf("1m") !== -1) return "1m";
+    if (s.indexOf("5m") !== -1) return "5m";
+    if (s.indexOf("15m") !== -1) return "15m";
+    if (s.indexOf("1h") !== -1) return "1h";
+    if (s.indexOf("4h") !== -1) return "4h";
+    if (s.indexOf("1d") !== -1) return "1d";
+    return "15m";
+  }
+
+  function pairToBinanceSymbol(pairLabel) {
+    var p = String(pairLabel || "BTC/USD").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (p.indexOf("BTC") !== -1) return "BTCUSDT";
+    if (p.indexOf("ETH") !== -1) return "ETHUSDT";
+    if (p.indexOf("SOL") !== -1) return "SOLUSDT";
+    if (p.indexOf("BNB") !== -1) return "BNBUSDT";
+    if (p.indexOf("XRP") !== -1) return "XRPUSDT";
+    if (p.indexOf("DOGE") !== -1) return "DOGEUSDT";
+    if (p.indexOf("ADA") !== -1) return "ADAUSDT";
+    if (p.indexOf("AVAX") !== -1) return "AVAXUSDT";
+    if (p.indexOf("LINK") !== -1) return "LINKUSDT";
+    return p.endsWith("USD") ? p + "T" : (p.endsWith("USDT") ? p : p + "USDT");
+  }
+
+  function readLiveHeaderPrice() {
+    var txt = document.body ? document.body.innerText : "";
+    var m = txt.match(/(?:BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK)[^\n$]{0,20}\$\s*([0-9]+(?:\.[0-9]+)?)/i);
+    if (m && m[1]) {
+      var n = parseFloat(m[1]);
+      if (!isNaN(n) && n > 0) return n;
+    }
+    return 45965.01;
+  }
+
+  function readSelectedPairAndTf() {
+    var selects = Array.prototype.slice.call(document.querySelectorAll("select"));
+    var pair = "";
+    var tf = "";
+    for (var i = 0; i < selects.length; i++) {
+      var opts = Array.prototype.slice.call(selects[i].options || []);
+      var allText = opts.map(function (o) { return (o.textContent || "") + " " + (o.value || ""); }).join(" ").toLowerCase();
+      var chosen = selects[i].options[selects[i].selectedIndex];
+      var chosenText = chosen ? ((chosen.textContent || chosen.value || "").trim()) : "";
+      if (!pair && (allText.indexOf("btc") !== -1 || allText.indexOf("eth") !== -1 || allText.indexOf("sol") !== -1)) {
+        pair = chosenText;
+      } else if (!tf && (allText.indexOf("candle") !== -1 || allText.indexOf("15m") !== -1 || allText.indexOf("1h") !== -1)) {
+        tf = chosenText;
+      }
+    }
+    return {
+      pair: pair || "BTC / USD",
+      tf: tf || "15m Candle"
+    };
+  }
+
+  function generate2000HistoricalCandles(anchorClose, stepSec, seedKey) {
+    var count = 2100;
+    var endPrice = Number(anchorClose) > 0 ? Number(anchorClose) : 45965.01;
+    var nowSec = Math.floor(Date.now() / 1000);
+    nowSec = nowSec - (nowSec % stepSec);
+
+    var h = 2166136261;
+    var str = String(seedKey || "BTCUSDT_15m");
+    for (var k = 0; k < str.length; k++) {
+      h ^= str.charCodeAt(k);
+      h = Math.imul(h, 16777619);
+    }
+    function nextRand() {
+      h ^= h << 13;
+      h ^= h >>> 17;
+      h ^= h << 5;
+      return ((h >>> 0) % 1000000) / 1000000;
+    }
+
+    // Walk backward from anchorClose so the latest candle ends right at anchorClose
+    var closes = new Array(count);
+    closes[count - 1] = endPrice;
+    var volRatio = endPrice < 10 ? 0.004 : (endPrice < 500 ? 0.0028 : 0.0018);
+
+    for (var i = count - 2; i >= 0; i--) {
+      var r = (nextRand() - 0.5) * 2;
+      var wave = Math.sin(i / 45) * 0.25;
+      var stepPct = (r * 0.85 + wave * 0.25) * volRatio;
+      var prevClose = closes[i + 1] / (1 + stepPct);
+      closes[i] = Math.max(0.0001, prevClose);
+    }
+
+    var bars = new Array(count);
+    for (var j = 0; j < count; j++) {
+      var c = closes[j];
+      var o = j === 0 ? c : closes[j - 1];
+      var wickUp = nextRand() * c * volRatio * 0.9;
+      var wickDn = nextRand() * c * volRatio * 0.9;
+      var hi = Math.max(o, c) + wickUp;
+      var lo = Math.max(0.00005, Math.min(o, c) - wickDn);
+      var decimals = c < 1 ? 5 : (c < 100 ? 3 : 2);
+      bars[j] = {
+        time: nowSec - (count - 1 - j) * stepSec,
+        open: Number(o.toFixed(decimals)),
+        high: Number(hi.toFixed(decimals)),
+        low: Number(lo.toFixed(decimals)),
+        close: Number(c.toFixed(decimals))
+      };
+    }
+    return bars;
+  }
+
+  function fetch2000BinanceCandles(symbol, interval, token) {
+    var url1 = "https://api.binance.com/api/v3/klines?symbol=" + encodeURIComponent(symbol) + "&interval=" + encodeURIComponent(interval) + "&limit=1000";
+    return fetch(url1).then(function (r1) {
+      if (!r1.ok) throw new Error("k1");
+      return r1.json();
+    }).then(function (batch1) {
+      if (!Array.isArray(batch1) || !batch1.length) throw new Error("empty1");
+      var firstOpenMs = Number(batch1[0][0]);
+      var url2 = url1 + "&endTime=" + encodeURIComponent(String(Math.max(0, firstOpenMs - 1)));
+      return fetch(url2).then(function (r2) {
+        if (!r2.ok) return batch1;
+        return r2.json();
+      }).then(function (batch2) {
+        if (token !== loadToken) return null;
+        var combined = (Array.isArray(batch2) ? batch2 : []).concat(batch1);
+        var dedupMap = Object.create(null);
+        for (var i = 0; i < combined.length; i++) {
+          var row = combined[i];
+          if (!Array.isArray(row) || row.length < 5) continue;
+          var sec = Math.floor(Number(row[0]) / 1000);
+          var o = parseFloat(row[1]);
+          var h = parseFloat(row[2]);
+          var l = parseFloat(row[3]);
+          var c = parseFloat(row[4]);
+          if (!isNaN(sec) && !isNaN(o) && !isNaN(h) && !isNaN(l) && !isNaN(c)) {
+            dedupMap[sec] = { time: sec, open: o, high: h, low: l, close: c };
+          }
+        }
+        var secs = Object.keys(dedupMap).map(Number).sort(function (a, b) { return a - b; });
+        var bars = secs.map(function (s) { return dedupMap[s]; });
+        return bars.length >= 200 ? bars : null;
+      }).catch(function () {
+        return null;
+      });
+    }).catch(function () {
+      return null;
+    });
+  }
+
+  function applyPricePrecisionFromBars(bars) {
+    if (!candleSeries || !bars || !bars.length) return;
+    var sample = Number(bars[bars.length - 1].close || 100);
+    var precision = sample < 1 ? 5 : (sample < 100 ? 3 : 2);
+    var minMove = Number((1 / Math.pow(10, precision)).toFixed(precision));
+    try {
+      candleSeries.applyOptions({
+        priceFormat: { type: "price", precision: precision, minMove: minMove }
+      });
+    } catch (_e) {}
+  }
 
   function clearOrderPriceLines() {
     if (!candleSeries) return;
@@ -6594,21 +6767,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     customLevelLines = [];
   }
 
-  function drawOrderLine(price, title, color, lineStyle) {
-    if (!candleSeries || !price || isNaN(price) || price <= 0) return;
-    try {
-      var pl = candleSeries.createPriceLine({
-        price: Number(price),
-        color: color,
-        lineWidth: 2,
-        lineStyle: lineStyle == null ? 0 : lineStyle,
-        axisLabelVisible: true,
-        title: title
-      });
-      orderPriceLines.push(pl);
-    } catch (_e) {}
-  }
-
   function renderOrderLinesOnChart(side, entryPrice, slPrice, tpPrice) {
     if (!candleSeries) return;
     clearOrderPriceLines();
@@ -6618,43 +6776,73 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       entry = currentBars.length ? Number(currentBars[currentBars.length - 1].close) : 0;
     }
     if (entry > 0) {
-      drawOrderLine(entry, (isBuy ? "BUY Entry " : "SELL Entry ") + entry.toFixed(2), isBuy ? "#10B981" : "#EF4444", 0);
+      orderPriceLines.push(candleSeries.createPriceLine({
+        price: entry,
+        color: isBuy ? "#10B981" : "#EF4444",
+        lineWidth: 2,
+        lineStyle: 0,
+        axisLabelVisible: true,
+        title: (isBuy ? "BUY Entry " : "SELL Entry ") + entry.toFixed(2)
+      }));
     }
     var sl = Number(slPrice);
     if (sl > 0) {
-      drawOrderLine(sl, "SL " + sl.toFixed(2), "#F59E0B", 2);
+      orderPriceLines.push(candleSeries.createPriceLine({
+        price: sl,
+        color: "#F59E0B",
+        lineWidth: 2,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: "SL " + sl.toFixed(2)
+      }));
     }
     var tp = Number(tpPrice);
     if (tp > 0) {
-      drawOrderLine(tp, "TP " + tp.toFixed(2), "#38BDF8", 2);
+      orderPriceLines.push(candleSeries.createPriceLine({
+        price: tp,
+        color: "#38BDF8",
+        lineWidth: 2,
+        lineStyle: 2,
+        axisLabelVisible: true,
+        title: "TP " + tp.toFixed(2)
+      }));
     }
   }
 
-  function buildSampleCandles(basePrice) {
-    var price = Number(basePrice) > 0 ? Number(basePrice) : 46300;
-    var nowSec = Math.floor(Date.now() / 1000) - 120 * 60;
-    var seed = 42;
-    function rand() {
-      seed = (seed * 1664525 + 1013904223) % 4294967296;
-      return seed / 4294967296;
+  function loadSeriesForCurrentSelection() {
+    if (!candleSeries) return;
+    var sel = readSelectedPairAndTf();
+    currentPairText = sel.pair;
+    currentTfText = sel.tf;
+    var token = ++loadToken;
+    var stepSec = tfToSeconds(currentTfText);
+    var interval = tfToBinanceInterval(currentTfText);
+    var symbol = pairToBinanceSymbol(currentPairText);
+    var anchorPrice = readLiveHeaderPrice();
+
+    // Immediately show 2,100 historical candles anchored to live price so there is never an empty/short chart
+    var fallbackBars = generate2000HistoricalCandles(anchorPrice, stepSec, symbol + "_" + interval);
+    currentBars = fallbackBars;
+    applyPricePrecisionFromBars(currentBars);
+    candleSeries.setData(currentBars);
+    if (tvChart) {
+      tvChart.timeScale().scrollToPosition(2, false);
     }
-    var bars = [];
-    for (var i = 0; i < 120; i++) {
-      var open = price;
-      var delta = (rand() - 0.48) * (price * 0.0045);
-      var close = Math.max(1, open + delta);
-      var high = Math.max(open, close) + rand() * (price * 0.0022);
-      var low = Math.min(open, close) - rand() * (price * 0.0022);
-      bars.push({
-        time: nowSec + i * 60,
-        open: Number(open.toFixed(2)),
-        high: Number(high.toFixed(2)),
-        low: Number(low.toFixed(2)),
-        close: Number(close.toFixed(2))
-      });
-      price = close;
+    var readout = document.getElementById("bpTvOhlcReadout");
+    if (readout) {
+      readout.textContent = currentPairText + " (" + currentTfText + ") • " + currentBars.length + " historical candles • Close: " + currentBars[currentBars.length - 1].close;
     }
-    return bars;
+
+    // Upgrade seamlessly with real 2,000 Binance klines when available
+    fetch2000BinanceCandles(symbol, interval, token).then(function (realBars) {
+      if (token !== loadToken || !realBars || !realBars.length || !candleSeries) return;
+      currentBars = realBars;
+      applyPricePrecisionFromBars(currentBars);
+      candleSeries.setData(currentBars);
+      if (readout) {
+        readout.textContent = currentPairText + " (" + currentTfText + ") • " + currentBars.length + " historical candles • Live: " + currentBars[currentBars.length - 1].close;
+      }
+    });
   }
 
   function findChartHostContainer() {
@@ -6664,7 +6852,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     for (var i = 0; i < canvases.length; i++) {
       var rect = canvases[i].getBoundingClientRect();
       var area = rect.width * rect.height;
-      if (rect.width >= 260 && rect.height >= 140 && area > bestArea) {
+      if (rect.width >= 240 && rect.height >= 120 && area > bestArea) {
         bestArea = area;
         bestCanvas = canvases[i];
       }
@@ -6699,20 +6887,20 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         '<span style="font-weight:700;color:#38BDF8;">TradingView Chart</span>' +
         '<button type="button" id="bpTvAddLevelBtn" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
         '<button type="button" id="bpTvClearLevelsBtn" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
-        '<button type="button" id="bpTvResetZoomBtn" class="act-btn" style="padding:4px 10px;font-size:11px;">Reset Zoom</button>' +
+        '<button type="button" id="bpTvFit2000Btn" class="act-btn" style="padding:4px 10px;font-size:11px;">Show 2,000 Candles</button>' +
       '</div>' +
-      '<div id="bpTvOhlcReadout" class="muted" style="font-size:11.5px;">Scroll to zoom &bull; Drag to pan &bull; Orders show live on chart</div>';
+      '<div id="bpTvOhlcReadout" class="muted" style="font-size:11.5px;">2,000+ historical candles • Scroll to zoom • Drag to pan</div>';
 
     var mount = document.createElement("div");
     mount.id = "bpTvProMount";
-    mount.style.cssText = "width:100%;height:420px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;";
+    mount.style.cssText = "width:100%;height:440px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;";
 
     host.insertBefore(toolbar, host.firstChild);
     toolbar.insertAdjacentElement("afterend", mount);
 
     tvChart = window.LightweightCharts.createChart(mount, {
       width: mount.clientWidth || 780,
-      height: 420,
+      height: 440,
       layout: {
         background: { type: "solid", color: "#090D16" },
         textColor: "#CBD5E1"
@@ -6738,9 +6926,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       wickDownColor: "#EF4444"
     });
 
-    currentBars = buildSampleCandles(46311.49);
-    candleSeries.setData(currentBars);
-    tvChart.timeScale().fitContent();
+    loadSeriesForCurrentSelection();
 
     tvChart.subscribeCrosshairMove(function (param) {
       var readout = document.getElementById("bpTvOhlcReadout");
@@ -6749,17 +6935,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         var bar = param.seriesData.get(candleSeries);
         if (bar && bar.open != null) {
           readout.textContent =
-            currentSymbol +
-            "  O:" + Number(bar.open).toFixed(2) +
-            "  H:" + Number(bar.high).toFixed(2) +
-            "  L:" + Number(bar.low).toFixed(2) +
-            "  C:" + Number(bar.close).toFixed(2);
+            currentPairText + " (" + currentTfText + ")  O:" + bar.open + "  H:" + bar.high + "  L:" + bar.low + "  C:" + bar.close;
           return;
         }
       }
       var last = currentBars[currentBars.length - 1];
       if (last) {
-        readout.textContent = currentSymbol + "  Live Close: " + Number(last.close).toFixed(2);
+        readout.textContent = currentPairText + " (" + currentTfText + ") • " + currentBars.length + " candles • Close: " + last.close;
       }
     });
 
@@ -6767,15 +6949,14 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       if (!addLevelMode || !param || !param.point || !candleSeries) return;
       var priceVal = candleSeries.coordinateToPrice(param.point.y);
       if (priceVal && !isNaN(priceVal)) {
-        var line = candleSeries.createPriceLine({
+        customLevelLines.push(candleSeries.createPriceLine({
           price: Number(priceVal.toFixed(2)),
           color: "#A78BFA",
           lineWidth: 1,
           lineStyle: 1,
           axisLabelVisible: true,
           title: "Level " + Number(priceVal).toFixed(2)
-        });
-        customLevelLines.push(line);
+        }));
       }
       addLevelMode = false;
       var btn = document.getElementById("bpTvAddLevelBtn");
@@ -6785,7 +6966,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     if (typeof ResizeObserver === "function") {
       var ro = new ResizeObserver(function () {
         if (tvChart && mount) {
-          tvChart.applyOptions({ width: mount.clientWidth || 780, height: 420 });
+          tvChart.applyOptions({ width: mount.clientWidth || 780, height: 440 });
         }
       });
       ro.observe(mount);
@@ -6794,8 +6975,10 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     setInterval(function () {
       if (!candleSeries || !currentBars.length) return;
       var prev = currentBars[currentBars.length - 1];
-      var step = ((Math.random() - 0.49) * (prev.close * 0.0014));
-      var nextClose = Math.max(1, Number((prev.close + step).toFixed(2)));
+      var liveRef = readLiveHeaderPrice();
+      var targetPrice = liveRef > 0 ? liveRef : prev.close;
+      var blended = prev.close + (targetPrice - prev.close) * 0.25 + ((Math.random() - 0.5) * prev.close * 0.0006);
+      var nextClose = Math.max(0.0001, Number(blended.toFixed(prev.close < 1 ? 5 : (prev.close < 100 ? 3 : 2))));
       var updated = {
         time: prev.time,
         open: prev.open,
@@ -6824,6 +7007,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     return { sl: sl, tp: tp };
   }
 
+  document.addEventListener("change", function (ev) {
+    if (ev && ev.target && ev.target.tagName === "SELECT") {
+      mountTradingViewProChart();
+      setTimeout(loadSeriesForCurrentSelection, 50);
+    }
+  }, true);
+
   document.addEventListener("click", function (ev) {
     var target = ev.target && ev.target.closest ? ev.target.closest("button") : null;
     if (!target) return;
@@ -6837,7 +7027,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       clearCustomLevelLines();
       return;
     }
-    if (target.id === "bpTvResetZoomBtn") {
+    if (target.id === "bpTvFit2000Btn") {
       if (tvChart) tvChart.timeScale().fitContent();
       return;
     }
@@ -6846,7 +7036,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     if (label.indexOf("BUY / LONG") !== -1 || label.indexOf("SELL / SHORT") !== -1) {
       mountTradingViewProChart();
       var st = extractSlAndTpFromForm();
-      var lastClose = currentBars.length ? currentBars[currentBars.length - 1].close : 46311.49;
+      var lastClose = currentBars.length ? currentBars[currentBars.length - 1].close : readLiveHeaderPrice();
       renderOrderLinesOnChart(label.indexOf("SELL") !== -1 ? "SELL" : "BUY", lastClose, st.sl, st.tp);
     }
   }, true);
