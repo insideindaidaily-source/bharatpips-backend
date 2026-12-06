@@ -6939,6 +6939,22 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     var byId = {};
     var st = window.currentState || window.appState || null;
 
+    function mergeRecord(uidRaw, rec, extra) {
+      var uid = String(uidRaw || (rec && (rec.bpId || rec.userId)) || "").trim().toUpperCase();
+      if (!uid) return;
+      rec = rec && typeof rec === "object" ? rec : {};
+      extra = extra && typeof extra === "object" ? extra : {};
+      var prev = byId[uid] || { bpId: uid, kyc: {} };
+      var mergedKyc = Object.assign({}, prev.kyc || {}, rec, extra);
+      byId[uid] = Object.assign({}, prev, {
+        bpId: uid,
+        name: mergedKyc.fullName || mergedKyc.legalName || mergedKyc.name || prev.name || "",
+        email: mergedKyc.email || prev.email || "",
+        phone: mergedKyc.phone || mergedKyc.phoneNumber || prev.phone || "",
+        kyc: mergedKyc
+      });
+    }
+
     var dirRows = document.querySelectorAll("#view-admin table tbody tr");
     for (var i = 0; i < dirRows.length; i++) {
       var cells = dirRows[i].children;
@@ -6947,7 +6963,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         var uname = String(cells[1].textContent || "").trim();
         var uemail = String(cells[2].textContent || "").trim();
         if (/^BP\d+/i.test(uid)) {
-          byId[uid] = Object.assign({ bpId: uid, name: uname, email: uemail }, byId[uid] || {});
+          mergeRecord(uid, {}, { name: uname, email: uemail });
         }
       }
     }
@@ -6955,42 +6971,29 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     var emails = getStoredEmailsMap();
     Object.keys(emails).forEach(function (em) {
       var info = emails[em] || {};
-      var uid = String(info.uid || "").trim().toUpperCase();
-      if (uid) {
-        byId[uid] = Object.assign({ bpId: uid, email: em, createdAt: info.updatedAt || Date.now() }, byId[uid] || {});
+      if (info.uid) {
+        mergeRecord(info.uid, {}, { email: em, createdAt: info.updatedAt || Date.now() });
       }
     });
 
     var kycMap = getStoredKycMap();
     Object.keys(kycMap).forEach(function (rawUid) {
-      var uid = String(rawUid || "").trim().toUpperCase();
-      if (!uid) return;
-      var rec = kycMap[rawUid] || {};
-      byId[uid] = Object.assign({
-        bpId: uid,
-        name: rec.name || rec.fullName || "",
-        dob: rec.dob || "",
-        pan: rec.pan || rec.panNumber || "",
-        idNumber: rec.idNumber || "",
-        phone: rec.phone || "",
-        instagram: rec.instagram || "",
-        city: rec.city || "",
-        stateName: rec.stateName || "",
-        address: rec.address || "",
-        pincode: rec.pincode || ""
-      }, byId[uid] || {}, { kyc: rec });
+      mergeRecord(rawUid, kycMap[rawUid], {});
     });
+
+    if (st && Array.isArray(st.users)) {
+      for (var uIdx = 0; uIdx < st.users.length; uIdx++) {
+        var uObj = st.users[uIdx];
+        if (uObj && (uObj.kyc || uObj.panNumber || uObj.idNumber)) {
+          mergeRecord(uObj.bpId, uObj.kyc || uObj, { email: uObj.email || "", name: uObj.name || "" });
+        }
+      }
+    }
 
     if (st && Array.isArray(st.kycRequests)) {
       for (var k = 0; k < st.kycRequests.length; k++) {
         var kr = st.kycRequests[k];
-        var kuid = String((kr && kr.bpId) || "").trim().toUpperCase();
-        if (!kuid) continue;
-        byId[kuid] = Object.assign({
-          bpId: kuid,
-          name: kr.fullName || kr.name || "",
-          email: kr.email || ""
-        }, byId[kuid] || {}, { kyc: Object.assign({}, (byId[kuid] && byId[kuid].kyc) || {}, kr) });
+        if (kr) mergeRecord(kr.bpId, kr, {});
       }
     }
 
