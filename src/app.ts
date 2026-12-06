@@ -2968,7 +2968,77 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         </section>
 
         <!-- GALAXY ADMIN (Only for bharatpipsofficial@gmail.com + password 25097655) -->
-        <section id="view-admin" class="screen-view">
+        <!-- RULES & POLICIES -->
+        <section id="view-rules" class="screen-view">
+          <div id="bpCategorizedRulesBook" style="display:grid;gap:14px;margin-bottom:14px;">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Terms &amp; Conditions (T&amp;C)</h2>
+                <span class="badge">DISCLOSURE</span>
+              </div>
+              <div class="info-box" style="margin-bottom:10px;">
+                <div><strong>1. Simulated Trading Platform:</strong> BharatPips is a virtual trading simulator and competition platform; no real broker or live exchange orders are executed.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> BharatPips ek virtual trading simulator aur competition platform hai; yahan kisi real broker ya live exchange par asli order execute nahi hote.</div>
+              </div>
+              <div class="info-box" style="margin-bottom:10px;">
+                <div><strong>2. No Guaranteed Returns or Advice:</strong> Virtual profits, passed challenges, or leaderboard ranks do not represent financial advice or guaranteed real-world income.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Virtual profit, challenge pass karne, ya leaderboard rank ka matlab financial advice ya guaranteed real-world kamai nahi hai.</div>
+              </div>
+              <div class="info-box" style="margin-bottom:10px;">
+                <div><strong>3. Rulebook Consent &amp; Downtime:</strong> Joining a competition or buying a challenge implies acceptance of platform rules; market feed delays or scheduled maintenance may affect simulated display/execution.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Competition join karne ya challenge lene par platform ke rules maane jayenge; price feed delay ya maintenance ke dauran simulated display/execution par asar pad sakta hai.</div>
+              </div>
+              <div class="info-box" style="margin-bottom:0;">
+                <div><strong>4. No Chargeback Abuse:</strong> Unjustified payment disputes or chargebacks may result in account review or suspension.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Bina kisi valid technical reason ke payment chargeback ya dispute karne par account ka review ya suspension ho sakta hai.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Trading, Account &amp; Drawdown Rules</h2>
+                <span class="badge">RISK &amp; FAIR PLAY</span>
+              </div>
+              <div class="info-box" style="margin-bottom:10px;">
+                <div><strong>1. One Person, One Account &amp; KYC Lock:</strong> Each user must trade under their own identity; after KYC approval, critical profile or payout details require admin approval to change.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Har user ko apni identity se account chalana hoga; KYC approve hone ke baad zaroori profile ya payout details badalne ke liye admin approval lagegi.</div>
+              </div>
+              <div class="info-box" style="margin-bottom:10px;">
+                <div><strong>2. Daily &amp; Max Drawdown Limits:</strong> Crossing configured daily or maximum overall drawdown limits breaches the account according to the active rule engine.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Jo daily ya maximum overall drawdown limit set hogi, usse cross karne par rules engine ke hisaab se account breach ho jayega.</div>
+              </div>
+              <div class="info-box" style="margin-bottom:10px;">
+                <div><strong>3. Profit Target &amp; Minimum Trading Days:</strong> Both profit target and minimum required trading days must be satisfied as configured for the plan/competition.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Plan ya competition ke hisaab se profit target aur minimum trading days dono poore karna zaroori hoga.</div>
+              </div>
+              <div class="info-box" style="margin-bottom:0;">
+                <div><strong>4. Fair Trading &amp; No Exploit:</strong> Price-feed glitch abuse, grid/martingale or latency-arbitrage exploit bots, and unfair hedging/copy abuse are not allowed.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Price feed glitch ka galat fayda uthana, grid/martingale ya exploit bots chalana, ya unfair hedging/copy trading allowed nahi hai.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">Competition &amp; Payout Policies</h2>
+                <span class="badge">PAYOUTS &amp; CLAIMS</span>
+              </div>
+              <div class="info-box" style="margin-bottom:10px;">
+                <div><strong>1. Entry Limits &amp; Isolated Accounts:</strong> Free/passcode entries follow configured per-user/email limits, and each competition/challenge maintains its own isolated account and ranking.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Free ya passcode entries ki set limit apply hogi, aur har competition/challenge ka account aur leaderboard ranking alag rahega.</div>
+              </div>
+              <div class="info-box" style="margin-bottom:10px;">
+                <div><strong>2. Profit-Only Payouts &amp; Locked Base Capital:</strong> Starting/base capital cannot be withdrawn; payouts apply only to eligible profit above base capital or declared rewards on non-breached accounts.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Starting ya base capital withdraw nahi hota; sirf non-breached account ke base capital ke upar ka eligible profit ya declared reward hi payout ke liye count hoga.</div>
+              </div>
+              <div class="info-box" style="margin-bottom:0;">
+                <div><strong>3. Winner Claim, Admin Approval &amp; Refunds:</strong> Selected winners submit UPI/payout details after notification for admin approval; breached accounts are ineligible for fee refunds.</div>
+                <div class="muted" style="margin-top:4px;"><em>Hinglish:</em> Winner select hone par notification ke baad UPI/payout details fill karni hongi aur admin approval ke baad payout hoga; breached account par fee refund nahi milega.</div>
+              </div>
+            </div>
+          </div>
+          <div id="userPublishedRulesBox" class="card"></div>
+        </section>
+<section id="view-admin" class="screen-view">
           <div id="adminLoginGate" class="galaxy-card admin-auth-shell">
             <div class="card-head">
               <h2 class="card-title">Galaxy Admin Authentication</h2>
@@ -5408,89 +5478,9 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   });
 })();
 </script>
-<script>
-(function () {
-  if (window.__bpRulesNavFixBound) return;
-  window.__bpRulesNavFixBound = true;
 
-  function activateRulesView() {
-    var views = document.querySelectorAll(".screen-view, section[id^='view-']");
-    if (views.length) {
-      views.forEach(function (v) {
-        if (v.id === "view-rules") {
-          v.classList.add("active");
-          v.style.display = "block";
-        } else {
-          v.classList.remove("active");
-          if (v.classList && v.classList.contains("screen-view")) {
-            v.style.display = "none";
-          }
-        }
-      });
-    }
-    document.querySelectorAll(".side-item[data-nav]").forEach(function (btn) {
-      btn.classList.toggle("active", btn.getAttribute("data-nav") === "rules");
-    });
-    if (typeof window.renderDynamicRulesEverywhere === "function") {
-      window.renderDynamicRulesEverywhere();
-    }
-  }
 
-  document.addEventListener("click", function (ev) {
-    var el = ev.target && ev.target.closest ? ev.target.closest("[data-nav='rules'], #nav-rules") : null;
-    if (!el) return;
-    setTimeout(activateRulesView, 30);
-    setTimeout(activateRulesView, 140);
-  }, true);
-})();
-</script>
 
-<script>
-(function () {
-  if (window.__bpRulesBookMountedV2) return;
-  window.__bpRulesBookMountedV2 = true;
-
-  var rawHtml = new TextDecoder().decode(
-    Uint8Array.from(atob("PGRpdiBpZD0iYnBDYXRlZ29yaXplZFJ1bGVzQm9vayIgc3R5bGU9ImRpc3BsYXk6Z3JpZDtnYXA6MTRweDttYXJnaW4tYm90dG9tOjE0cHg7Ij4KICA8ZGl2IGNsYXNzPSJjYXJkIj4KICAgIDxkaXYgY2xhc3M9ImNhcmQtaGVhZCI+CiAgICAgIDxoMiBjbGFzcz0iY2FyZC10aXRsZSI+VGVybXMgJmFtcDsgQ29uZGl0aW9ucyAoVCZhbXA7Qyk8L2gyPgogICAgICA8c3BhbiBjbGFzcz0iYmFkZ2UiPkRJU0NMT1NVUkU8L3NwYW4+CiAgICA8L2Rpdj4KICAgIDxkaXYgY2xhc3M9ImluZm8tYm94IiBzdHlsZT0ibWFyZ2luLWJvdHRvbToxMHB4OyI+CiAgICAgIDxkaXY+PHN0cm9uZz4xLiBTaW11bGF0ZWQgVHJhZGluZyBQbGF0Zm9ybTo8L3N0cm9uZz4gQmhhcmF0UGlwcyBpcyBhIHZpcnR1YWwgdHJhZGluZyBzaW11bGF0b3IgYW5kIGNvbXBldGl0aW9uIHBsYXRmb3JtOyBubyByZWFsIGJyb2tlciBvciBsaXZlIGV4Y2hhbmdlIG9yZGVycyBhcmUgZXhlY3V0ZWQuPC9kaXY+CiAgICAgIDxkaXYgY2xhc3M9Im11dGVkIiBzdHlsZT0ibWFyZ2luLXRvcDo0cHg7Ij48ZW0+SGluZ2xpc2g6PC9lbT4gQmhhcmF0UGlwcyBlayB2aXJ0dWFsIHRyYWRpbmcgc2ltdWxhdG9yIGF1ciBjb21wZXRpdGlvbiBwbGF0Zm9ybSBoYWk7IHlhaGFuIGtpc2kgcmVhbCBicm9rZXIgeWEgbGl2ZSBleGNoYW5nZSBwYXIgYXNsaSBvcmRlciBleGVjdXRlIG5haGkgaG90ZS48L2Rpdj4KICAgIDwvZGl2PgogICAgPGRpdiBjbGFzcz0iaW5mby1ib3giIHN0eWxlPSJtYXJnaW4tYm90dG9tOjEwcHg7Ij4KICAgICAgPGRpdj48c3Ryb25nPjIuIE5vIEd1YXJhbnRlZWQgUmV0dXJucyBvciBBZHZpY2U6PC9zdHJvbmc+IFZpcnR1YWwgcHJvZml0cywgcGFzc2VkIGNoYWxsZW5nZXMsIG9yIGxlYWRlcmJvYXJkIHJhbmtzIGRvIG5vdCByZXByZXNlbnQgZmluYW5jaWFsIGFkdmljZSBvciBndWFyYW50ZWVkIHJlYWwtd29ybGQgaW5jb21lLjwvZGl2PgogICAgICA8ZGl2IGNsYXNzPSJtdXRlZCIgc3R5bGU9Im1hcmdpbi10b3A6NHB4OyI+PGVtPkhpbmdsaXNoOjwvZW0+IFZpcnR1YWwgcHJvZml0LCBjaGFsbGVuZ2UgcGFzcyBrYXJuZSwgeWEgbGVhZGVyYm9hcmQgcmFuayBrYSBtYXRsYWIgZmluYW5jaWFsIGFkdmljZSB5YSBndWFyYW50ZWVkIHJlYWwtd29ybGQga2FtYWkgbmFoaSBoYWkuPC9kaXY+CiAgICA8L2Rpdj4KICAgIDxkaXYgY2xhc3M9ImluZm8tYm94IiBzdHlsZT0ibWFyZ2luLWJvdHRvbToxMHB4OyI+CiAgICAgIDxkaXY+PHN0cm9uZz4zLiBSdWxlYm9vayBDb25zZW50ICZhbXA7IERvd250aW1lOjwvc3Ryb25nPiBKb2luaW5nIGEgY29tcGV0aXRpb24gb3IgYnV5aW5nIGEgY2hhbGxlbmdlIGltcGxpZXMgYWNjZXB0YW5jZSBvZiBwbGF0Zm9ybSBydWxlczsgbWFya2V0IGZlZWQgZGVsYXlzIG9yIHNjaGVkdWxlZCBtYWludGVuYW5jZSBtYXkgYWZmZWN0IHNpbXVsYXRlZCBkaXNwbGF5L2V4ZWN1dGlvbi48L2Rpdj4KICAgICAgPGRpdiBjbGFzcz0ibXV0ZWQiIHN0eWxlPSJtYXJnaW4tdG9wOjRweDsiPjxlbT5IaW5nbGlzaDo8L2VtPiBDb21wZXRpdGlvbiBqb2luIGthcm5lIHlhIGNoYWxsZW5nZSBsZW5lIHBhciBwbGF0Zm9ybSBrZSBydWxlcyBtYWFuZSBqYXllbmdlOyBwcmljZSBmZWVkIGRlbGF5IHlhIG1haW50ZW5hbmNlIGtlIGRhdXJhbiBzaW11bGF0ZWQgZGlzcGxheS9leGVjdXRpb24gcGFyIGFzYXIgcGFkIHNha3RhIGhhaS48L2Rpdj4KICAgIDwvZGl2PgogICAgPGRpdiBjbGFzcz0iaW5mby1ib3giIHN0eWxlPSJtYXJnaW4tYm90dG9tOjA7Ij4KICAgICAgPGRpdj48c3Ryb25nPjQuIE5vIENoYXJnZWJhY2sgQWJ1c2U6PC9zdHJvbmc+IFVuanVzdGlmaWVkIHBheW1lbnQgZGlzcHV0ZXMgb3IgY2hhcmdlYmFja3MgbWF5IHJlc3VsdCBpbiBhY2NvdW50IHJldmlldyBvciBzdXNwZW5zaW9uLjwvZGl2PgogICAgICA8ZGl2IGNsYXNzPSJtdXRlZCIgc3R5bGU9Im1hcmdpbi10b3A6NHB4OyI+PGVtPkhpbmdsaXNoOjwvZW0+IEJpbmEga2lzaSB2YWxpZCB0ZWNobmljYWwgcmVhc29uIGtlIHBheW1lbnQgY2hhcmdlYmFjayB5YSBkaXNwdXRlIGthcm5lIHBhciBhY2NvdW50IGthIHJldmlldyB5YSBzdXNwZW5zaW9uIGhvIHNha3RhIGhhaS48L2Rpdj4KICAgIDwvZGl2PgogIDwvZGl2PgoKICA8ZGl2IGNsYXNzPSJjYXJkIj4KICAgIDxkaXYgY2xhc3M9ImNhcmQtaGVhZCI+CiAgICAgIDxoMiBjbGFzcz0iY2FyZC10aXRsZSI+VHJhZGluZywgQWNjb3VudCAmYW1wOyBEcmF3ZG93biBSdWxlczwvaDI+CiAgICAgIDxzcGFuIGNsYXNzPSJiYWRnZSI+UklTSyAmYW1wOyBGQUlSIFBMQVk8L3NwYW4+CiAgICA8L2Rpdj4KICAgIDxkaXYgY2xhc3M9ImluZm8tYm94IiBzdHlsZT0ibWFyZ2luLWJvdHRvbToxMHB4OyI+CiAgICAgIDxkaXY+PHN0cm9uZz4xLiBPbmUgUGVyc29uLCBPbmUgQWNjb3VudCAmYW1wOyBLWUMgTG9jazo8L3N0cm9uZz4gRWFjaCB1c2VyIG11c3QgdHJhZGUgdW5kZXIgdGhlaXIgb3duIGlkZW50aXR5OyBhZnRlciBLWUMgYXBwcm92YWwsIGNyaXRpY2FsIHByb2ZpbGUgb3IgcGF5b3V0IGRldGFpbHMgcmVxdWlyZSBhZG1pbiBhcHByb3ZhbCB0byBjaGFuZ2UuPC9kaXY+CiAgICAgIDxkaXYgY2xhc3M9Im11dGVkIiBzdHlsZT0ibWFyZ2luLXRvcDo0cHg7Ij48ZW0+SGluZ2xpc2g6PC9lbT4gSGFyIHVzZXIga28gYXBuaSBpZGVudGl0eSBzZSBhY2NvdW50IGNoYWxhbmEgaG9nYTsgS1lDIGFwcHJvdmUgaG9uZSBrZSBiYWFkIHphcm9vcmkgcHJvZmlsZSB5YSBwYXlvdXQgZGV0YWlscyBiYWRhbG5lIGtlIGxpeWUgYWRtaW4gYXBwcm92YWwgbGFnZWdpLjwvZGl2PgogICAgPC9kaXY+CiAgICA8ZGl2IGNsYXNzPSJpbmZvLWJveCIgc3R5bGU9Im1hcmdpbi1ib3R0b206MTBweDsiPgogICAgICA8ZGl2PjxzdHJvbmc+Mi4gRGFpbHkgJmFtcDsgTWF4IERyYXdkb3duIExpbWl0czo8L3N0cm9uZz4gQ3Jvc3NpbmcgY29uZmlndXJlZCBkYWlseSBvciBtYXhpbXVtIG92ZXJhbGwgZHJhd2Rvd24gbGltaXRzIGJyZWFjaGVzIHRoZSBhY2NvdW50IGFjY29yZGluZyB0byB0aGUgYWN0aXZlIHJ1bGUgZW5naW5lLjwvZGl2PgogICAgICA8ZGl2IGNsYXNzPSJtdXRlZCIgc3R5bGU9Im1hcmdpbi10b3A6NHB4OyI+PGVtPkhpbmdsaXNoOjwvZW0+IEpvIGRhaWx5IHlhIG1heGltdW0gb3ZlcmFsbCBkcmF3ZG93biBsaW1pdCBzZXQgaG9naSwgdXNzZSBjcm9zcyBrYXJuZSBwYXIgcnVsZXMgZW5naW5lIGtlIGhpc2FhYiBzZSBhY2NvdW50IGJyZWFjaCBobyBqYXllZ2EuPC9kaXY+CiAgICA8L2Rpdj4KICAgIDxkaXYgY2xhc3M9ImluZm8tYm94IiBzdHlsZT0ibWFyZ2luLWJvdHRvbToxMHB4OyI+CiAgICAgIDxkaXY+PHN0cm9uZz4zLiBQcm9maXQgVGFyZ2V0ICZhbXA7IE1pbmltdW0gVHJhZGluZyBEYXlzOjwvc3Ryb25nPiBCb3RoIHByb2ZpdCB0YXJnZXQgYW5kIG1pbmltdW0gcmVxdWlyZWQgdHJhZGluZyBkYXlzIG11c3QgYmUgc2F0aXNmaWVkIGFzIGNvbmZpZ3VyZWQgZm9yIHRoZSBwbGFuL2NvbXBldGl0aW9uLjwvZGl2PgogICAgICA8ZGl2IGNsYXNzPSJtdXRlZCIgc3R5bGU9Im1hcmdpbi10b3A6NHB4OyI+PGVtPkhpbmdsaXNoOjwvZW0+IFBsYW4geWEgY29tcGV0aXRpb24ga2UgaGlzYWFiIHNlIHByb2ZpdCB0YXJnZXQgYXVyIG1pbmltdW0gdHJhZGluZyBkYXlzIGRvbm8gcG9vcmUga2FybmEgemFyb29yaSBob2dhLjwvZGl2PgogICAgPC9kaXY+CiAgICA8ZGl2IGNsYXNzPSJpbmZvLWJveCIgc3R5bGU9Im1hcmdpbi1ib3R0b206MDsiPgogICAgICA8ZGl2PjxzdHJvbmc+NC4gRmFpciBUcmFkaW5nICZhbXA7IE5vIEV4cGxvaXQ6PC9zdHJvbmc+IFByaWNlLWZlZWQgZ2xpdGNoIGFidXNlLCBncmlkL21hcnRpbmdhbGUgb3IgbGF0ZW5jeS1hcmJpdHJhZ2UgZXhwbG9pdCBib3RzLCBhbmQgdW5mYWlyIGhlZGdpbmcvY29weSBhYnVzZSBhcmUgbm90IGFsbG93ZWQuPC9kaXY+CiAgICAgIDxkaXYgY2xhc3M9Im11dGVkIiBzdHlsZT0ibWFyZ2luLXRvcDo0cHg7Ij48ZW0+SGluZ2xpc2g6PC9lbT4gUHJpY2UgZmVlZCBnbGl0Y2gga2EgZ2FsYXQgZmF5ZGEgdXRoYW5hLCBncmlkL21hcnRpbmdhbGUgeWEgZXhwbG9pdCBib3RzIGNoYWxhbmEsIHlhIHVuZmFpciBoZWRnaW5nL2NvcHkgdHJhZGluZyBhbGxvd2VkIG5haGkgaGFpLjwvZGl2PgogICAgPC9kaXY+CiAgPC9kaXY+CgogIDxkaXYgY2xhc3M9ImNhcmQiPgogICAgPGRpdiBjbGFzcz0iY2FyZC1oZWFkIj4KICAgICAgPGgyIGNsYXNzPSJjYXJkLXRpdGxlIj5Db21wZXRpdGlvbiAmYW1wOyBQYXlvdXQgUG9saWNpZXM8L2gyPgogICAgICA8c3BhbiBjbGFzcz0iYmFkZ2UiPlBBWU9VVFMgJmFtcDsgQ0xBSU1TPC9zcGFuPgogICAgPC9kaXY+CiAgICA8ZGl2IGNsYXNzPSJpbmZvLWJveCIgc3R5bGU9Im1hcmdpbi1ib3R0b206MTBweDsiPgogICAgICA8ZGl2PjxzdHJvbmc+MS4gRW50cnkgTGltaXRzICZhbXA7IElzb2xhdGVkIEFjY291bnRzOjwvc3Ryb25nPiBGcmVlL3Bhc3Njb2RlIGVudHJpZXMgZm9sbG93IGNvbmZpZ3VyZWQgcGVyLXVzZXIvZW1haWwgbGltaXRzLCBhbmQgZWFjaCBjb21wZXRpdGlvbi9jaGFsbGVuZ2UgbWFpbnRhaW5zIGl0cyBvd24gaXNvbGF0ZWQgYWNjb3VudCBhbmQgcmFua2luZy48L2Rpdj4KICAgICAgPGRpdiBjbGFzcz0ibXV0ZWQiIHN0eWxlPSJtYXJnaW4tdG9wOjRweDsiPjxlbT5IaW5nbGlzaDo8L2VtPiBGcmVlIHlhIHBhc3Njb2RlIGVudHJpZXMga2kgc2V0IGxpbWl0IGFwcGx5IGhvZ2ksIGF1ciBoYXIgY29tcGV0aXRpb24vY2hhbGxlbmdlIGthIGFjY291bnQgYXVyIGxlYWRlcmJvYXJkIHJhbmtpbmcgYWxhZyByYWhlZ2EuPC9kaXY+CiAgICA8L2Rpdj4KICAgIDxkaXYgY2xhc3M9ImluZm8tYm94IiBzdHlsZT0ibWFyZ2luLWJvdHRvbToxMHB4OyI+CiAgICAgIDxkaXY+PHN0cm9uZz4yLiBQcm9maXQtT25seSBQYXlvdXRzICZhbXA7IExvY2tlZCBCYXNlIENhcGl0YWw6PC9zdHJvbmc+IFN0YXJ0aW5nL2Jhc2UgY2FwaXRhbCBjYW5ub3QgYmUgd2l0aGRyYXduOyBwYXlvdXRzIGFwcGx5IG9ubHkgdG8gZWxpZ2libGUgcHJvZml0IGFib3ZlIGJhc2UgY2FwaXRhbCBvciBkZWNsYXJlZCByZXdhcmRzIG9uIG5vbi1icmVhY2hlZCBhY2NvdW50cy48L2Rpdj4KICAgICAgPGRpdiBjbGFzcz0ibXV0ZWQiIHN0eWxlPSJtYXJnaW4tdG9wOjRweDsiPjxlbT5IaW5nbGlzaDo8L2VtPiBTdGFydGluZyB5YSBiYXNlIGNhcGl0YWwgd2l0aGRyYXcgbmFoaSBob3RhOyBzaXJmIG5vbi1icmVhY2hlZCBhY2NvdW50IGtlIGJhc2UgY2FwaXRhbCBrZSB1cGFyIGthIGVsaWdpYmxlIHByb2ZpdCB5YSBkZWNsYXJlZCByZXdhcmQgaGkgcGF5b3V0IGtlIGxpeWUgY291bnQgaG9nYS48L2Rpdj4KICAgIDwvZGl2PgogICAgPGRpdiBjbGFzcz0iaW5mby1ib3giIHN0eWxlPSJtYXJnaW4tYm90dG9tOjA7Ij4KICAgICAgPGRpdj48c3Ryb25nPjMuIFdpbm5lciBDbGFpbSwgQWRtaW4gQXBwcm92YWwgJmFtcDsgUmVmdW5kczo8L3N0cm9uZz4gU2VsZWN0ZWQgd2lubmVycyBzdWJtaXQgVVBJL3BheW91dCBkZXRhaWxzIGFmdGVyIG5vdGlmaWNhdGlvbiBmb3IgYWRtaW4gYXBwcm92YWw7IGJyZWFjaGVkIGFjY291bnRzIGFyZSBpbmVsaWdpYmxlIGZvciBmZWUgcmVmdW5kcy48L2Rpdj4KICAgICAgPGRpdiBjbGFzcz0ibXV0ZWQiIHN0eWxlPSJtYXJnaW4tdG9wOjRweDsiPjxlbT5IaW5nbGlzaDo8L2VtPiBXaW5uZXIgc2VsZWN0IGhvbmUgcGFyIG5vdGlmaWNhdGlvbiBrZSBiYWFkIFVQSS9wYXlvdXQgZGV0YWlscyBmaWxsIGthcm5pIGhvbmdpIGF1ciBhZG1pbiBhcHByb3ZhbCBrZSBiYWFkIHBheW91dCBob2dhOyBicmVhY2hlZCBhY2NvdW50IHBhciBmZWUgcmVmdW5kIG5haGkgbWlsZWdhLjwvZGl2PgogICAgPC9kaXY+CiAgPC9kaXY+CjwvZGl2Pg=="), function (c) { return c.charCodeAt(0); })
-  );
-
-  function syncRulesBook() {
-    var sec = document.getElementById("view-rules");
-    if (!sec) return;
-    if (!document.getElementById("bpCategorizedRulesBook")) {
-      var temp = document.createElement("div");
-      temp.innerHTML = rawHtml;
-      while (temp.firstChild) {
-        sec.insertBefore(temp.firstChild, sec.firstChild);
-      }
-    }
-    var book = document.getElementById("bpCategorizedRulesBook");
-    if (book) {
-      book.style.display = "grid";
-      book.style.visibility = "visible";
-      book.style.opacity = "1";
-    }
-    if (typeof window.renderDynamicRulesEverywhere === "function") {
-      window.renderDynamicRulesEverywhere();
-    }
-  }
-
-  document.addEventListener("click", function (ev) {
-    var hit = ev.target && ev.target.closest ? ev.target.closest("[data-nav='rules'], #nav-rules") : null;
-    if (hit) {
-      setTimeout(syncRulesBook, 20);
-      setTimeout(syncRulesBook, 120);
-    }
-  }, true);
-
-  setInterval(syncRulesBook, 800);
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", syncRulesBook);
-  } else {
-    syncRulesBook();
-  }
-})();
-</script>
 </body>
 </html>`;
 
