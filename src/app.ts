@@ -6362,15 +6362,15 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   var OWNER_ADMIN_EMAIL = "bharatpipsofficial@gmail.com";
 
   var DESIRED_ORDER = [
+    "overview",
     "chart",
     "dashboard",
-    "overview",
-    "competitions",
     "wallet",
-    "auth",
+    "competitions",
     "ranking",
-    "tickets",
+    "auth",
     "rules",
+    "tickets",
     "settings",
     "admin"
   ];
