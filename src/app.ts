@@ -5843,9 +5843,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         try { localStorage.setItem(BP_CUSTOM_RULES_KEY, JSON.stringify(list)); } catch (_e) {}
       }
       function normalizeRuleCategory(catRaw) {
-        const s = String(catRaw || "").toLowerCase();
-        if (s.includes("payout") || s.includes("claim") || s.includes("reward") || s.includes("refund")) return "payout";
-        if (s.includes("trade") || s.includes("trading") || s.includes("risk") || s.includes("drawdown")) return "trading";
+        var s = String(catRaw || "").toLowerCase();
+        if (s.indexOf("payout") !== -1 || s.indexOf("claim") !== -1 || s.indexOf("reward") !== -1 || s.indexOf("refund") !== -1) {
+          return "payout";
+        }
+        if (s.indexOf("trade") !== -1 || s.indexOf("trading") !== -1 || s.indexOf("risk") !== -1 || s.indexOf("drawdown") !== -1) {
+          return "trading";
+        }
         return "tc";
       }
 
@@ -5858,28 +5862,35 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       }
 
       function splitEnglishAndHinglish(bodyText) {
-        const rawText = String(bodyText || "").trim();
+        var rawText = String(bodyText || "").trim();
         if (!rawText) return { en: "", hi: "" };
-        const splitMatch = rawText.split(/\s*\|\|\s*|\s*\/\s*Hinglish[:\-]?\s*|\s*Hinglish[:\-]\s*/i);
-        if (splitMatch.length >= 2) {
+        var idxPipe = rawText.indexOf("||");
+        if (idxPipe !== -1) {
           return {
-            en: splitMatch[0].trim(),
-            hi: splitMatch.slice(1).join(" ").trim()
+            en: rawText.slice(0, idxPipe).trim(),
+            hi: rawText.slice(idxPipe + 2).trim()
+          };
+        }
+        var m = rawText.match(/\bHinglish\b\s*[:\-]?\s*/i);
+        if (m && typeof m.index === "number") {
+          return {
+            en: rawText.slice(0, m.index).trim(),
+            hi: rawText.slice(m.index + m[0].length).trim()
           };
         }
         return { en: rawText, hi: "" };
       }
 
       function renderDynamicRulesEverywhere() {
-        const list = loadCustomRules();
-        const adminBox = document.getElementById("adminCustomRulesList");
+        var list = loadCustomRules();
+        var adminBox = document.getElementById("adminCustomRulesList");
         if (adminBox) {
           if (!list.length) {
-            adminBox.innerHTML = '<span class="muted">No rules added from admin yet. Choose a category, enter rule title &amp; English + Hinglish text to add directly into that section.</span>';
+            adminBox.innerHTML = '<span class="muted">No rules added from admin yet. Choose a category, enter rule title and English + Hinglish text to add directly into that section.</span>';
           } else {
             adminBox.innerHTML = list.map(function (r, idx) {
-              const catKey = normalizeRuleCategory(r.category);
-              const catLabel = catKey === "payout" ? "Payouts & Claims" : (catKey === "trading" ? "Trading & Risk" : "Terms & Conditions");
+              var catKey = normalizeRuleCategory(r.category);
+              var catLabel = catKey === "payout" ? "Payouts & Claims" : (catKey === "trading" ? "Trading & Risk" : "Terms & Conditions");
               return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid rgba(148,163,184,0.14);">' +
                 '<div><span class="badge" style="margin-right:6px;">' + escapeHtmlSafe(catLabel) + '</span><strong>' + escapeHtmlSafe(r.title || "Rule") + '</strong><div class="muted" style="font-size:12px;margin-top:3px;">' + escapeHtmlSafe(r.body || "") + '</div></div>' +
                 '<button type="button" class="act-btn danger" style="padding:5px 11px;font-size:11px;flex-shrink:0;white-space:nowrap;" data-del-rule="' + idx + '">Remove</button>' +
@@ -5888,42 +5899,52 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           }
         }
 
-        const catTargets = {
-          tc: { grid: document.getElementById("bp-cat-tc"), accent: "#38BDF8" },
-          trading: { grid: document.getElementById("bp-cat-trading"), accent: "#FBBF24" },
-          payout: { grid: document.getElementById("bp-cat-payout"), accent: "#34D399" }
-        };
+        var tcGrid = document.getElementById("bp-cat-tc");
+        var trGrid = document.getElementById("bp-cat-trading");
+        var poGrid = document.getElementById("bp-cat-payout");
 
-        Object.keys(catTargets).forEach(function (k) {
-          const g = catTargets[k].grid;
-          if (g) {
-            g.querySelectorAll("[data-admin-injected-rule='1']").forEach(function (el) { el.remove(); });
+        [tcGrid, trGrid, poGrid].forEach(function (g) {
+          if (!g) return;
+          var oldCards = g.querySelectorAll("[data-admin-injected-rule='1']");
+          for (var j = 0; j < oldCards.length; j++) {
+            oldCards[j].remove();
           }
         });
 
-        list.forEach(function (r, i) {
-          const catKey = normalizeRuleCategory(r.category);
-          const target = catTargets[catKey];
-          if (!target || !target.grid) return;
-          const parts = splitEnglishAndHinglish(r.body);
-          const numStr = String(i + 6).padStart(2, "0");
-          const titleText = escapeHtmlSafe(r.title || ("Rule " + numStr));
-          const enText = escapeHtmlSafe(parts.en || r.body || "");
-          const hiText = escapeHtmlSafe(parts.hi || "");
+        for (var i = 0; i < list.length; i++) {
+          var r = list[i] || {};
+          var catKey = normalizeRuleCategory(r.category);
+          var gridEl = tcGrid;
+          var accentColor = "#38BDF8";
+          if (catKey === "trading") {
+            gridEl = trGrid;
+            accentColor = "#FBBF24";
+          } else if (catKey === "payout") {
+            gridEl = poGrid;
+            accentColor = "#34D399";
+          }
+          if (!gridEl) continue;
 
-          const card = document.createElement("div");
+          var parts = splitEnglishAndHinglish(r.body);
+          var numStr = String(i + 6);
+          if (numStr.length < 2) numStr = "0" + numStr;
+          var titleText = escapeHtmlSafe(r.title || ("Rule " + numStr));
+          var enText = escapeHtmlSafe(parts.en || r.body || "");
+          var hiText = escapeHtmlSafe(parts.hi || "");
+
+          var card = document.createElement("div");
           card.setAttribute("data-admin-injected-rule", "1");
           card.style.cssText = "background:rgba(15,23,42,0.72);border:1px solid rgba(148,163,184,0.16);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;";
           card.innerHTML =
             '<div>' +
-              '<div style="font-size:12px;font-weight:800;color:' + target.accent + ';margin-bottom:5px;">' + numStr + ' &bull; ' + titleText + '</div>' +
+              '<div style="font-size:12px;font-weight:800;color:' + accentColor + ';margin-bottom:5px;">' + numStr + ' &bull; ' + titleText + '</div>' +
               '<div style="font-size:13px;font-weight:600;color:#F8FAFC;line-height:1.5;">' + enText + '</div>' +
             '</div>' +
             (hiText
               ? '<div style="background:rgba(52,211,153,0.08);border:1px solid rgba(52,211,153,0.2);border-radius:8px;padding:9px 11px;font-size:12px;color:#D1FAE5;line-height:1.45;">' + hiText + '</div>'
               : '');
-          target.grid.appendChild(card);
-        });
+          gridEl.appendChild(card);
+        }
       }
       function renderOverviewOutcomeBuckets() {
         const accounts = Array.isArray(currentState.accounts) ? currentState.accounts : [];
