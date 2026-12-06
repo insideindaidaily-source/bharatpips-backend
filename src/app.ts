@@ -293,6 +293,9 @@ function loadState(): PersistedState {
       ...base,
       ...raw,
       tickets: Array.isArray(raw.tickets) ? raw.tickets : [],
+// BP_LOADSTATE_USERS_MERGE
+
+
       notifications: Array.isArray(raw.notifications) ? raw.notifications : base.notifications,
       fraudFlags: Array.isArray(raw.fraudFlags) ? raw.fraudFlags : [],
     };
