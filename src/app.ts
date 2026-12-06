@@ -903,6 +903,20 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
 
       if (act === "register_or_sync_user") {
         const u = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
+// BP_PERSIST_SYNC_USER
+        try {
+          const actRef: any = (globalThis as any).__bpState;
+          if (actRef && Array.isArray(actRef.users) && Array.isArray(stAny.users)) {
+            stAny.users = actRef.users;
+          }
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const diskState: any = loadState();
+            if (diskState && typeof diskState === "object") {
+              diskState.users = stAny.users;
+              saveState(diskState);
+            }
+          }
+        } catch (_e) {}
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, user: u, users: stAny.users }));
         return;
