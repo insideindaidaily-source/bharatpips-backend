@@ -800,6 +800,8 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           panNumber: String(body.panNumber || "").trim().toUpperCase(),
           idType: String(body.idType || "Aadhaar").trim(),
           idNumber: String(body.idNumber || "").trim(),
+          phone: String(body.phone || usr.phone || "").trim(),
+          instagram: String(body.instagram || body.insta || "").trim(),
           status: "pending_review",
           submittedAt: new Date().toISOString()
         };
@@ -2842,6 +2844,10 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             <div class="controls">
               <input id="kycAddress" type="text" placeholder="Full Street Address" />
               <input id="kycPincode" type="text" placeholder="PIN / Postal Code" />
+            </div>
+            <div class="controls">
+              <input id="kycPhone" type="tel" placeholder="Phone Number" />
+              <input id="kycInstaInput" type="text" placeholder="Instagram ID (Optional)" />
             </div>
             <div class="controls">
               <input id="kycPan" type="text" placeholder="PAN Number" />
@@ -5725,6 +5731,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }, 500);
 })();
 </script>
+
 // BP_KYC_ADMIN_LOOKUP_START
 <script>
 (function () {
@@ -5757,77 +5764,123 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       .replace(/"/g, "&quot;");
   }
 
-  function findInputByHints(hints) {
-    var inputs = document.querySelectorAll("input, select, textarea");
-    for (var i = 0; i < inputs.length; i++) {
-      var el = inputs[i];
-      var sec = el.closest ? el.closest("section") : null;
-      var inKyc = sec && sec.id === "view-kyc";
-      var meta = ((el.id || "") + " " + (el.name || "") + " " + (el.placeholder || "") + " " + (el.getAttribute("aria-label") || "")).toLowerCase();
-      for (var h = 0; h < hints.length; h++) {
-        if (meta.indexOf(hints[h]) !== -1 && (inKyc || hints[h].indexOf("kyc") !== -1 || meta.indexOf("aadhaar") !== -1 || meta.indexOf("pan") !== -1)) {
-          return el;
-        }
-      }
-    }
-    return null;
+  function getActiveUserId() {
+    var m = document.body ? document.body.innerText.match(/\bID:\s*([A-Za-z0-9_-]+)/) : null;
+    if (m && m[1]) return m[1].trim();
+    if (window.currentUserId) return String(window.currentUserId).trim();
+    return "BP001";
   }
 
-  function getCurrentUserId() {
-    var candidates = [
-      window.currentUserId,
-      window.activeUserId,
-      window.userId,
-      (window.currentState && window.currentState.user && window.currentState.user.id),
-      (window.currentState && window.currentState.userId),
-      (document.body && document.body.getAttribute("data-user-id"))
-    ];
-    for (var i = 0; i < candidates.length; i++) {
-      if (candidates[i] && String(candidates[i]).trim()) {
-        return String(candidates[i]).trim();
-      }
-    }
-    var allText = document.body ? document.body.innerText : "";
-    var m = allText.match(/\bID:\s*([A-Za-z0-9_-]+)/);
-    return m && m[1] ? m[1].trim() : "BP001";
-  }
+  function readCurrentKycValues() {
+    var fullNameEl = document.getElementById("kycFullName");
+    var idNumberEl = document.getElementById("kycIdNumber");
+    var idTypeEl = document.getElementById("kycIdType");
+    var panEl = document.getElementById("kycPan");
+    var phoneEl = document.getElementById("kycPhone");
+    var instaEl = document.getElementById("kycInstaInput");
 
-  function collectKycFormData() {
-    var nameEl = document.getElementById("kycNameInput") || findInputByHints(["full name", "kyc name", "holder name", "name"]);
-    var aadhaarEl = document.getElementById("kycAadhaarInput") || findInputByHints(["aadhaar", "aadhar", "uid"]);
-    var panEl = document.getElementById("kycPanInput") || findInputByHints(["pan"]);
-    var phoneEl = document.getElementById("kycPhoneInput") || findInputByHints(["phone", "mobile", "contact"]);
-    var instaEl = document.getElementById("kycInstaInput") || findInputByHints(["instagram", "insta"]);
-
-    var userId = getCurrentUserId();
+    var uid = getActiveUserId();
     var map = loadKycMap();
-    var existing = map[userId.toUpperCase()] || {};
+    var prev = map[uid.toUpperCase()] || {};
 
     return {
-      userId: userId,
-      name: nameEl && String(nameEl.value || "").trim() ? String(nameEl.value).trim() : (existing.name || ""),
-      aadhaar: aadhaarEl && String(aadhaarEl.value || "").trim() ? String(aadhaarEl.value).trim() : (existing.aadhaar || ""),
-      pan: panEl && String(panEl.value || "").trim() ? String(panEl.value).trim().toUpperCase() : (existing.pan || ""),
-      phone: phoneEl && String(phoneEl.value || "").trim() ? String(phoneEl.value).trim() : (existing.phone || ""),
-      instagram: instaEl && String(instaEl.value || "").trim() ? String(instaEl.value).trim() : (existing.instagram || ""),
+      userId: uid,
+      name: fullNameEl && String(fullNameEl.value || "").trim() ? String(fullNameEl.value).trim() : (prev.name || ""),
+      idType: idTypeEl && String(idTypeEl.value || "").trim() ? String(idTypeEl.value).trim() : (prev.idType || "ID"),
+      idNumber: idNumberEl && String(idNumberEl.value || "").trim() ? String(idNumberEl.value).trim() : (prev.idNumber || ""),
+      pan: panEl && String(panEl.value || "").trim() ? String(panEl.value).trim().toUpperCase() : (prev.pan || ""),
+      phone: phoneEl && String(phoneEl.value || "").trim() ? String(phoneEl.value).trim() : (prev.phone || ""),
+      instagram: instaEl && String(instaEl.value || "").trim() ? String(instaEl.value).trim() : (prev.instagram || ""),
+      status: prev.status || "pending_review",
       updatedAt: new Date().toLocaleString()
     };
   }
 
-  function persistCurrentKycRecord() {
-    var rec = collectKycFormData();
-    var key = String(rec.userId || "BP001").trim().toUpperCase();
+  function saveKycSnapshot() {
+    var rec = readCurrentKycValues();
     var map = loadKycMap();
-    map[key] = {
-      userId: rec.userId,
-      name: rec.name,
-      aadhaar: rec.aadhaar,
-      pan: rec.pan,
-      phone: rec.phone,
-      instagram: rec.instagram,
-      updatedAt: rec.updatedAt
-    };
+    map[String(rec.userId || "BP001").toUpperCase()] = rec;
     saveKycMap(map);
+  }
+
+  // Also include phone & instagram in fetch / XHR submit_kyc requests
+  if (typeof window.fetch === "function" && !window.__bpFetchKycPatched) {
+    window.__bpFetchKycPatched = true;
+    var origFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      try {
+        if (init && typeof init.body === "string" && init.body.indexOf('"submit_kyc"') !== -1) {
+          var parsedBody = JSON.parse(init.body);
+          var vals = readCurrentKycValues();
+          if (!parsedBody.phone && vals.phone) parsedBody.phone = vals.phone;
+          if (!parsedBody.instagram && vals.instagram) parsedBody.instagram = vals.instagram;
+          init = Object.assign({}, init, { body: JSON.stringify(parsedBody) });
+        }
+      } catch (_e) {}
+      return origFetch(input, init).then(function (resp) {
+        try {
+          resp.clone().json().then(function (data) {
+            if (data && data.ok && data.user && data.user.kyc) {
+              var k = data.user.kyc;
+              var map = loadKycMap();
+              var uidKey = String(k.bpId || data.user.bpId || vals.userId || "BP001").toUpperCase();
+              map[uidKey] = {
+                userId: k.bpId || data.user.bpId || uidKey,
+                name: k.fullName || "",
+                idType: k.idType || "ID",
+                idNumber: k.idNumber || "",
+                pan: k.panNumber || "",
+                phone: k.phone || "",
+                instagram: k.instagram || "",
+                status: k.status || "submitted",
+                updatedAt: new Date().toLocaleString()
+              };
+              saveKycMap(map);
+            }
+          }).catch(function () {});
+        } catch (_e) {}
+        return resp;
+      });
+    };
+  }
+
+  function findRecordFromServerState(query) {
+    var q = String(query || "").trim().toLowerCase();
+    if (!q) return null;
+    var pools = [];
+    if (window.currentState && Array.isArray(window.currentState.kycRequests)) pools = pools.concat(window.currentState.kycRequests);
+    if (window.currentState && Array.isArray(window.currentState.users)) {
+      for (var i = 0; i < window.currentState.users.length; i++) {
+        var u = window.currentState.users[i];
+        if (u && u.kyc) {
+          pools.push(Object.assign({}, u.kyc, {
+            bpId: u.kyc.bpId || u.bpId,
+            fullName: u.kyc.fullName || u.name,
+            phone: u.kyc.phone || u.phone
+          }));
+        }
+      }
+    }
+    for (var j = 0; j < pools.length; j++) {
+      var item = pools[j];
+      var idVal = String(item.bpId || item.userId || "").toLowerCase();
+      var mailVal = String(item.email || "").toLowerCase();
+      var phoneVal = String(item.phone || "").toLowerCase();
+      if (idVal === q || mailVal === q || phoneVal === q) {
+        return {
+          userId: item.bpId || item.userId || query,
+          name: item.fullName || item.name || "",
+          idType: item.idType || "ID",
+          idNumber: item.idNumber || "",
+          pan: item.panNumber || item.pan || "",
+          phone: item.phone || "",
+          instagram: item.instagram || "",
+          status: item.status || "submitted",
+          updatedAt: item.submittedAt || new Date().toLocaleString()
+        };
+      }
+    }
+    return null;
   }
 
   function renderSingleKycCard(rec, queryId) {
@@ -5837,7 +5890,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       box.innerHTML =
         '<div class="info-box" style="padding:12px 14px;border-radius:10px;">' +
           '<strong>No KYC record found for User ID:</strong> <span class="badge">' + esc(queryId) + '</span>' +
-          '<div class="muted" style="font-size:12px;margin-top:4px;">Make sure the user has submitted their KYC details first, or check the exact User ID.</div>' +
+          '<div class="muted" style="font-size:12px;margin-top:4px;">Check the User ID or submit KYC details first.</div>' +
         '</div>';
       return;
     }
@@ -5846,16 +5899,16 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       '<div style="background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.22);border-left:4px solid #34D399;border-radius:12px;padding:14px;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
           '<div><strong style="font-size:15px;">User ID: ' + esc(rec.userId) + '</strong></div>' +
-          '<span class="badge">KYC DETAILS</span>' +
+          '<span class="badge">' + esc(rec.status || "KYC RECORD") + '</span>' +
         '</div>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;font-size:13px;">' +
           '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.name) + '</div></div>' +
-          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">AADHAAR NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.aadhaar) + '</div></div>' +
+          '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ID NUMBER (' + esc(rec.idType || "ID") + ')</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.idNumber) + '</div></div>' +
           '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.pan) + '</div></div>' +
           '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.phone) + '</div></div>' +
           '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.instagram || "Not provided") + '</div></div>' +
         '</div>' +
-        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Last Updated: ' + esc(rec.updatedAt) + '</div>' +
+        '<div class="muted" style="font-size:11.5px;margin-top:10px;">Updated: ' + esc(rec.updatedAt) + '</div>' +
       '</div>';
   }
 
@@ -5865,7 +5918,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     var map = loadKycMap();
     var keys = Object.keys(map);
     if (!keys.length) {
-      box.innerHTML = '<div class="muted" style="font-size:12.5px;">No KYC records stored yet.</div>';
+      box.innerHTML = '<div class="muted" style="font-size:12.5px;">No KYC records found yet.</div>';
       return;
     }
     box.innerHTML = keys.map(function (k) {
@@ -5876,7 +5929,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           '<button type="button" class="act-btn" style="padding:4px 10px;font-size:11px;" data-open-kyc-uid="' + esc(r.userId) + '">View Full</button>' +
         '</div>' +
         '<div class="muted" style="font-size:12px;margin-top:6px;">' +
-          'Aadhaar: <strong>' + esc(r.aadhaar) + '</strong> &bull; ' +
+          'ID (' + esc(r.idType || "ID") + '): <strong>' + esc(r.idNumber) + '</strong> &bull; ' +
           'PAN: <strong>' + esc(r.pan) + '</strong> &bull; ' +
           'Phone: <strong>' + esc(r.phone) + '</strong> &bull; ' +
           'Insta: <strong>' + esc(r.instagram || "Not provided") + '</strong>' +
@@ -5894,11 +5947,14 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       var keys = Object.keys(map);
       for (var i = 0; i < keys.length; i++) {
         var item = map[keys[i]];
-        if (String(item.userId || "").toLowerCase() === uid.toLowerCase() || String(item.phone || "") === uid) {
+        if (String(item.userId || "").toLowerCase() === uid.toLowerCase() || String(item.phone || "").toLowerCase() === uid.toLowerCase()) {
           rec = item;
           break;
         }
       }
+    }
+    if (!rec) {
+      rec = findRecordFromServerState(uid);
     }
     renderSingleKycCard(rec, uid);
   }
@@ -5906,9 +5962,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   document.addEventListener("input", function (ev) {
     var t = ev.target;
     if (!t) return;
-    var sec = t.closest ? t.closest("section") : null;
-    if (sec && sec.id === "view-kyc") {
-      persistCurrentKycRecord();
+    if (t.closest && t.closest("#view-auth")) {
+      saveKycSnapshot();
     }
   }, true);
 
@@ -5916,9 +5971,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     var target = ev.target && ev.target.closest ? ev.target.closest("button, [data-open-kyc-uid]") : null;
     if (!target) return;
 
-    var sec = target.closest ? target.closest("section") : null;
-    if (sec && sec.id === "view-kyc") {
-      setTimeout(persistCurrentKycRecord, 30);
+    if (target.closest && target.closest("#view-auth")) {
+      setTimeout(saveKycSnapshot, 40);
     }
 
     if (target.id === "adminKycLookupBtn") {
