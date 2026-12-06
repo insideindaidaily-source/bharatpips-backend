@@ -783,6 +783,9 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
       const existingIdx = list.findIndex((r: any) => r.bpId === bpId);
       const row = {
         bpId,
+// BP_ROW_START_CAP
+        startingCapital: cap,
+        growthPct: pnlPct,
         displayName: participantName + " (" + bpId + ")",
         pnlPct,
         maxDrawdownPctUsed: ddPct,
@@ -852,7 +855,6 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           });
           (usr as any).kycStatus = (usr as any).kycStatus || "SUBMITTED";
         }
-        stAct.kycRequests.unshift(kycObj);
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, user: usr, users: stAct.users, kycRequests: stAct.kycRequests }));
         return;
