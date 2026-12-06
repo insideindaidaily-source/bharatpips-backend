@@ -293,9 +293,6 @@ function loadState(): PersistedState {
       ...base,
       ...raw,
       tickets: Array.isArray(raw.tickets) ? raw.tickets : [],
-// BP_LOADSTATE_USERS_MERGE
-
-
       notifications: Array.isArray(raw.notifications) ? raw.notifications : base.notifications,
       fraudFlags: Array.isArray(raw.fraudFlags) ? raw.fraudFlags : [],
     };
@@ -884,6 +881,18 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         }
         stAct.audits = stAct.audits || [];
         stAct.audits.unshift({ action: "kyc_" + decision, reason: bpId + " KYC -> " + decision.toUpperCase() });
+// BP_SAVE_DECIDE_KYC
+        try {
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const diskState: any = loadState();
+            if (diskState && typeof diskState === "object") {
+              diskState.users = stAct.users;
+              diskState.kycRequests = stAct.kycRequests;
+              diskState.audits = stAct.audits;
+              saveState(diskState);
+            }
+          }
+        } catch (_e) {}
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, users: stAct.users, kycRequests: stAct.kycRequests, audits: stAct.audits }));
         return;
@@ -6977,6 +6986,22 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     });
 
     var kycMap = getStoredKycMap();
+// BP_MIRROR_STATE_KYC_TO_MAP
+    try {
+      if (st && Array.isArray(st.kycRequests)) {
+        for (var mIdx = 0; mIdx < st.kycRequests.length; mIdx++) {
+          var mItem = st.kycRequests[mIdx];
+          if (mItem && mItem.bpId) {
+            kycMap[String(mItem.bpId).trim().toUpperCase()] = Object.assign(
+              {},
+              kycMap[String(mItem.bpId).trim().toUpperCase()] || {},
+              mItem
+            );
+          }
+        }
+        localStorage.setItem(KYC_MAP_KEY, JSON.stringify(kycMap));
+      }
+    } catch (_e) {}
     Object.keys(kycMap).forEach(function (rawUid) {
       mergeRecord(rawUid, kycMap[rawUid], {});
     });
