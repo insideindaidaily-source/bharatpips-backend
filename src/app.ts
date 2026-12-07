@@ -1002,7 +1002,24 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
 
       if (act === "join_published_competition") {
         const compId = String(body.competitionId || "");
-        const comp = stAny.competitions.find((c: any) => c.id === compId && c.published);
+// BP_JOIN_HYDRATE_COMPETITIONS
+        try {
+          if (typeof loadState === "function") {
+            const stDisk: any = loadState();
+            const diskComps = Array.isArray(stDisk && stDisk.competitions) ? stDisk.competitions : [];
+            if (!Array.isArray(stAny.competitions) || stAny.competitions.length === 0) {
+              stAny.competitions = diskComps.slice();
+            } else if (diskComps.length > 0) {
+              const seenIds = new Set(stAny.competitions.map((x: any) => String(x && x.id || "")));
+              for (const dc of diskComps) {
+                if (dc && dc.id && !seenIds.has(String(dc.id))) {
+                  stAny.competitions.push(dc);
+                }
+              }
+            }
+          }
+        } catch (_e) {}
+        const comp = (Array.isArray(stAny.competitions) ? stAny.competitions : []).find((c: any) => c && String(c.id) === compId && Boolean(c.published || c.isPublished));
         if (!comp) {
           res.writeHead(400, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ ok: false, error: "Competition is not published." }));
