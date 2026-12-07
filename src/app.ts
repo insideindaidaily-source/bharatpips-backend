@@ -2776,8 +2776,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       </div>
       <div class="side-footer">
         <div id="sideUserBpBadge" class="badge" style="margin-bottom:6px;">ID: BP001</div>
-        <div id="bp-sidebar-coin-card" style="margin:8px 0 10px;padding:9px 11px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.16);display:flex;align-items:center;justify-content:space-between;"><div><div style="font-size:10px;text-transform:uppercase;letter-spacing:0.6px;color:#94A3B8;">BP Coin Balance</div><div style="font-size:14px;font-weight:700;color:#F8FAFC;margin-top:2px;"><span id="bp-sidebar-coin-amount">0</span> <span style="font-size:11px;color:#34D399;">BP</span></div></div><span style="font-size:11px;color:#94A3B8;"><div class="muted" style="font-size:12px;">1 BP Coin = $1 Value</div> = 1 BP</span></div>
-<div class="muted" style="font-size:12px;">1 BP Coin = $1 Value</div>
+        <div class="muted" style="font-size:12px;">1 BP Coin = $1 Value</div>
       </div>
     </aside>
 
@@ -2791,7 +2790,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           <span id="screenTitleBadge" class="badge"><span class="live-dot"></span>CHART &amp; TRADE</span>
         </div>
         <div class="topbar-right">
-          <span id="bp-top-coin-pill" style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:8px;background:#111827;border:1px solid rgba(148,163,184,0.22);color:#E2E8F0;font-size:12px;font-weight:600;letter-spacing:0.2px;white-space:nowrap;">BP Coin: <span id="bp-coin-amount" style="color:#34D399;font-weight:700;">0</span></span>
+          <span id="bp-top-coin-pill" style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:#111827;border:1px solid rgba(52,211,153,0.35);color:#E2E8F0;font-size:12px;font-weight:600;line-height:1;white-space:nowrap;flex-shrink:0;"><span>BP</span><strong id="bp-coin-amount" style="color:#34D399;font-weight:700;">0</strong></span>
           <span id="topFeedBadge" class="badge">LIVE FEED</span>
           <button type="button" id="notifBadge" class="badge" style="cursor:pointer;color:#F8FAFC;background:#1E293B;" data-nav="tickets">1 Unread</button>
           <button type="button" class="act-btn primary" data-nav="trade">Trade Live</button>
@@ -7433,78 +7432,48 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
 <script>
 (function () {
-  function parseNum(v) {
+  function toFiniteNum(v) {
     if (typeof v === "number" && Number.isFinite(v)) return v;
-    if (typeof v === "string") {
-      const cleaned = v.replace(/[^0-9.-]/g, "");
-      if (cleaned !== "" && Number.isFinite(Number(cleaned))) return Number(cleaned);
-    }
+    if (typeof v === "string" && v.trim() !== "" && !isNaN(Number(v.trim()))) return Number(v.trim());
     return null;
   }
 
-  function findBpInObject(obj, depth) {
-    if (!obj || typeof obj !== "object" || depth > 4) return null;
-    const keys = ["bpBalance", "bp_balance", "bpCoins", "bp_coins", "bp", "coins", "balance"];
+  function extractBp(obj, depth) {
+    if (!obj || typeof obj !== "object" || depth > 3) return null;
+    const keys = ["bpBalance", "bp_balance", "bpCoins", "bp_coins", "bp"];
     for (const k of keys) {
       if (Object.prototype.hasOwnProperty.call(obj, k)) {
-        const n = parseNum(obj[k]);
+        const n = toFiniteNum(obj[k]);
         if (n !== null) return n;
       }
     }
     for (const k of Object.keys(obj)) {
-      if (/bp|coin|wallet/i.test(k) && typeof obj[k] === "object" && obj[k] !== null) {
-        const nested = findBpInObject(obj[k], depth + 1);
-        if (nested !== null) return nested;
+      if (/bp|wallet|coin/i.test(k) && obj[k] && typeof obj[k] === "object") {
+        const sub = extractBp(obj[k], depth + 1);
+        if (sub !== null) return sub;
       }
     }
     return null;
   }
 
-  function getCurrentBp() {
-    const roots = [
-      window.__BP_STATE__,
-      window.BP_STATE__,
-      window.appState,
-      window.state
-    ];
+  function getBpValue() {
+    const roots = [window.__BP_STATE__, window.BP_STATE__, window.appState, window.state];
     for (const r of roots) {
-      const found = findBpInObject(r, 0);
-      if (found !== null) return found;
-    }
-
-    try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i) || "";
-        if (/bp|bharatpips|state|user|wallet/i.test(key)) {
-          const raw = localStorage.getItem(key);
-          if (raw && (raw.startsWith("{") || raw.startsWith("["))) {
-            const parsed = JSON.parse(raw);
-            const found = findBpInObject(parsed, 0);
-            if (found !== null) return found;
-          }
-        }
-      }
-    } catch (_) {}
-
-    const bodyText = document.body ? document.body.innerText : "";
-    const match = bodyText.match(/(?:BPs*(?:Coin)?s?s*(?:Balance)?[:s-]*)?([0-9]+(?:\.[0-9]+)?)s*BP/i);
-    if (match) {
-      const n = parseNum(match[1]);
-      if (n !== null) return n;
+      const val = extractBp(r, 0);
+      if (val !== null) return val;
     }
     return 0;
   }
 
-  function syncBpUi() {
-    const val = String(getCurrentBp());
-    const topEl = document.getElementById("bp-coin-amount");
-    const sideEl = document.getElementById("bp-sidebar-coin-amount");
-    if (topEl && topEl.textContent !== val) topEl.textContent = val;
-    if (sideEl && sideEl.textContent !== val) sideEl.textContent = val;
+  function refreshBpPill() {
+    const el = document.getElementById("bp-coin-amount");
+    if (!el) return;
+    const next = String(getBpValue());
+    if (el.textContent !== next) el.textContent = next;
   }
 
-  document.addEventListener("DOMContentLoaded", syncBpUi);
-  setInterval(syncBpUi, 700);
+  document.addEventListener("DOMContentLoaded", refreshBpPill);
+  setInterval(refreshBpPill, 800);
 })();
 </script>
 </body>
