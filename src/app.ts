@@ -1085,10 +1085,10 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             }
           }
         } catch (_e) {}
-        const comp = (Array.isArray(stAny.competitions) ? stAny.competitions : []).find((c: any) => c && String(c.id) === compId && Boolean(c.published || c.isPublished));
+        const comp = (Array.isArray(stAny.competitions) ? stAny.competitions : []).find((c: any) => c && String(c.id) === compId);
         if (!comp) {
           res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Competition active ? joining enabled" }));
+          res.end(JSON.stringify({ ok: false, error: "Competition is not published." }));
           return;
         }
         const usr = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
@@ -2761,7 +2761,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         <div class="side-menu-label">Menu</div>
         <nav class="side-nav">
           <button type="button" id="nav-trade" class="side-item active" data-nav="trade">Chart &amp; Trade</button>
-<span id="bp-header-coin-badge" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:700;font-size:13px;white-space:nowrap;">BP: <strong id="bp-header-coin-value">0</strong></span>
           <button type="button" id="nav-dashboard" class="side-item" data-nav="dashboard">Dashboard</button>
           <button type="button" id="nav-overview" class="side-item" data-nav="overview">Overview</button>
           <button type="button" id="nav-competitions" class="side-item" data-nav="competitions">Competitions</button>
@@ -2777,7 +2776,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       </div>
       <div class="side-footer">
         <div id="sideUserBpBadge" class="badge" style="margin-bottom:6px;">ID: BP001</div>
-        <div class="muted" style="font-size:12px;">1 BP Coin = $1 Value</div>
+        <div id="bp-sidebar-coin-card" style="margin:8px 0 10px;padding:9px 11px;border-radius:10px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.16);display:flex;align-items:center;justify-content:space-between;"><div><div style="font-size:10px;text-transform:uppercase;letter-spacing:0.6px;color:#94A3B8;">BP Coin Balance</div><div style="font-size:14px;font-weight:700;color:#F8FAFC;margin-top:2px;"><span id="bp-sidebar-coin-amount">0</span> <span style="font-size:11px;color:#34D399;">BP</span></div></div><span style="font-size:11px;color:#94A3B8;"><div class="muted" style="font-size:12px;">1 BP Coin = $1 Value</div> = 1 BP</span></div>
+<div class="muted" style="font-size:12px;">1 BP Coin = $1 Value</div>
       </div>
     </aside>
 
@@ -2791,6 +2791,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           <span id="screenTitleBadge" class="badge"><span class="live-dot"></span>CHART &amp; TRADE</span>
         </div>
         <div class="topbar-right">
+          <span id="bp-top-coin-pill" style="display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:8px;background:#111827;border:1px solid rgba(148,163,184,0.22);color:#E2E8F0;font-size:12px;font-weight:600;letter-spacing:0.2px;white-space:nowrap;">BP Coin: <span id="bp-coin-amount" style="color:#34D399;font-weight:700;">0</span></span>
           <span id="topFeedBadge" class="badge">LIVE FEED</span>
           <button type="button" id="notifBadge" class="badge" style="cursor:pointer;color:#F8FAFC;background:#1E293B;" data-nav="tickets">1 Unread</button>
           <button type="button" class="act-btn primary" data-nav="trade">Trade Live</button>
@@ -7432,31 +7433,78 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
 <script>
 (function () {
-  function readBpBalance() {
-    try {
-      const candidates = [
-        window.__BP_STATE__?.user?.bpBalance,
-        window.__BP_STATE__?.user?.bp,
-        window.__BP_STATE__?.bpBalance,
-        window.__BP_STATE__?.wallet?.bp
-      ];
-      for (const val of candidates) {
-        if (typeof val === "number" && !Number.isNaN(val)) return val;
-        if (typeof val === "string" && val.trim() !== "" && !Number.isNaN(Number(val))) return Number(val);
-      }
-      const text = document.body ? document.body.innerText : "";
-      const match = text.match(/([0-9]+(?:\.[0-9]+)?)\s*BP/i);
-      return match ? match[1] : "0";
-    } catch (_) {
-      return "0";
+  function parseNum(v) {
+    if (typeof v === "number" && Number.isFinite(v)) return v;
+    if (typeof v === "string") {
+      const cleaned = v.replace(/[^0-9.-]/g, "");
+      if (cleaned !== "" && Number.isFinite(Number(cleaned))) return Number(cleaned);
     }
+    return null;
   }
-  function updateBpBadge() {
-    const el = document.getElementById("bp-header-coin-value");
-    if (el) el.textContent = String(readBpBalance());
+
+  function findBpInObject(obj, depth) {
+    if (!obj || typeof obj !== "object" || depth > 4) return null;
+    const keys = ["bpBalance", "bp_balance", "bpCoins", "bp_coins", "bp", "coins", "balance"];
+    for (const k of keys) {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) {
+        const n = parseNum(obj[k]);
+        if (n !== null) return n;
+      }
+    }
+    for (const k of Object.keys(obj)) {
+      if (/bp|coin|wallet/i.test(k) && typeof obj[k] === "object" && obj[k] !== null) {
+        const nested = findBpInObject(obj[k], depth + 1);
+        if (nested !== null) return nested;
+      }
+    }
+    return null;
   }
-  document.addEventListener("DOMContentLoaded", updateBpBadge);
-  setInterval(updateBpBadge, 800);
+
+  function getCurrentBp() {
+    const roots = [
+      window.__BP_STATE__,
+      window.BP_STATE__,
+      window.appState,
+      window.state
+    ];
+    for (const r of roots) {
+      const found = findBpInObject(r, 0);
+      if (found !== null) return found;
+    }
+
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i) || "";
+        if (/bp|bharatpips|state|user|wallet/i.test(key)) {
+          const raw = localStorage.getItem(key);
+          if (raw && (raw.startsWith("{") || raw.startsWith("["))) {
+            const parsed = JSON.parse(raw);
+            const found = findBpInObject(parsed, 0);
+            if (found !== null) return found;
+          }
+        }
+      }
+    } catch (_) {}
+
+    const bodyText = document.body ? document.body.innerText : "";
+    const match = bodyText.match(/(?:BPs*(?:Coin)?s?s*(?:Balance)?[:s-]*)?([0-9]+(?:\.[0-9]+)?)s*BP/i);
+    if (match) {
+      const n = parseNum(match[1]);
+      if (n !== null) return n;
+    }
+    return 0;
+  }
+
+  function syncBpUi() {
+    const val = String(getCurrentBp());
+    const topEl = document.getElementById("bp-coin-amount");
+    const sideEl = document.getElementById("bp-sidebar-coin-amount");
+    if (topEl && topEl.textContent !== val) topEl.textContent = val;
+    if (sideEl && sideEl.textContent !== val) sideEl.textContent = val;
+  }
+
+  document.addEventListener("DOMContentLoaded", syncBpUi);
+  setInterval(syncBpUi, 700);
 })();
 </script>
 </body>
