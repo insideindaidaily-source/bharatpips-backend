@@ -275,9 +275,62 @@ function mergePersistentUsers(incomingUsers: any[], fallbackUsers: any[]): any[]
   }
   return Array.from(map.values());
 }
+// BP_PG_STATE_SYNC
+let pgStateInitPromise: Promise<void> | null = null;
+function ensurePgStateTable(pool: any): Promise<void> {
+  if (!pool) return Promise.resolve();
+  if (!pgStateInitPromise) {
+    pgStateInitPromise = pool
+      .query(
+        "CREATE TABLE IF NOT EXISTS bharatpips_state (id TEXT PRIMARY KEY, payload JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())"
+      )
+      .then(() => undefined)
+      .catch(() => {
+        pgStateInitPromise = null;
+      });
+  }
+  return pgStateInitPromise ?? Promise.resolve();
+}
+function syncStateToPostgres(state: PersistedState): void {
+  try {
+    const pool: any = typeof getPostgresPool === "function" ? getPostgresPool() : null;
+    if (!pool) return;
+    const serialized = JSON.stringify(state);
+    void ensurePgStateTable(pool)
+      .then(() =>
+        pool.query(
+          "INSERT INTO bharatpips_state (id, payload, updated_at) VALUES ($1, $2::jsonb, NOW()) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()",
+          ["default", serialized]
+        )
+      )
+      .catch(() => {});
+  } catch (_e) {}
+}
+async function hydrateStateFromPostgres(): Promise<void> {
+  try {
+    const pool: any = typeof getPostgresPool === "function" ? getPostgresPool() : null;
+    if (!pool) return;
+    await ensurePgStateTable(pool);
+    const res = await pool.query("SELECT payload FROM bharatpips_state WHERE id = $1 LIMIT 1", ["default"]);
+    const dbPayload = res && Array.isArray(res.rows) && res.rows[0] ? res.rows[0].payload : null;
+    if (dbPayload && typeof dbPayload === "object") {
+      fs.mkdirSync(dataDir, { recursive: true });
+      fs.writeFileSync(storePath, JSON.stringify(dbPayload, null, 2), "utf8");
+    } else if (fs.existsSync(storePath)) {
+      const localRaw = JSON.parse(fs.readFileSync(storePath, "utf8"));
+      if (localRaw && typeof localRaw === "object") {
+        await pool.query(
+          "INSERT INTO bharatpips_state (id, payload, updated_at) VALUES ($1, $2::jsonb, NOW()) ON CONFLICT (id) DO NOTHING",
+          ["default", JSON.stringify(localRaw)]
+        );
+      }
+    }
+  } catch (_e) {}
+}
 function saveState(state: PersistedState): void {
   fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(storePath, JSON.stringify(state, null, 2), "utf8");
+  syncStateToPostgres(state);
 }
 
 function loadState(): PersistedState {
@@ -7382,6 +7435,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   res.end(html);
 });
 
+// BP_PG_BOOT_HYDRATE
+void hydrateStateFromPostgres();
 server.listen(port, host, () => {
   console.log(`BharatPips web app running on http://localhost:${port} (host=${host})`);
 });
