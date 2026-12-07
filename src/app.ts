@@ -863,6 +863,19 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             legalName: (kycObj as any).legalName || (kycObj as any).fullName || (body as any).fullName || ""
           });
           (usr as any).kycStatus = (usr as any).kycStatus || "SUBMITTED";
+// BP_PUSH_AND_SAVE_KYC_SUBMIT
+        try {
+          stAct.kycRequests = Array.isArray(stAct.kycRequests) ? stAct.kycRequests.filter((k: any) => k && k.bpId !== usr.bpId) : [];
+          stAct.kycRequests.unshift(Object.assign({}, kycObj, { kycStatus: "SUBMITTED" }));
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const diskKyc: any = loadState();
+            if (diskKyc && typeof diskKyc === "object") {
+              diskKyc.users = stAct.users;
+              diskKyc.kycRequests = stAct.kycRequests;
+              saveState(diskKyc);
+            }
+          }
+        } catch (_e) {}
         }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, user: usr, users: stAct.users, kycRequests: stAct.kycRequests }));
