@@ -1257,6 +1257,17 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           status: "pending"
         };
         stAny.topupRequests.unshift(reqObj);
+// BP_PERSIST_TOPUP_REQUEST_DISK
+        try {
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const stDisk: any = loadState();
+            if (stDisk && typeof stDisk === "object") {
+              stDisk.topupRequests = stAny.topupRequests;
+              stDisk.coupons = stAny.coupons;
+              saveState(stDisk);
+            }
+          }
+        } catch (_e) {}
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, topupRequest: reqObj, topupRequests: stAny.topupRequests, coupons: stAny.coupons }));
         return;
