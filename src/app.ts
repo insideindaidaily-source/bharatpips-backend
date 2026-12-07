@@ -7959,6 +7959,267 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpFullSaveablePlatformLoaded) return;
+  window.__bpFullSaveablePlatformLoaded = true;
+
+  const SNAPSHOT_KEY = "bharatpips_master_state_v1";
+  const DELETED_COMPS_KEY = "bharatpips_deleted_comp_ids_v1";
+  const COMP_VALIDITY_KEY = "bharatpips_comp_validity_v1";
+
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  function getDeletedCompIds() {
+    const arr = readJson(DELETED_COMPS_KEY, []);
+    return Array.isArray(arr) ? arr.map(String) : [];
+  }
+
+  function addDeletedCompId(id) {
+    const set = new Set(getDeletedCompIds());
+    set.add(String(id));
+    writeJson(DELETED_COMPS_KEY, Array.from(set));
+  }
+
+  function getValidityMap() {
+    const obj = readJson(COMP_VALIDITY_KEY, {});
+    return obj && typeof obj === "object" ? obj : {};
+  }
+
+  function setCompValidity(compId, hours) {
+    const map = getValidityMap();
+    const h = Math.max(1, Number(hours || 24));
+    map[String(compId)] = {
+      hours: h,
+      expiresAt: Date.now() + h * 60 * 60 * 1000
+    };
+    writeJson(COMP_VALIDITY_KEY, map);
+  }
+
+  function syncServerState(st) {
+    try {
+      if (!st || typeof st !== "object") return;
+      writeJson(SNAPSHOT_KEY, {
+        savedAt: Date.now(),
+        state: st,
+        deskChats: readJson("bharatpips_desk_chats_v2", {}),
+        deletedComps: getDeletedCompIds(),
+        compValidity: getValidityMap()
+      });
+      fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: st })
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
+  function hydrateSavedSnapshot() {
+    try {
+      const snap = readJson(SNAPSHOT_KEY, null);
+      if (!snap || !snap.state || typeof snap.state !== "object") return;
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && typeof st === "object") {
+        if (!Array.isArray(st.tickets) || st.tickets.length === 0) {
+          if (Array.isArray(snap.state.tickets) && snap.state.tickets.length) {
+            st.tickets = snap.state.tickets;
+          }
+        }
+        if (snap.state.kyc && (!st.kyc || !st.kyc.submitted)) {
+          st.kyc = snap.state.kyc;
+        }
+        if (typeof snap.state.bpBalance === "number" && (!st.bpBalance || st.bpBalance === 0)) {
+          st.bpBalance = snap.state.bpBalance;
+        }
+        if (Array.isArray(snap.state.competitions) && snap.state.competitions.length) {
+          const deleted = new Set(getDeletedCompIds());
+          const existingIds = new Set((st.competitions || []).map(function (c) { return String(c.id); }));
+          snap.state.competitions.forEach(function (c) {
+            if (c && !deleted.has(String(c.id)) && !existingIds.has(String(c.id))) {
+              st.competitions.push(c);
+            }
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function routeAccountOutcome() {
+    try {
+      const st = window.currentState || window.__BP_STATE__;
+      if (!st) return;
+      const status = String(
+        st.tradingAccount?.status ||
+          st.tradingAccount?.state ||
+          st.accountStatus ||
+          ""
+      ).toLowerCase();
+
+      if (status === "breached" || status === "breach") {
+        const breachNav = document.querySelector('[data-nav*="breach"], [id*="breach"]');
+        if (breachNav && breachNav.click) breachNav.click();
+      } else if (status === "passed" || status === "pass") {
+        const passNav = document.querySelector('[data-nav*="pass"], [id*="pass"]');
+        if (passNav && passNav.click) passNav.click();
+      }
+    } catch (_) {}
+  }
+
+  function formatRemaining(ms) {
+    if (ms <= 0) return "Expired";
+    const totalMins = Math.floor(ms / 60000);
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    if (hrs >= 24) {
+      const days = Math.floor(hrs / 24);
+      const remHrs = hrs % 24;
+      return days + "d " + remHrs + "h left";
+    }
+    return hrs + "h " + mins + "m left";
+  }
+
+  function enhanceCompetitionsAndAdmin() {
+    const deleted = new Set(getDeletedCompIds());
+    const validityMap = getValidityMap();
+    const st = window.currentState || window.__BP_STATE__;
+
+    // Filter out only competitions explicitly deleted by admin
+    if (st && Array.isArray(st.competitions)) {
+      const beforeLen = st.competitions.length;
+      st.competitions = st.competitions.filter(function (c) {
+        return c && !deleted.has(String(c.id));
+      });
+      if (st.competitions.length !== beforeLen) {
+        syncServerState(st);
+      }
+    }
+
+    // Add Validity Hours input + Delete persistence in admin competition tables
+    document.querySelectorAll("table").forEach(function (tbl) {
+      const headersText = (tbl.innerText || "").toLowerCase();
+      if (!headersText.includes("competition") && !headersText.includes("capital")) return;
+
+      tbl.querySelectorAll("tr").forEach(function (tr) {
+        const tds = tr.querySelectorAll("td");
+        if (!tds.length) return;
+        const rowId = (tds[0].textContent || "").trim() || ("comp_" + tr.rowIndex);
+        const lastTd = tds[tds.length - 1];
+
+        if (!lastTd.querySelector(".bp-validity-input")) {
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.min = "1";
+          inp.max = "720";
+          inp.placeholder = "Hrs";
+          inp.title = "Set competition validity in hours";
+          inp.className = "bp-validity-input";
+          inp.value = validityMap[rowId]?.hours ? String(validityMap[rowId].hours) : "72";
+          inp.style.cssText =
+            "width:56px;padding:3px 6px;margin-right:6px;border-radius:6px;border:1px solid rgba(148,163,184,0.3);background:#0F172A;color:#F8FAFC;font-size:11px;";
+
+          const setBtn = document.createElement("button");
+          setBtn.type = "button";
+          setBtn.textContent = "Set Validity";
+          setBtn.style.cssText =
+            "padding:3px 8px;margin-right:6px;border-radius:6px;border:1px solid rgba(56,189,248,0.4);background:rgba(14,165,233,0.16);color:#7DD3FC;font-size:11px;font-weight:600;cursor:pointer;";
+          setBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            setCompValidity(rowId, Number(inp.value || 72));
+            syncServerState(window.currentState || window.__BP_STATE__);
+            alert("Competition validity set for " + (Number(inp.value || 72)) + " hours.");
+          });
+
+          lastTd.insertBefore(inp, lastTd.firstChild);
+          lastTd.insertBefore(setBtn, inp.nextSibling);
+        }
+      });
+    });
+
+    // Show live validity / expiry badge on user competition cards
+    const compSection = document.getElementById("view-competitions") || document.body;
+    const validEntries = Object.entries(validityMap);
+    if (validEntries.length && compSection) {
+      validEntries.forEach(function (pair) {
+        const cid = pair[0];
+        const info = pair[1];
+        if (!info || !info.expiresAt) return;
+        const badgeId = "bp-comp-expiry-" + cid;
+        let badge = document.getElementById(badgeId);
+        if (!badge) {
+          const target = compSection.querySelector(".card .card-head") || compSection.querySelector(".card-head");
+          if (target) {
+            badge = document.createElement("span");
+            badge.id = badgeId;
+            badge.className = "badge";
+            badge.style.cssText =
+              "background:#111827;color:#34D399;border:1px solid rgba(52,211,153,0.35);font-size:11px;font-weight:600;";
+            target.appendChild(badge);
+          }
+        }
+        if (badge) {
+          const remMs = Number(info.expiresAt) - Date.now();
+          badge.textContent = "Validity: " + formatRemaining(remMs);
+          if (remMs <= 0) {
+            badge.style.color = "#FCA5A5";
+            badge.style.borderColor = "rgba(248,113,113,0.4)";
+          }
+        }
+      });
+    }
+  }
+
+  // Track explicit admin delete clicks so deleted competitions stay deleted until admin re-adds
+  document.addEventListener("click", function (e) {
+    const target = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!target) return;
+    const label = (target.textContent || "").trim().toLowerCase();
+    const act = (target.getAttribute("data-act") || "").toLowerCase();
+    const id = target.getAttribute("data-id") || "";
+    if (act.includes("delete") || label === "delete" || label === "remove") {
+      if (id) addDeletedCompId(id);
+      setTimeout(function () {
+        syncServerState(window.currentState || window.__BP_STATE__);
+      }, 150);
+    }
+  });
+
+  // Periodic state snapshot save so nothing is lost on refresh/relogin
+  setInterval(function () {
+    const st = window.currentState || window.__BP_STATE__;
+    if (st) {
+      writeJson(SNAPSHOT_KEY, {
+        savedAt: Date.now(),
+        state: st,
+        deskChats: readJson("bharatpips_desk_chats_v2", {}),
+        deletedComps: getDeletedCompIds(),
+        compValidity: getValidityMap()
+      });
+    }
+    enhanceCompetitionsAndAdmin();
+  }, 1500);
+
+  document.addEventListener("DOMContentLoaded", function () {
+    hydrateSavedSnapshot();
+    routeAccountOutcome();
+    enhanceCompetitionsAndAdmin();
+  });
+})();
+</script>
+
 </body>
 </html>`;
 
