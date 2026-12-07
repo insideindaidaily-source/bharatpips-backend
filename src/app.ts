@@ -1109,7 +1109,30 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           stAny.tradingAccount.equity = eq;
           stAny.tradingAccount.state = stStr;
         }
+// BP_SYNC_COMP_PROGRESS_DISK
+        try {
+          if (Array.isArray(usr.joinedCompetitions)) {
+            for (const jc of usr.joinedCompetitions) {
+              if (jc && String(jc.competitionId || "") === compId) {
+                jc.equity = eq;
+                jc.balance = eq;
+                jc.state = stStr;
+              }
+            }
+          }
+        } catch (_e) {}
         refreshCompetitionLeaderboard(compId, usr.name, usr.bpId, startCap, eq, stStr);
+        try {
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const stDisk: any = loadState();
+            if (stDisk && typeof stDisk === "object") {
+              stDisk.users = stAny.users;
+              stDisk.tradingAccount = stAny.tradingAccount;
+              stDisk.competitionLeaderboards = stAny.competitionLeaderboards;
+              saveState(stDisk);
+            }
+          }
+        } catch (_e) {}
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, competitionLeaderboards: stAny.competitionLeaderboards }));
         return;
