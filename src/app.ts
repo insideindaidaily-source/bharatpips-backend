@@ -7646,6 +7646,321 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  const MAX_24H = 5;
+  const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
+  const CHAT_STORE_KEY = "bharatpips_ticket_chats_v1";
+
+  function readChats() {
+    try {
+      const raw = localStorage.getItem(CHAT_STORE_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === "object" ? obj : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeChats(obj) {
+    try {
+      localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(obj));
+      if (window.__BP_STATE__ && typeof window.__BP_STATE__ === "object") {
+        window.__BP_STATE__.ticketChats = obj;
+      }
+      if (typeof window.persistState === "function") {
+        window.persistState();
+      }
+    } catch (_) {}
+  }
+
+  function currentActorId() {
+    return (
+      window.__BP_STATE__?.user?.id ||
+      window.__BP_STATE__?.user?.email ||
+      document.body?.innerText?.match(/ID:\s*([A-Za-z0-9_-]+)/)?.[1] ||
+      "BP001"
+    );
+  }
+
+  function count24hUserMsgs(uid) {
+    const store = readChats();
+    const cutoff = Date.now() - WINDOW_24H_MS;
+    let count = 0;
+    Object.keys(store).forEach(function (tid) {
+      const msgs = Array.isArray(store[tid]) ? store[tid] : [];
+      msgs.forEach(function (m) {
+        if (m.from === "user" && String(m.userId || uid) === String(uid) && Number(m.ts || 0) >= cutoff) {
+          count += 1;
+        }
+      });
+    });
+    return count;
+  }
+
+  function ensureModal() {
+    let modal = document.getElementById("bp-ticket-chat-modal");
+    if (modal) return modal;
+
+    modal = document.createElement("div");
+    modal.id = "bp-ticket-chat-modal";
+    modal.style.cssText =
+      "position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.78);padding:16px;";
+
+    modal.innerHTML = [
+      '<div style="width:100%;max-width:560px;background:#0F172A;border:1px solid rgba(148,163,184,0.24);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);color:#F8FAFC;">',
+      '  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid rgba(148,163,184,0.16);background:#111827;">',
+      '    <div>',
+      '      <div id="bp-tkt-modal-title" style="font-size:15px;font-weight:700;">Ticket Chat</div>',
+      '      <div id="bp-tkt-modal-meta" style="font-size:12px;color:#94A3B8;margin-top:2px;"></div>',
+      '    </div>',
+      '    <button type="button" id="bp-tkt-modal-close" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.25);background:#1E293B;color:#F8FAFC;cursor:pointer;font-size:12px;">Close</button>',
+      '  </div>',
+      '  <div id="bp-tkt-chat-thread" style="max-height:320px;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;background:#0B1120;"></div>',
+      '  <div style="padding:12px 16px;border-top:1px solid rgba(148,163,184,0.16);background:#111827;display:flex;gap:8px;align-items:center;">',
+      '    <input id="bp-tkt-reply-input" type="text" placeholder="Write response..." style="flex:1;padding:9px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.25);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+      '    <button type="button" id="bp-tkt-reply-send" style="padding:9px 14px;border-radius:8px;border:none;background:#10B981;color:#052E16;font-weight:700;cursor:pointer;font-size:13px;">Send</button>',
+      '  </div>',
+      '</div>'
+    ].join("");
+
+    document.body.appendChild(modal);
+
+    document.getElementById("bp-tkt-modal-close").addEventListener("click", function () {
+      modal.style.display = "none";
+      modal.dataset.ticketId = "";
+    });
+
+    modal.addEventListener("click", function (e) {
+      if (e.target === modal) {
+        modal.style.display = "none";
+        modal.dataset.ticketId = "";
+      }
+    });
+
+    function sendReply() {
+      const tid = modal.dataset.ticketId;
+      const role = modal.dataset.role || "admin";
+      const input = document.getElementById("bp-tkt-reply-input");
+      const text = (input.value || "").trim();
+      if (!tid || !text) return;
+
+      if (role === "user") {
+        const uid = currentActorId();
+        const used = count24hUserMsgs(uid);
+        if (used >= MAX_24H) {
+          alert("24 hours limit reached: maximum 5 messages allowed per 24 hours.");
+          return;
+        }
+      }
+
+      const store = readChats();
+      store[tid] = Array.isArray(store[tid]) ? store[tid] : [];
+      store[tid].push({
+        from: role,
+        userId: role === "admin" ? "ADMIN" : currentActorId(),
+        text: text,
+        ts: Date.now(),
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      writeChats(store);
+      input.value = "";
+      renderThread(tid);
+      enhanceTicketRows();
+    }
+
+    document.getElementById("bp-tkt-reply-send").addEventListener("click", sendReply);
+    document.getElementById("bp-tkt-reply-input").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sendReply();
+      }
+    });
+
+    return modal;
+  }
+
+  function renderThread(tid) {
+    const threadEl = document.getElementById("bp-tkt-chat-thread");
+    if (!threadEl) return;
+    const store = readChats();
+    const msgs = Array.isArray(store[tid]) ? store[tid] : [];
+    threadEl.innerHTML = "";
+
+    if (!msgs.length) {
+      const empty = document.createElement("div");
+      empty.style.cssText = "color:#94A3B8;font-size:13px;text-align:center;padding:20px 8px;";
+      empty.textContent = "No messages yet. Start the conversation below.";
+      threadEl.appendChild(empty);
+      return;
+    }
+
+    msgs.forEach(function (m) {
+      const isAdmin = m.from === "admin";
+      const bubble = document.createElement("div");
+      bubble.style.cssText =
+        "max-width:82%;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45;" +
+        (isAdmin
+          ? "align-self:flex-end;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.38);color:#ECFDF5;"
+          : "align-self:flex-start;background:#1E293B;border:1px solid rgba(148,163,184,0.22);color:#F8FAFC;");
+
+      const head = document.createElement("div");
+      head.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:4px;font-weight:600;";
+      head.textContent = (isAdmin ? "Admin" : "User (" + (m.userId || "BP001") + ")") + " ? " + (m.time || "");
+
+      const body = document.createElement("div");
+      body.textContent = m.text || "";
+
+      bubble.appendChild(head);
+      bubble.appendChild(body);
+      threadEl.appendChild(bubble);
+    });
+
+    threadEl.scrollTop = threadEl.scrollHeight;
+  }
+
+  window.bpOpenTicketChatModal = function (tid, subject, status, role) {
+    const modal = ensureModal();
+    modal.dataset.ticketId = String(tid);
+    modal.dataset.role = role === "user" ? "user" : "admin";
+    document.getElementById("bp-tkt-modal-title").textContent = "Ticket #" + tid + " ? " + (subject || "Support");
+    const uid = currentActorId();
+    const used = count24hUserMsgs(uid);
+    document.getElementById("bp-tkt-modal-meta").textContent =
+      "Status: " + (status || "open") + " ? 24h User Messages: " + used + "/" + MAX_24H;
+    renderThread(String(tid));
+    modal.style.display = "flex";
+  };
+
+  function enhanceTicketRows() {
+    // 1. Admin Ticket Queue (#adminTicketRows): add Open button + seed initial message from subject if empty
+    const adminBody = document.getElementById("adminTicketRows");
+    if (adminBody) {
+      const store = readChats();
+      adminBody.querySelectorAll("tr").forEach(function (tr) {
+        const cells = tr.querySelectorAll("td");
+        if (cells.length < 4) return;
+        const tid = (cells[0].textContent || "").trim();
+        const subj = (cells[1].textContent || "").trim();
+        const status = (cells[2].textContent || "").trim();
+        if (!tid || tid === "No support tickets") return;
+
+        if (!Array.isArray(store[tid]) || store[tid].length === 0) {
+          store[tid] = [
+            {
+              from: "user",
+              userId: currentActorId(),
+              text: subj || "Ticket raised",
+              ts: Date.now(),
+              time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            }
+          ];
+          writeChats(store);
+        }
+
+        const actCell = cells[3];
+        if (!actCell.querySelector(".bp-open-tkt-btn")) {
+          const openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.className = "bp-open-tkt-btn";
+          openBtn.textContent = "Open";
+          openBtn.style.cssText =
+            "margin-right:6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.16);color:#7DD3FC;font-size:12px;font-weight:600;cursor:pointer;";
+          openBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            window.bpOpenTicketChatModal(tid, subj, status, "admin");
+          });
+          if (actCell.textContent.trim() === "-") actCell.textContent = "";
+          actCell.insertBefore(openBtn, actCell.firstChild);
+        }
+      });
+    }
+
+    // 2. User Ticket Rows (#ticketRows): show 24h counter badge & allow opening chat
+    const userBody = document.getElementById("ticketRows");
+    const uid = currentActorId();
+    const used = count24hUserMsgs(uid);
+    const remaining = Math.max(0, MAX_24H - used);
+
+    const viewTickets = document.getElementById("view-tickets");
+    if (viewTickets && !document.getElementById("bp-24h-limit-banner")) {
+      const banner = document.createElement("div");
+      banner.id = "bp-24h-limit-banner";
+      banner.style.cssText =
+        "margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(30,41,59,0.85);border:1px solid rgba(148,163,184,0.2);font-size:12px;color:#E2E8F0;";
+      const cardHead = viewTickets.querySelector(".card");
+      if (cardHead) cardHead.insertBefore(banner, cardHead.firstChild);
+    }
+    const bannerEl = document.getElementById("bp-24h-limit-banner");
+    if (bannerEl) {
+      bannerEl.textContent =
+        "24-Hour Anti-Spam Limit: " + used + "/" + MAX_24H + " messages sent (" + remaining + " remaining in last 24h)";
+    }
+
+    if (userBody) {
+      userBody.querySelectorAll("tr").forEach(function (tr) {
+        const cells = tr.querySelectorAll("td");
+        if (cells.length < 2) return;
+        const tid = (cells[0].textContent || "").trim();
+        const subj = (cells[1].textContent || "").trim();
+        const status = cells[2] ? (cells[2].textContent || "").trim() : "open";
+        if (!tid || tid === "No support tickets yet") return;
+        tr.style.cursor = "pointer";
+        tr.title = "Click to open ticket chat";
+        if (!tr.dataset.bpChatBound) {
+          tr.dataset.bpChatBound = "1";
+          tr.addEventListener("click", function () {
+            window.bpOpenTicketChatModal(tid, subj, status, "user");
+          });
+        }
+      });
+    }
+  }
+
+  // Enforce 24h max 5 user messages on ticket creation
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-act="create_ticket"]') : null;
+      if (!btn) return;
+      const uid = currentActorId();
+      const used = count24hUserMsgs(uid);
+      if (used >= MAX_24H) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert("24 hours limit reached: maximum 5 messages allowed per 24 hours.");
+        return;
+      }
+      setTimeout(function () {
+        const subjInput = document.getElementById("tktSubj");
+        const msgInput = document.getElementById("tktMsg");
+        const subj = ((subjInput && subjInput.value) || "").trim();
+        const msg = ((msgInput && msgInput.value) || subj || "").trim();
+        const firstRowTid = document.querySelector("#ticketRows tr td")?.textContent?.trim();
+        if (firstRowTid && firstRowTid !== "No support tickets yet") {
+          const store = readChats();
+          store[firstRowTid] = Array.isArray(store[firstRowTid]) ? store[firstRowTid] : [];
+          store[firstRowTid].push({
+            from: "user",
+            userId: uid,
+            text: msg || subj || "New support ticket",
+            ts: Date.now(),
+            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          });
+          writeChats(store);
+        }
+        enhanceTicketRows();
+      }, 120);
+    },
+    true
+  );
+
+  document.addEventListener("DOMContentLoaded", enhanceTicketRows);
+  setInterval(enhanceTicketRows, 800);
+})();
+</script>
+
 </body>
 </html>`;
 
