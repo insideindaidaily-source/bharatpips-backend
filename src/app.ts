@@ -4502,6 +4502,21 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
       function render(s) {
         if (s) currentState = Object.assign({}, currentState, s);
+// BP_PRESERVE_COMPETITIONS_ON_RENDER
+        try {
+          var prevComps = Array.isArray(currentState.competitions) ? currentState.competitions : [];
+          if (!Array.isArray(currentState.competitions) || currentState.competitions.length === 0) {
+            var cached = JSON.parse(localStorage.getItem("bp_competitions_cache_v1") || "[]");
+            if (Array.isArray(cached) && cached.length > 0) {
+              currentState.competitions = cached;
+            } else if (prevComps.length > 0) {
+              currentState.competitions = prevComps;
+            }
+          }
+          if (!currentState.competition && Array.isArray(currentState.competitions) && currentState.competitions.length > 0) {
+            currentState.competition = currentState.competitions.find(function (c) { return Boolean(c && (c.published || c.isPublished)); }) || currentState.competitions[0] || null;
+          }
+        } catch (_e) {}
         syncEntryAuthModal();
         recalculateAllTrades();
         renderMarketStrips();
