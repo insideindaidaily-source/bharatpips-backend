@@ -7884,20 +7884,26 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     const remaining = Math.max(0, MAX_24H - used);
 
     const viewTickets = document.getElementById("view-tickets");
-    if (viewTickets && !document.getElementById("bp-24h-limit-banner")) {
-      const banner = document.createElement("div");
-      banner.id = "bp-24h-limit-banner";
-      banner.style.cssText =
-        "margin-bottom:10px;padding:8px 12px;border-radius:8px;background:rgba(30,41,59,0.85);border:1px solid rgba(148,163,184,0.2);font-size:12px;color:#E2E8F0;";
-      const cardHead = viewTickets.querySelector(".card");
-      if (cardHead) cardHead.insertBefore(banner, cardHead.firstChild);
-    }
-    const bannerEl = document.getElementById("bp-24h-limit-banner");
-    if (bannerEl) {
-      bannerEl.textContent =
-        "24-Hour Anti-Spam Limit: " + used + "/" + MAX_24H + " messages sent (" + remaining + " remaining in last 24h)";
+    if (viewTickets) {
+      const cardHead = viewTickets.querySelector(".card-head");
+      let quotaPill = document.getElementById("bp-24h-quota-pill");
+      if (cardHead && !quotaPill) {
+        quotaPill = document.createElement("span");
+        quotaPill.id = "bp-24h-quota-pill";
+        quotaPill.className = "badge";
+        quotaPill.style.cssText =
+          "background:#111827;color:#CBD5E1;border:1px solid rgba(148,163,184,0.22);font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;";
+        cardHead.appendChild(quotaPill);
+      }
+      if (quotaPill) {
+        quotaPill.textContent = "24h Quota: " + used + "/" + MAX_24H;
+      }
     }
 
+
+    const viewTickets = document.getElementById("view-tickets");
+    if (viewTickets && !document.getElementById("bp-24h-limit-banner")) {
+      
     if (userBody) {
       userBody.querySelectorAll("tr").forEach(function (tr) {
         const cells = tr.querySelectorAll("td");
