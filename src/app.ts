@@ -296,13 +296,13 @@ function loadState(): PersistedState {
       notifications: Array.isArray(raw.notifications) ? raw.notifications : base.notifications,
       fraudFlags: Array.isArray(raw.fraudFlags) ? raw.fraudFlags : [],
 // BP_PRESERVE_PERSISTED_ARRAYS
+// BP_WIRE_MERGE_PERSISTENT_USERS
       compEntries: Array.isArray((raw as any).compEntries) ? (raw as any).compEntries : base.compEntries,
       ledger: Array.isArray(raw.ledger) ? raw.ledger : base.ledger,
     };
   } catch {
-    const initial = createInitialState();
-    saveState(initial);
-    return initial;
+// BP_SAFE_LOAD_CATCH_AND_MERGE
+    return createInitialState();
   }
 }
 
