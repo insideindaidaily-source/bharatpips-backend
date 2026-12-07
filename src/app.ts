@@ -798,7 +798,49 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
       stAny.competition = null;
     }
 
-    function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
+    
+// --- Shared Support Tickets + Admin Open/Reply + 24h (Max 5 User Messages) Guard ---
+const BP_TICKET_24H_MAX_MESSAGES = 5;
+const BP_TICKET_24H_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+function bpEnsureTicketStore(st: any) {
+  if (!st || typeof st !== "object") return [];
+  if (!Array.isArray(st.supportTickets)) st.supportTickets = [];
+  return st.supportTickets;
+}
+
+function bpCountUserMessagesLast24h(tickets: any[], userKey: string, nowMs = Date.now()) {
+  const normUser = String(userKey || "guest").trim().toLowerCase() || "guest";
+  const cutoff = nowMs - BP_TICKET_24H_WINDOW_MS;
+  let count = 0;
+  for (const t of tickets) {
+    const tOwner = String(t?.userEmail || t?.userId || t?.email || "guest").trim().toLowerCase() || "guest";
+    const msgs = Array.isArray(t?.messages) ? t.messages : [];
+    for (const m of msgs) {
+      const sender = String(m?.sender || m?.role || "").toLowerCase();
+      const isUserMsg = sender === "user" || (!sender && tOwner === normUser);
+      const mOwner = String(m?.userEmail || m?.userId || tOwner).trim().toLowerCase() || "guest";
+      const ts = new Date(m?.createdAt || m?.timestamp || t?.createdAt || 0).getTime();
+      if (isUserMsg && mOwner === normUser && ts >= cutoff) {
+        count += 1;
+      }
+    }
+  }
+  return count;
+}
+
+function bpCheck24hLimit(tickets: any[], userKey: string, nowMs = Date.now()) {
+  const used = bpCountUserMessagesLast24h(tickets, userKey, nowMs);
+  return {
+    allowed: used < BP_TICKET_24H_MAX_MESSAGES,
+    used,
+    remaining: Math.max(0, BP_TICKET_24H_MAX_MESSAGES - used),
+    limit: BP_TICKET_24H_MAX_MESSAGES,
+    windowHours: 24
+  };
+}
+
+function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       const em = String(emailRaw || "").trim().toLowerCase() || "bharatpipsofficial@gmail.com";
       let u = stAny.users.find((x: any) => String(x.email || "").toLowerCase() === em);
       const nowIso = new Date().toISOString();
@@ -7476,6 +7518,134 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   setInterval(refreshBpPill, 800);
 })();
 </script>
+
+<script>
+(function () {
+  const MAX_24H = 5;
+  const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
+  const STORAGE_KEY = "bharatpips_shared_tickets_v1";
+
+  function loadTickets() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveTickets(list) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      if (window.__BP_STATE__ && typeof window.__BP_STATE__ === "object") {
+        window.__BP_STATE__.supportTickets = list;
+      }
+      if (typeof window.persistState === "function") {
+        window.persistState();
+      }
+    } catch (_) {}
+  }
+
+  function currentUserId() {
+    return (
+      window.__BP_STATE__?.user?.id ||
+      window.__BP_STATE__?.user?.email ||
+      document.body?.innerText?.match(/ID:s*([A-Za-z0-9_-]+)/)?.[1] ||
+      "BP001"
+    );
+  }
+
+  function user24hCount(list, uid) {
+    const cutoff = Date.now() - WINDOW_24H_MS;
+    let total = 0;
+    for (const t of list) {
+      for (const m of (t.messages || [])) {
+        if (m.from === "user" && String(m.userId || t.userId || "BP001") === String(uid) && Number(m.ts || 0) >= cutoff) {
+          total += 1;
+        }
+      }
+    }
+    return total;
+  }
+
+  window.BP_TICKET_HUB = {
+    getAll: loadTickets,
+    get24hStats: function (uid) {
+      const id = uid || currentUserId();
+      const used = user24hCount(loadTickets(), id);
+      return { used, remaining: Math.max(0, MAX_24H - used), limit: MAX_24H };
+    },
+    createTicket: function (subject, message) {
+      const uid = currentUserId();
+      const list = loadTickets();
+      const used = user24hCount(list, uid);
+      if (used >= MAX_24H) {
+        return { ok: false, error: "24 hours limit reached: maximum 5 messages allowed per 24 hours." };
+      }
+      const now = Date.now();
+      const ticket = {
+        id: "TKT-" + String(now).slice(-6),
+        userId: uid,
+        subject: String(subject || "Support Request").trim(),
+        status: "Open",
+        createdAt: new Date(now).toISOString(),
+        updatedAt: new Date(now).toISOString(),
+        messages: [
+          {
+            id: "MSG-" + now,
+            from: "user",
+            userId: uid,
+            text: String(message || "").trim(),
+            ts: now,
+            timeLabel: new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          }
+        ]
+      };
+      list.unshift(ticket);
+      saveTickets(list);
+      return { ok: true, ticket };
+    },
+    replyTicket: function (ticketId, text, senderRole) {
+      const role = senderRole === "admin" ? "admin" : "user";
+      const uid = currentUserId();
+      const list = loadTickets();
+      if (role === "user") {
+        const used = user24hCount(list, uid);
+        if (used >= MAX_24H) {
+          return { ok: false, error: "24 hours limit reached: maximum 5 messages allowed per 24 hours." };
+        }
+      }
+      const t = list.find(function (item) { return String(item.id) === String(ticketId); });
+      if (!t) return { ok: false, error: "Ticket not found." };
+      const now = Date.now();
+      t.messages = t.messages || [];
+      t.messages.push({
+        id: "MSG-" + now + "-" + Math.random().toString(36).slice(2, 6),
+        from: role,
+        userId: role === "admin" ? "ADMIN" : uid,
+        text: String(text || "").trim(),
+        ts: now,
+        timeLabel: new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      t.updatedAt = new Date(now).toISOString();
+      if (role === "admin" && t.status === "Open") t.status = "Answered";
+      saveTickets(list);
+      return { ok: true, ticket: t };
+    },
+    setStatus: function (ticketId, status) {
+      const list = loadTickets();
+      const t = list.find(function (item) { return String(item.id) === String(ticketId); });
+      if (!t) return { ok: false, error: "Ticket not found." };
+      t.status = status || "Open";
+      t.updatedAt = new Date().toISOString();
+      saveTickets(list);
+      return { ok: true, ticket: t };
+    }
+  };
+})();
+</script>
+
 </body>
 </html>`;
 
