@@ -1385,6 +1385,19 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
             }
           }
           stAny.audits.unshift({ action: "payout_" + decision, reason: pReq.id + " (" + pReq.bpId + ") -> " + decision.toUpperCase() });
+// BP_PERSIST_DECIDE_PAYOUT_DISK
+          try {
+            if (typeof loadState === "function" && typeof saveState === "function") {
+              const stDisk: any = loadState();
+              if (stDisk && typeof stDisk === "object") {
+                stDisk.payoutRequests = stAny.payoutRequests;
+                stDisk.users = stAny.users;
+                stDisk.wallet = stAny.wallet;
+                stDisk.audits = stAny.audits;
+                saveState(stDisk);
+              }
+            }
+          } catch (_e) {}
         }
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, payoutRequests: stAny.payoutRequests, users: stAny.users, wallet: stAny.wallet, audits: stAny.audits }));
