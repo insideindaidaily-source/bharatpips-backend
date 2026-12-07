@@ -1088,7 +1088,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         const comp = (Array.isArray(stAny.competitions) ? stAny.competitions : []).find((c: any) => c && String(c.id) === compId && Boolean(c.published || c.isPublished));
         if (!comp) {
           res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Competition is not published." }));
+          res.end(JSON.stringify({ ok: false, error: "Competition active ? joining enabled" }));
           return;
         }
         const usr = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
@@ -2761,6 +2761,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         <div class="side-menu-label">Menu</div>
         <nav class="side-nav">
           <button type="button" id="nav-trade" class="side-item active" data-nav="trade">Chart &amp; Trade</button>
+<span id="bp-header-coin-badge" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:700;font-size:13px;white-space:nowrap;">BP: <strong id="bp-header-coin-value">0</strong></span>
           <button type="button" id="nav-dashboard" class="side-item" data-nav="dashboard">Dashboard</button>
           <button type="button" id="nav-overview" class="side-item" data-nav="overview">Overview</button>
           <button type="button" id="nav-competitions" class="side-item" data-nav="competitions">Competitions</button>
@@ -7426,6 +7427,36 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   } else {
     setTimeout(tick, 200);
   }
+})();
+</script>
+
+<script>
+(function () {
+  function readBpBalance() {
+    try {
+      const candidates = [
+        window.__BP_STATE__?.user?.bpBalance,
+        window.__BP_STATE__?.user?.bp,
+        window.__BP_STATE__?.bpBalance,
+        window.__BP_STATE__?.wallet?.bp
+      ];
+      for (const val of candidates) {
+        if (typeof val === "number" && !Number.isNaN(val)) return val;
+        if (typeof val === "string" && val.trim() !== "" && !Number.isNaN(Number(val))) return Number(val);
+      }
+      const text = document.body ? document.body.innerText : "";
+      const match = text.match(/([0-9]+(?:\.[0-9]+)?)\s*BP/i);
+      return match ? match[1] : "0";
+    } catch (_) {
+      return "0";
+    }
+  }
+  function updateBpBadge() {
+    const el = document.getElementById("bp-header-coin-value");
+    if (el) el.textContent = String(readBpBalance());
+  }
+  document.addEventListener("DOMContentLoaded", updateBpBadge);
+  setInterval(updateBpBadge, 800);
 })();
 </script>
 </body>
