@@ -7525,16 +7525,19 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
 
 
+
+
+
 <script>
 (function () {
-  if (window.__bpPolishedHelpdeskAndNotifLoaded) return;
-  window.__bpPolishedHelpdeskAndNotifLoaded = true;
+  if (window.__bpWhatsappStyleDeskLoaded) return;
+  window.__bpWhatsappStyleDeskLoaded = true;
 
   const MAX_24H = 5;
   const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
   const CHAT_KEY = "bharatpips_desk_chats_v2";
   let activeTicketId = "";
-  let activeRole = "admin";
+  let viewerSide = "user"; // "user" or "admin"
 
   function getChats() {
     try {
@@ -7587,24 +7590,22 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     return count;
   }
 
-  function pushNotificationToState(title, bodyText) {
+  function pushNotif(title, msgText) {
     try {
       const st = window.currentState || window.__BP_STATE__;
       if (!st) return;
       st.notifications = Array.isArray(st.notifications) ? st.notifications : [];
       st.notifications.unshift({
         id: "notif_" + Date.now(),
-        title: title || "Support Update",
-        body: bodyText || "You have a new update on your support ticket.",
+        title: title,
+        body: msgText,
         read: false
       });
-      if (typeof window.render === "function") {
-        window.render(st);
-      }
+      if (typeof window.render === "function") window.render(st);
     } catch (_) {}
   }
 
-  function syncUnreadBadge() {
+  function syncUnread() {
     try {
       const st = window.currentState || window.__BP_STATE__;
       const badge = document.getElementById("notifBadge");
@@ -7614,11 +7615,10 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     } catch (_) {}
   }
 
-  function ensureHelpdeskCard() {
+  function ensureDeskUI() {
     const viewTickets = document.getElementById("view-tickets");
     if (!viewTickets) return null;
 
-    // Clean header quota pill next to DESK
     const cardHead = viewTickets.querySelector(".card-head");
     if (cardHead && !document.getElementById("bp-24h-quota-pill")) {
       const pill = document.createElement("span");
@@ -7629,62 +7629,75 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       cardHead.appendChild(pill);
     }
 
-    // Proper Helpdesk Conversation Box inside #view-tickets
-    let deskBox = document.getElementById("bp-helpdesk-conversation-card");
-    if (!deskBox) {
-      deskBox = document.createElement("div");
-      deskBox.id = "bp-helpdesk-conversation-card";
-      deskBox.className = "card";
-      deskBox.style.cssText = "display:flex;flex-direction:column;gap:12px;";
-      deskBox.innerHTML = [
-        '<div class="card-head" style="margin-bottom:0;">',
+    let card = document.getElementById("bp-helpdesk-conversation-card");
+    if (!card) {
+      card = document.createElement("div");
+      card.id = "bp-helpdesk-conversation-card";
+      card.className = "card";
+      card.style.cssText = "display:flex;flex-direction:column;gap:12px;";
+      card.innerHTML = [
+        '<div class="card-head" style="margin-bottom:0;gap:10px;flex-wrap:wrap;">',
         '  <div>',
-        '    <h2 class="card-title" id="bp-desk-active-title" style="margin:0;">Ticket Conversation</h2>',
-        '    <div id="bp-desk-active-sub" style="font-size:12px;color:#94A3B8;margin-top:3px;">Select or open a ticket to view messages and reply</div>',
+        '    <h2 class="card-title" id="bp-desk-active-title" style="margin:0;">Ticket Chat</h2>',
+        '    <div id="bp-desk-active-sub" style="font-size:12px;color:#94A3B8;margin-top:3px;">Sender on right ? Receiver on left</div>',
         '  </div>',
-        '  <span id="bp-desk-role-badge" class="badge">DESK CHAT</span>',
+        '  <div style="display:flex;gap:6px;align-items:center;">',
+        '    <button type="button" id="bp-mode-user-btn" class="badge" style="cursor:pointer;border:1px solid rgba(148,163,184,0.28);background:#1E293B;color:#F8FAFC;">User Side</button>',
+        '    <button type="button" id="bp-mode-admin-btn" class="badge" style="cursor:pointer;border:1px solid rgba(16,185,129,0.4);background:#064E3B;color:#A7F3D0;">Admin Reply Mode</button>',
+        '  </div>',
         '</div>',
-        '<div id="bp-desk-messages" style="min-height:190px;max-height:280px;overflow-y:auto;padding:12px;border-radius:10px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);display:flex;flex-direction:column;gap:8px;"></div>',
+        '<div id="bp-desk-messages" style="min-height:200px;max-height:290px;overflow-y:auto;padding:12px;border-radius:10px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);display:flex;flex-direction:column;gap:8px;"></div>',
         '<div style="display:flex;gap:8px;align-items:center;">',
-        '  <input id="bp-desk-input" type="text" placeholder="Type message / reply..." style="flex:1;padding:9px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '  <input id="bp-desk-input" type="text" placeholder="Write message as active side..." style="flex:1;padding:9px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
         '  <button type="button" id="bp-desk-send-btn" class="act-btn primary">Send</button>',
         '</div>'
       ].join("");
 
-      viewTickets.appendChild(deskBox);
+      viewTickets.appendChild(card);
 
-      document.getElementById("bp-desk-send-btn").addEventListener("click", handleSendDeskMessage);
+      document.getElementById("bp-mode-user-btn").addEventListener("click", function () {
+        viewerSide = "user";
+        renderThread();
+      });
+      document.getElementById("bp-mode-admin-btn").addEventListener("click", function () {
+        viewerSide = "admin";
+        renderThread();
+      });
+      document.getElementById("bp-desk-send-btn").addEventListener("click", sendMsg);
       document.getElementById("bp-desk-input").addEventListener("keydown", function (e) {
         if (e.key === "Enter") {
           e.preventDefault();
-          handleSendDeskMessage();
+          sendMsg();
         }
       });
     }
 
-    return deskBox;
+    return card;
   }
 
-  function renderDeskMessages() {
-    ensureHelpdeskCard();
+  function renderThread() {
+    ensureDeskUI();
     const box = document.getElementById("bp-desk-messages");
     const titleEl = document.getElementById("bp-desk-active-title");
     const subEl = document.getElementById("bp-desk-active-sub");
-    const roleBadge = document.getElementById("bp-desk-role-badge");
+    const userBtn = document.getElementById("bp-mode-user-btn");
+    const adminBtn = document.getElementById("bp-mode-admin-btn");
     if (!box) return;
 
     const uid = currentUserId();
     const used = getUser24hCount(uid);
     const pill = document.getElementById("bp-24h-quota-pill");
-    if (pill) {
-      pill.textContent = "24h Quota: " + used + "/" + MAX_24H;
+    if (pill) pill.textContent = "24h Quota: " + used + "/" + MAX_24H;
+
+    if (userBtn && adminBtn) {
+      userBtn.style.outline = viewerSide === "user" ? "2px solid #38BDF8" : "none";
+      adminBtn.style.outline = viewerSide === "admin" ? "2px solid #34D399" : "none";
     }
 
     if (!activeTicketId) {
-      if (titleEl) titleEl.textContent = "Ticket Conversation";
-      if (subEl) subEl.textContent = "Click a ticket row or Admin Open button to load chat";
-      if (roleBadge) roleBadge.textContent = activeRole === "admin" ? "ADMIN VIEW" : "USER VIEW";
-      box.innerHTML = '<div style="color:#94A3B8;font-size:13px;text-align:center;padding:36px 12px;">Koi ticket open karein ? yahan user aur admin ki poori chat aur reply box dikhega.</div>';
+      if (titleEl) titleEl.textContent = "Ticket Chat";
+      if (subEl) subEl.textContent = "Select a ticket or click Admin Open to chat";
+      box.innerHTML = '<div style="color:#94A3B8;font-size:13px;text-align:center;padding:34px 10px;">Koi ticket open karein ? sender msg right side aur receiver msg left side dikhega.</div>';
       return;
     }
 
@@ -7693,55 +7706,56 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     if (titleEl) titleEl.textContent = "Ticket #" + activeTicketId;
     if (subEl) {
       subEl.textContent =
-        activeRole === "admin"
-          ? "Replying as Support / Admin ? Saved in shared desk"
-          : "24h User Messages Used: " + used + "/" + MAX_24H;
+        viewerSide === "admin"
+          ? "Sending as ADMIN (Right) ? User messages on Left"
+          : "Sending as USER (Right) ? Admin replies on Left ? 24h: " + used + "/" + MAX_24H;
     }
-    if (roleBadge) roleBadge.textContent = activeRole === "admin" ? "ADMIN REPLY" : "USER CHAT";
 
     box.innerHTML = "";
     if (!msgs.length) {
-      box.innerHTML = '<div style="color:#94A3B8;font-size:13px;text-align:center;padding:28px 10px;">Abhi koi message nahi hai. Neeche se pehla message bhejein.</div>';
+      box.innerHTML = '<div style="color:#94A3B8;font-size:13px;text-align:center;padding:24px 10px;">No messages yet.</div>';
       return;
     }
 
+    // WhatsApp/Instagram rule: whoever is currently sending (viewerSide) sits on RIGHT; opposite sits on LEFT
     msgs.forEach(function (m) {
-      const fromAdmin = m.from === "admin";
-      const row = document.createElement("div");
-      row.style.cssText =
-        "max-width:82%;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.45;" +
-        (fromAdmin
-          ? "align-self:flex-end;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.35);color:#ECFDF5;"
-          : "align-self:flex-start;background:#1E293B;border:1px solid rgba(148,163,184,0.22);color:#F8FAFC;");
+      const isOutgoing = m.from === viewerSide;
+      const bubble = document.createElement("div");
+      bubble.style.cssText =
+        "max-width:78%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.45;" +
+        (isOutgoing
+          ? "align-self:flex-end;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.42);color:#ECFDF5;border-bottom-right-radius:3px;"
+          : "align-self:flex-start;background:#1E293B;border:1px solid rgba(148,163,184,0.24);color:#F8FAFC;border-bottom-left-radius:3px;");
 
-      const meta = document.createElement("div");
-      meta.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:3px;font-weight:600;";
-      meta.textContent = (fromAdmin ? "Admin Reply" : "User (" + (m.userId || uid) + ")") + " ? " + (m.time || "");
+      const label = document.createElement("div");
+      label.style.cssText = "font-size:11px;opacity:0.78;margin-bottom:3px;font-weight:600;";
+      const who = m.from === "admin" ? "Admin" : "User (" + (m.userId || uid) + ")";
+      label.textContent = (isOutgoing ? who + " (You)" : who) + " ? " + (m.time || "");
 
-      const textDiv = document.createElement("div");
-      textDiv.textContent = m.text || "";
+      const body = document.createElement("div");
+      body.textContent = m.text || "";
 
-      row.appendChild(meta);
-      row.appendChild(textDiv);
-      box.appendChild(row);
+      bubble.appendChild(label);
+      bubble.appendChild(body);
+      box.appendChild(bubble);
     });
 
     box.scrollTop = box.scrollHeight;
   }
 
-  function handleSendDeskMessage() {
+  function sendMsg() {
     const input = document.getElementById("bp-desk-input");
     if (!input) return;
     const text = (input.value || "").trim();
     if (!text) return;
 
     if (!activeTicketId) {
-      alert("Pehle kisi ticket ko Open ya select karein.");
+      alert("Pehle ticket select ya Open karein.");
       return;
     }
 
     const uid = currentUserId();
-    if (activeRole !== "admin") {
+    if (viewerSide === "user") {
       const used = getUser24hCount(uid);
       if (used >= MAX_24H) {
         alert("24 hours limit reached: maximum 5 messages allowed per 24 hours.");
@@ -7752,8 +7766,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     const chats = getChats();
     chats[activeTicketId] = Array.isArray(chats[activeTicketId]) ? chats[activeTicketId] : [];
     chats[activeTicketId].push({
-      from: activeRole === "admin" ? "admin" : "user",
-      userId: activeRole === "admin" ? "ADMIN" : uid,
+      from: viewerSide,
+      userId: viewerSide === "admin" ? "ADMIN" : uid,
       text: text,
       ts: Date.now(),
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -7761,17 +7775,17 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     saveChats(chats);
     input.value = "";
 
-    if (activeRole === "admin") {
-      pushNotificationToState("New Support Reply", "Admin replied on Ticket #" + activeTicketId + ": " + text);
+    if (viewerSide === "admin") {
+      pushNotif("Support Reply", "Admin replied on Ticket #" + activeTicketId + ": " + text);
     }
 
-    renderDeskMessages();
-    wireTicketTables();
+    renderThread();
+    syncTables();
   }
 
-  window.bpOpenTicketDesk = function (tid, subject, role) {
+  window.bpOpenTicketDesk = function (tid, subject, side) {
     activeTicketId = String(tid || "");
-    activeRole = role === "user" ? "user" : "admin";
+    viewerSide = side === "admin" ? "admin" : "user";
 
     const chats = getChats();
     if (activeTicketId && (!Array.isArray(chats[activeTicketId]) || chats[activeTicketId].length === 0)) {
@@ -7779,7 +7793,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         {
           from: "user",
           userId: currentUserId(),
-          text: subject || "Support ticket opened",
+          text: subject || "Ticket opened",
           ts: Date.now(),
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         }
@@ -7788,18 +7802,18 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     }
 
     const navTickets = document.getElementById("nav-tickets");
-    if (navTickets && activeRole === "user") {
-      navTickets.click();
-    }
-    renderDeskMessages();
-    const input = document.getElementById("bp-desk-input");
-    if (input) input.focus();
+    if (navTickets) navTickets.click();
+
+    renderThread();
+    const deskCard = document.getElementById("bp-helpdesk-conversation-card");
+    if (deskCard) deskCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const inp = document.getElementById("bp-desk-input");
+    if (inp) inp.focus();
   };
 
-  function wireTicketTables() {
-    ensureHelpdeskCard();
+  function syncTables() {
+    ensureDeskUI();
 
-    // Admin Ticket Queue (#adminTicketRows): add Open button cleanly in Action column
     const adminBody = document.getElementById("adminTicketRows");
     if (adminBody) {
       adminBody.querySelectorAll("tr").forEach(function (tr) {
@@ -7808,32 +7822,26 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         const tid = (cells[0].textContent || "").trim();
         const subj = (cells[1].textContent || "").trim();
         if (!tid || tid === "No support tickets") return;
-
-        if (!activeTicketId) {
-          activeTicketId = tid;
-        }
+        if (!activeTicketId) activeTicketId = tid;
 
         const actCell = cells[3];
         if (!actCell.querySelector(".bp-desk-open-btn")) {
-          const openBtn = document.createElement("button");
-          openBtn.type = "button";
-          openBtn.className = "bp-desk-open-btn";
-          openBtn.textContent = "Open";
-          openBtn.style.cssText =
-            "margin-right:6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(56,189,248,0.4);background:rgba(14,165,233,0.14);color:#7DD3FC;font-size:12px;font-weight:600;cursor:pointer;";
-          openBtn.addEventListener("click", function (e) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "bp-desk-open-btn";
+          btn.textContent = "Open";
+          btn.style.cssText =
+            "margin-right:6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(56,189,248,0.42);background:rgba(14,165,233,0.16);color:#7DD3FC;font-size:12px;font-weight:600;cursor:pointer;";
+          btn.addEventListener("click", function (e) {
             e.stopPropagation();
             window.bpOpenTicketDesk(tid, subj, "admin");
-            const deskCard = document.getElementById("bp-helpdesk-conversation-card");
-            if (deskCard) deskCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
           });
           if (actCell.textContent.trim() === "-") actCell.textContent = "";
-          actCell.insertBefore(openBtn, actCell.firstChild);
+          actCell.insertBefore(btn, actCell.firstChild);
         }
       });
     }
 
-    // User Tickets (#ticketRows): click row to open chat in user view
     const userBody = document.getElementById("ticketRows");
     if (userBody) {
       userBody.querySelectorAll("tr").forEach(function (tr) {
@@ -7843,8 +7851,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         const subj = (cells[1].textContent || "").trim();
         if (!tid || tid === "No support tickets yet") return;
         tr.style.cursor = "pointer";
-        if (!tr.dataset.bpDeskBound) {
-          tr.dataset.bpDeskBound = "1";
+        if (!tr.dataset.bpWaBound) {
+          tr.dataset.bpWaBound = "1";
           tr.addEventListener("click", function () {
             window.bpOpenTicketDesk(tid, subj, "user");
           });
@@ -7852,11 +7860,10 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       });
     }
 
-    renderDeskMessages();
-    syncUnreadBadge();
+    renderThread();
+    syncUnread();
   }
 
-  // Enforce 24h max 5 user messages when creating a ticket
   document.addEventListener(
     "click",
     function (e) {
@@ -7870,7 +7877,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         alert("24 hours limit reached: maximum 5 messages allowed per 24 hours.");
         return;
       }
-
       setTimeout(function () {
         const subjVal = ((document.getElementById("tktSubj") || {}).value || "").trim();
         const msgVal = ((document.getElementById("tktMsg") || {}).value || "").trim();
@@ -7887,25 +7893,17 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           });
           saveChats(chats);
           activeTicketId = firstTid;
-          activeRole = "user";
-          pushNotificationToState("Ticket Created", "Ticket #" + firstTid + " created successfully.");
+          viewerSide = "user";
+          pushNotif("Ticket Created", "Ticket #" + firstTid + " created.");
         }
-        wireTicketTables();
+        syncTables();
       }, 120);
     },
     true
   );
 
-  // Mark notifications read smoothly when clicked
-  document.addEventListener("click", function (e) {
-    const readBtn = e.target && e.target.closest ? e.target.closest('[data-act="mark_notif_read"]') : null;
-    if (readBtn) {
-      setTimeout(syncUnreadBadge, 60);
-    }
-  });
-
-  document.addEventListener("DOMContentLoaded", wireTicketTables);
-  setInterval(wireTicketTables, 900);
+  document.addEventListener("DOMContentLoaded", syncTables);
+  setInterval(syncTables, 900);
 })();
 </script>
 
