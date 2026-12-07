@@ -1170,6 +1170,17 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
         stAny.coupons = stAny.coupons.filter((c: any) => c.code !== code);
         stAny.coupons.unshift(cObj);
         stAny.audits.unshift({ action: "create_coupon", reason: code + " (" + cObj.value + (cObj.discountType === "percent" ? "%" : " BP") + ", max " + cObj.maxUses + ")" });
+// BP_PERSIST_COUPONS_DISK
+        try {
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const stDisk: any = loadState();
+            if (stDisk && typeof stDisk === "object") {
+              stDisk.coupons = stAny.coupons;
+              stDisk.audits = stAny.audits;
+              saveState(stDisk);
+            }
+          }
+        } catch (_e) {}
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, coupons: stAny.coupons, audits: stAny.audits }));
         return;
@@ -1182,6 +1193,17 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
           const found = stAny.coupons.find((c: any) => c.code === code);
           if (found) found.active = !found.active;
         }
+// BP_PERSIST_COUPONS_DISK
+        try {
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const stDisk: any = loadState();
+            if (stDisk && typeof stDisk === "object") {
+              stDisk.coupons = stAny.coupons;
+              stDisk.audits = stAny.audits;
+              saveState(stDisk);
+            }
+          }
+        } catch (_e) {}
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, coupons: stAny.coupons }));
         return;
