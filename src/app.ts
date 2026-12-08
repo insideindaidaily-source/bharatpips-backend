@@ -9193,83 +9193,19 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
 
 
-<script>
-(function () {
-  if (window.__bpJournalNavFixLoaded) return;
-  window.__bpJournalNavFixLoaded = true;
 
-  window.__BP_JOURNAL_ACTIVE__ = false;
 
-  function openJournalScreen() {
-    window.__BP_JOURNAL_ACTIVE__ = true;
-    const jSec = document.getElementById("view-journal");
-    if (!jSec) return;
 
-    document.querySelectorAll(".screen-view, section[id^='view-'], [id^='view-']").forEach(function (v) {
-      if (v === jSec) {
-        v.style.display = "block";
-        v.classList.add("active");
-        v.removeAttribute("hidden");
-      } else if (v.classList && v.classList.contains("screen-view")) {
-        v.style.display = "none";
-        v.classList.remove("active");
-      }
-    });
 
-    document.querySelectorAll(".side-item, [data-nav], button, a").forEach(function (n) {
-      if (n.id === "nav-journal" || n.getAttribute("data-nav") === "journal") {
-        n.classList.add("active");
-      } else if (n.classList && n.classList.contains("side-item")) {
-        n.classList.remove("active");
-      }
-    });
-  }
 
-  document.addEventListener(
-    "click",
-    function (e) {
-      const target = e.target && e.target.closest
-        ? e.target.closest("#nav-journal, [data-nav='journal']")
-        : null;
-      if (target) {
-        e.preventDefault();
-        e.stopPropagation();
-        e.stopImmediatePropagation();
-        openJournalScreen();
-        setTimeout(openJournalScreen, 30);
-        setTimeout(openJournalScreen, 120);
-        return;
-      }
 
-      // If user clicks any other menu item, exit Journal lock mode
-      const otherNav = e.target && e.target.closest ? e.target.closest(".side-item, [data-nav]") : null;
-      if (otherNav) {
-        window.__BP_JOURNAL_ACTIVE__ = false;
-      }
-    },
-    true
-  );
 
-  setInterval(function () {
-    if (!window.__BP_JOURNAL_ACTIVE__) return;
-    const jSec = document.getElementById("view-journal");
-    const ovSec = document.getElementById("view-overview");
-    if (jSec && jSec.style.display === "none") {
-      openJournalScreen();
-    }
-    if (ovSec && ovSec.classList.contains("active")) {
-      ovSec.classList.remove("active");
-      ovSec.style.display = "none";
-    }
-  }, 250);
-})();
-</script>
 
 
 <script>
 (function () {
-  if (window.__bpDetailedJournalLoaded) return;
-  window.__bpDetailedJournalLoaded = true;
+  if (window.__bpZeroBlinkJournalLoaded) return;
+  window.__bpZeroBlinkJournalLoaded = true;
 
   const JOURNAL_KEY = "bharatpips_user_journal_v2";
   const LEGACY_KEY = "bharatpips_user_journal_v1";
@@ -9314,7 +9250,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     return String(raw || "BP001").trim().toLowerCase();
   }
 
-  function buildJournalView() {
+  function createJournalDomOnce() {
     const ticketsNav =
       document.getElementById("nav-tickets") ||
       Array.from(document.querySelectorAll("button, a")).find(function (el) {
@@ -9332,9 +9268,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     }
 
     const ticketsView = document.getElementById("view-tickets");
-    if (document.getElementById("view-journal")) return;
-
-    if (ticketsView) {
+    if (ticketsView && !document.getElementById("view-journal")) {
       const sec = document.createElement("section");
       sec.id = "view-journal";
       sec.className = "screen-view";
@@ -9347,7 +9281,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         '      <div id="bp-jrn-sub" style="font-size:12px;color:#94A3B8;margin-top:3px;">Detailed trade log, risk execution, psychology &amp; post-trade review</div>',
         '    </div>',
         '    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">',
-        '      <span id="bp-jrn-summary-pill" class="badge">0 TRADES ? 0% WIN ? +0.00</span>',
+        '      <span id="bp-jrn-summary-pill" class="badge">0 TRADES | 0% WIN | +0.00</span>',
         '      <button type="button" id="bp-jrn-export-btn" class="act-btn" style="padding:6px 11px;font-size:12px;">Export JSON</button>',
         '    </div>',
         '  </div>',
@@ -9498,7 +9432,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   function renderJournal() {
-    buildJournalView();
+    createJournalDomOnce();
     const tbody = document.getElementById("bp-jrn-tbody");
     if (!tbody) return;
 
@@ -9513,11 +9447,11 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     const rulePct = total ? Math.round((rulesOk / total) * 100) : 100;
 
     const sub = document.getElementById("bp-jrn-sub");
-    if (sub) sub.textContent = "Account: " + acc + " ? Saved automatically per user";
+    if (sub) sub.textContent = "Account: " + acc + " | Saved automatically per user";
 
     const pill = document.getElementById("bp-jrn-summary-pill");
     if (pill) {
-      pill.textContent = total + " TRADES ? " + winRate + "% WIN ? " + (netPnl >= 0 ? "+" : "") + netPnl.toFixed(2);
+      pill.textContent = total + " TRADES | " + winRate + "% WIN | " + (netPnl >= 0 ? "+" : "") + netPnl.toFixed(2);
     }
 
     const kCount = document.getElementById("bp-jrn-kpi-count");
@@ -9561,13 +9495,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       const pVal = Number(item.pnl || 0);
 
       const c1 = document.createElement("td");
-      c1.textContent = (item.date || "-") + " ? " + (item.session || "London");
+      c1.textContent = (item.date || "-") + " | " + (item.session || "London");
 
       const c2 = document.createElement("td");
       c2.textContent = (item.pair || "-") + " (" + (item.side || "-") + ")";
 
       const c3 = document.createElement("td");
-      c3.textContent = (item.entry || "-") + " -> " + (item.exit || "-") + " ? R:R " + (item.rr || "-");
+      c3.textContent = (item.entry || "-") + " -> " + (item.exit || "-") + " | R:R " + (item.rr || "-");
 
       const c4 = document.createElement("td");
       c4.textContent = (pVal >= 0 ? "+" : "") + pVal.toFixed(2);
@@ -9575,7 +9509,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       c4.style.fontWeight = "700";
 
       const c5 = document.createElement("td");
-      c5.textContent = (item.setup || "-") + " ? " + (item.rule || "Followed Rules") + " ? " + (item.mood || "");
+      c5.textContent = (item.setup || "-") + " | " + (item.rule || "Followed Rules") + " | " + (item.mood || "");
 
       const c6 = document.createElement("td");
       c6.textContent = (item.notes || "-") + " | Lesson: " + (item.lesson || "-");
@@ -9599,51 +9533,48 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     });
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    buildJournalView();
+  function showJournalView() {
+    createJournalDomOnce();
     renderJournal();
-  });
+    const jSec = document.getElementById("view-journal");
+    if (!jSec) return;
 
-  setInterval(function () {
-    buildJournalView();
-    renderJournal();
-  }, 1500);
-})();
-</script>
-
-
-<script>
-(function () {
-  if (window.__bpAntiBlinkStabilizerLoaded) return;
-  window.__bpAntiBlinkStabilizerLoaded = true;
-
-  // Throttle heavy DOM syncs so UI never flickers while user types or views screens
-  let lastSyncAt = 0;
-  function safeStabilize() {
-    const now = Date.now();
-    if (now - lastSyncAt < 2500) return;
-    lastSyncAt = now;
-
-    const activeEl = document.activeElement;
-    if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT")) {
-      return;
-    }
-
-    if (window.__BP_JOURNAL_ACTIVE__) {
-      const jSec = document.getElementById("view-journal");
-      const ovSec = document.getElementById("view-overview");
-      if (jSec && jSec.style.display !== "block") {
-        jSec.style.display = "block";
-        jSec.classList.add("active");
+    document.querySelectorAll(".screen-view").forEach(function (v) {
+      if (v === jSec) {
+        v.style.display = "block";
+        v.classList.add("active");
+      } else {
+        v.style.display = "none";
+        v.classList.remove("active");
       }
-      if (ovSec && ovSec.classList.contains("active")) {
-        ovSec.classList.remove("active");
-        ovSec.style.display = "none";
-      }
-    }
+    });
+
+    document.querySelectorAll(".side-item").forEach(function (n) {
+      n.classList.toggle("active", n.id === "nav-journal" || n.getAttribute("data-nav") === "journal");
+    });
   }
 
-  setInterval(safeStabilize, 2500);
+  document.addEventListener(
+    "click",
+    function (e) {
+      const jBtn = e.target && e.target.closest
+        ? e.target.closest("#nav-journal, [data-nav='journal']")
+        : null;
+      if (jBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        showJournalView();
+        requestAnimationFrame(showJournalView);
+      }
+    },
+    true
+  );
+
+  document.addEventListener("DOMContentLoaded", function () {
+    createJournalDomOnce();
+    renderJournal();
+  });
 })();
 </script>
 
