@@ -6802,7 +6802,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     var nl = rest.indexOf("\n");
     var line = (nl === -1 ? rest : rest.slice(0, nl)).trim();
     if (!line) return null;
-    var parts = line.split("?").map(function (s) { return s.trim(); });
+    var parts = line.split("\u2022").map(function (s) { return s.trim(); });
     var rec = {
       name: parts[0] || "",
       dob: "",
@@ -6817,7 +6817,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     };
     for (var i = 1; i < parts.length; i++) {
       var p = parts[i];
-      else if (p.toLowerCase().indexOf("dob:") === 0) rec.dob = p.slice(4).trim();
+      if (p.toLowerCase().indexOf("dob:") === 0) rec.dob = p.slice(4).trim();
       else if (p.toLowerCase().indexOf("pan:") === 0) rec.pan = p.slice(4).trim();
       else if (p.toLowerCase().indexOf("aadhaar:") === 0) rec.idNumber = p.slice(8).trim();
       else if (p.toLowerCase().indexOf("id:") === 0) rec.idNumber = p.slice(3).trim();
