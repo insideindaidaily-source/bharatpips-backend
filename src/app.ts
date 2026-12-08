@@ -9052,6 +9052,143 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpServerStateHydrateAndSyncLoaded) return;
+  window.__bpServerStateHydrateAndSyncLoaded = true;
+
+  const KYC_KEY = "bharatpips_kyc_records_v1";
+  const LOCKED_EMAILS_KEY = "bharatpips_locked_emails_v1";
+  const REG_KEY = "bharatpips_permanent_players_v1";
+  const SNAP_KEY = "bharatpips_master_state_v1";
+
+  function readJson(k, fb) {
+    try {
+      const r = localStorage.getItem(k);
+      return r ? JSON.parse(r) : fb;
+    } catch (_) {
+      return fb;
+    }
+  }
+
+  function writeJson(k, v) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch (_) {}
+  }
+
+  function mergeAndPersistKyc(kycMap, lockedEmails) {
+    const curKyc = readJson(KYC_KEY, {});
+    const mergedKyc = Object.assign({}, curKyc, kycMap || {});
+    writeJson(KYC_KEY, mergedKyc);
+
+    const curLocked = new Set((readJson(LOCKED_EMAILS_KEY, []) || []).map(function (e) {
+      return String(e || "").trim().toLowerCase();
+    }));
+    (lockedEmails || []).forEach(function (e) {
+      const clean = String(e || "").trim().toLowerCase();
+      if (clean) curLocked.add(clean);
+    });
+    Object.values(mergedKyc).forEach(function (rec) {
+      if (rec && (rec.verified || rec.locked || String(rec.status || "").toLowerCase() === "verified") && rec.email) {
+        curLocked.add(String(rec.email).trim().toLowerCase());
+      }
+    });
+    writeJson(LOCKED_EMAILS_KEY, Array.from(curLocked));
+
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && typeof st === "object") {
+      st.kycRecords = mergedKyc;
+      st.lockedEmails = Array.from(curLocked);
+      const activeRec =
+        mergedKyc[st.userId] ||
+        mergedKyc[String(st.user?.email || "").toLowerCase()] ||
+        Object.values(mergedKyc)[0];
+      if (activeRec && (activeRec.verified || activeRec.locked)) {
+        st.kyc = Object.assign({}, st.kyc || {}, activeRec, { status: "verified", verified: true, locked: true });
+      }
+    }
+  }
+
+  function pushFullStateToServer() {
+    const st = window.currentState || window.__BP_STATE__;
+    const payloadState = Object.assign({}, st || {}, {
+      kycRecords: readJson(KYC_KEY, {}),
+      lockedEmails: readJson(LOCKED_EMAILS_KEY, []),
+      registeredPlayers: readJson(REG_KEY, [])
+    });
+    writeJson(SNAP_KEY, {
+      savedAt: Date.now(),
+      state: payloadState
+    });
+    fetch("/api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: payloadState })
+    }).catch(function () {});
+  }
+
+  function pullStateFromServer() {
+    fetch("/api/state", { method: "GET", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        const srv = (data && (data.state || data.data)) || data;
+        if (!srv || typeof srv !== "object") return;
+
+        if (srv.kycRecords || srv.lockedEmails) {
+          mergeAndPersistKyc(srv.kycRecords || {}, srv.lockedEmails || []);
+        }
+        if (Array.isArray(srv.registeredPlayers) && srv.registeredPlayers.length) {
+          const curPlayers = readJson(REG_KEY, []);
+          const byId = new Map();
+          curPlayers.forEach(function (p) { if (p && p.id) byId.set(String(p.id), p); });
+          srv.registeredPlayers.forEach(function (p) { if (p && p.id) byId.set(String(p.id), Object.assign({}, byId.get(String(p.id)) || {}, p)); });
+          writeJson(REG_KEY, Array.from(byId.values()));
+        }
+
+        const st = window.currentState || window.__BP_STATE__;
+        if (st && typeof st === "object") {
+          if (srv.kyc && (srv.kyc.verified || srv.kyc.locked || String(srv.kyc.status || "").toLowerCase() === "verified")) {
+            st.kyc = Object.assign({}, srv.kyc, st.kyc || {});
+            st.kyc.status = "verified";
+            st.kyc.verified = true;
+            st.kyc.locked = true;
+          }
+          if (typeof window.render === "function") {
+            window.render(st);
+          }
+        }
+      })
+      .catch(function () {});
+  }
+
+  document.addEventListener("click", function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!btn) return;
+    const txt = (btn.textContent || "").trim().toLowerCase();
+    if (txt.includes("verify") || txt.includes("submit kyc") || txt.includes("save")) {
+      setTimeout(function () {
+        mergeAndPersistKyc(readJson(KYC_KEY, {}), readJson(LOCKED_EMAILS_KEY, []));
+        pushFullStateToServer();
+      }, 150);
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    mergeAndPersistKyc(readJson(KYC_KEY, {}), readJson(LOCKED_EMAILS_KEY, []));
+    pullStateFromServer();
+  });
+
+  setInterval(function () {
+    const kycMap = readJson(KYC_KEY, {});
+    if (Object.keys(kycMap).length > 0) {
+      mergeAndPersistKyc(kycMap, readJson(LOCKED_EMAILS_KEY, []));
+    }
+  }, 2000);
+})();
+</script>
+
 </body>
 </html>`;
 
