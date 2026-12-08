@@ -8956,6 +8956,102 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpCleanVerifiedKycEditLoaded) return;
+  window.__bpCleanVerifiedKycEditLoaded = true;
+
+  let isEditingVerifiedKyc = false;
+
+  function isKycVerifiedNow() {
+    const kycSec = document.getElementById("view-auth");
+    const txt = ((kycSec && kycSec.innerText) || "") + " " + ((document.body && document.body.innerText) || "");
+    const hasVerifiedStatus = /KYCs*STATUSs*[:
+s]*VERIFIED/i.test(txt);
+    const hasVerifiedBadge = Array.from(document.querySelectorAll("span, div, button, h2, h3")).some(function (el) {
+      if (el.children && el.children.length > 0) return false;
+      return /^VERIFIED$/i.test((el.textContent || "").trim());
+    });
+    return hasVerifiedStatus || hasVerifiedBadge;
+  }
+
+  function applyVerifiedKycCleanView() {
+    const kycSec = document.getElementById("view-auth");
+    if (!kycSec) return;
+
+    const verified = isKycVerifiedNow();
+    if (!verified) {
+      isEditingVerifiedKyc = false;
+      const editBtn = document.getElementById("bp-kyc-top-edit-btn");
+      if (editBtn) editBtn.style.display = "none";
+      return;
+    }
+
+    // Find the left form card (Step 1 / Step 2 form) inside #view-auth
+    const cards = Array.from(kycSec.querySelectorAll(".card, .galaxy-card"));
+    let formCard = null;
+    let summaryCard = null;
+
+    cards.forEach(function (c) {
+      const t = c.innerText || "";
+      if (/Account Locks*&s*KYC Summary/i.test(t)) {
+        summaryCard = c;
+      } else if (/Step 1:|Step 2:|Submit KYC Details/i.test(t)) {
+        formCard = c;
+      }
+    });
+
+    // Add clean Edit button on top right of #view-auth / summaryCard header
+    const headerTarget =
+      (summaryCard && summaryCard.querySelector(".card-head")) ||
+      kycSec.querySelector(".card-head") ||
+      summaryCard ||
+      kycSec;
+
+    let editBtn = document.getElementById("bp-kyc-top-edit-btn");
+    if (!editBtn && headerTarget) {
+      editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.id = "bp-kyc-top-edit-btn";
+      editBtn.textContent = "Edit";
+      editBtn.style.cssText =
+        "padding:6px 12px;border-radius:8px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.16);color:#7DD3FC;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;";
+      editBtn.addEventListener("click", function () {
+        isEditingVerifiedKyc = !isEditingVerifiedKyc;
+        applyVerifiedKycCleanView();
+      });
+      headerTarget.appendChild(editBtn);
+    }
+
+    if (editBtn) {
+      editBtn.style.display = "inline-flex";
+      editBtn.textContent = isEditingVerifiedKyc ? "Done Editing" : "Edit";
+    }
+
+    if (formCard) {
+      if (isEditingVerifiedKyc) {
+        formCard.style.display = "";
+        formCard.querySelectorAll("input, select, textarea, button").forEach(function (el) {
+          el.disabled = false;
+        });
+      } else {
+        formCard.style.display = "none";
+      }
+    }
+
+    // Remove stray lock banner above form if it looks redundant when verified summary is shown
+    const lockBanner = document.getElementById("bp-kyc-lock-status");
+    if (lockBanner && !isEditingVerifiedKyc) {
+      lockBanner.style.display = "none";
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", applyVerifiedKycCleanView);
+  setInterval(applyVerifiedKycCleanView, 900);
+})();
+</script>
+
 </body>
 </html>`;
 
