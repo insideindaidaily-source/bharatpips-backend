@@ -8422,6 +8422,354 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpKycLockAndAdminLookupLoaded) return;
+  window.__bpKycLockAndAdminLookupLoaded = true;
+
+  const REG_KEY = "bharatpips_permanent_players_v1";
+  const KYC_KEY = "bharatpips_kyc_records_v1";
+  const LOCKED_EMAILS_KEY = "bharatpips_locked_emails_v1";
+
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  function norm(v) {
+    return String(v || "").trim().toLowerCase();
+  }
+
+  function normIdNum(v) {
+    return String(v || "").replace(/[^a-z0-9]/gi, "").trim().toUpperCase();
+  }
+
+  function getPlayers() {
+    const arr = readJson(REG_KEY, []);
+    return Array.isArray(arr) ? arr : [];
+  }
+
+  function savePlayers(arr) {
+    writeJson(REG_KEY, arr);
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && typeof st === "object") {
+      st.registeredPlayers = arr;
+    }
+  }
+
+  function getKycMap() {
+    const obj = readJson(KYC_KEY, {});
+    return obj && typeof obj === "object" ? obj : {};
+  }
+
+  function saveKycMap(obj) {
+    writeJson(KYC_KEY, obj);
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && typeof st === "object") {
+      st.kycRecords = obj;
+    }
+  }
+
+  function getLockedEmails() {
+    const arr = readJson(LOCKED_EMAILS_KEY, []);
+    return Array.isArray(arr) ? arr.map(norm) : [];
+  }
+
+  function lockEmail(email) {
+    const e = norm(email);
+    if (!e) return;
+    const set = new Set(getLockedEmails());
+    set.add(e);
+    writeJson(LOCKED_EMAILS_KEY, Array.from(set));
+  }
+
+  function checkDuplicateRegistration(candidate) {
+    const players = getPlayers();
+    const kycMap = getKycMap();
+    const email = norm(candidate.email);
+    const pan = normIdNum(candidate.pan);
+    const docNum = normIdNum(candidate.idNumber);
+    const allowUserId = String(candidate.userId || "").trim();
+
+    for (const p of players) {
+      if (allowUserId && String(p.id) === allowUserId) continue;
+      if (email && norm(p.email) === email) {
+        return "Ek email se do account nahi ban sakte. Yeh email pehle se registered hai.";
+      }
+      if (pan && normIdNum(p.pan) === pan) {
+        return "Same PAN number se dobara registration allow nahi hai.";
+      }
+      if (docNum && normIdNum(p.idNumber) === docNum) {
+        return "Same ID number se dobara registration allow nahi hai.";
+      }
+    }
+
+    for (const k of Object.values(kycMap)) {
+      if (!k || typeof k !== "object") continue;
+      if (allowUserId && String(k.userId || "") === allowUserId) continue;
+      if (pan && normIdNum(k.pan) === pan) {
+        return "Same PAN number pehle se kisi aur KYC mein registered hai.";
+      }
+      if (docNum && normIdNum(k.idNumber) === docNum) {
+        return "Same ID number pehle se kisi aur KYC mein registered hai.";
+      }
+    }
+
+    return null;
+  }
+
+  window.BP_KYC_ADMIN = {
+    getAllPlayers: getPlayers,
+    getAllKyc: getKycMap,
+    lookupPlayer: function (query) {
+      const q = norm(query);
+      if (!q) return null;
+      const qClean = normIdNum(query);
+      const players = getPlayers();
+      const kycMap = getKycMap();
+
+      const found = players.find(function (p) {
+        return (
+          norm(p.id) === q ||
+          norm(p.email) === q ||
+          normIdNum(p.id) === qClean
+        );
+      });
+
+      const kycEntry =
+        kycMap[q] ||
+        Object.values(kycMap).find(function (k) {
+          return (
+            norm(k.userId) === q ||
+            norm(k.email) === q ||
+            (found && norm(k.userId) === norm(found.id))
+          );
+        }) ||
+        null;
+
+      if (!found && !kycEntry) return null;
+      return {
+        player: found || null,
+        kyc: kycEntry
+      };
+    },
+    setKycVerification: function (userIdOrEmail, verified) {
+      const key = norm(userIdOrEmail);
+      const kycMap = getKycMap();
+      const players = getPlayers();
+
+      Object.keys(kycMap).forEach(function (k) {
+        const rec = kycMap[k];
+        if (!rec) return;
+        if (norm(rec.userId) === key || norm(rec.email) === key || norm(k) === key) {
+          rec.verified = Boolean(verified);
+          rec.locked = Boolean(verified);
+          rec.status = verified ? "verified" : "pending";
+          rec.updatedAt = new Date().toISOString();
+          if (verified && rec.email) lockEmail(rec.email);
+        }
+      });
+
+      players.forEach(function (p) {
+        if (norm(p.id) === key || norm(p.email) === key) {
+          p.kycStatus = verified ? "verified" : "pending";
+          p.kycLocked = Boolean(verified);
+          if (verified && p.email) lockEmail(p.email);
+        }
+      });
+
+      saveKycMap(kycMap);
+      savePlayers(players);
+      renderKycAndAdminHelper();
+    }
+  };
+
+  function ensureAdminLookupPanel() {
+    if (document.getElementById("bp-admin-player-lookup-box")) return;
+    const adminSec = document.getElementById("view-admin") || document.querySelector('[id*="admin"]');
+    if (!adminSec) return;
+
+    const box = document.createElement("div");
+    box.id = "bp-admin-player-lookup-box";
+    box.className = "galaxy-card";
+    box.style.cssText = "margin-top:16px;padding:14px;border-radius:12px;";
+    box.innerHTML = [
+      '<div class="card-head" style="margin-bottom:10px;">',
+      '  <h3 class="card-title" style="margin:0;font-size:15px;">Player Lookup & Full KYC Details (By User ID / Email)</h3>',
+      '  <span class="badge">ADMIN</span>',
+      '</div>',
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">',
+      '  <input id="bp-adm-lookup-input" type="text" placeholder="Enter User ID or Email..." style="flex:1;min-width:200px;padding:8px 11px;border-radius:8px;border:1px solid rgba(148,163,184,0.25);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+      '  <button type="button" id="bp-adm-lookup-btn" class="act-btn primary">Search Player</button>',
+      '  <button type="button" id="bp-adm-verify-btn" class="act-btn" style="border:1px solid rgba(16,185,129,0.45);color:#6EE7B7;">Verify & Lock KYC</button>',
+      '</div>',
+      '<div id="bp-adm-lookup-result" style="padding:10px 12px;border-radius:8px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);font-size:12px;color:#E2E8F0;white-space:pre-wrap;">Enter User ID or Email to view full player & KYC data.</div>'
+    ].join("");
+
+    adminSec.appendChild(box);
+
+    document.getElementById("bp-adm-lookup-btn").addEventListener("click", function () {
+      const q = (document.getElementById("bp-adm-lookup-input").value || "").trim();
+      const resBox = document.getElementById("bp-adm-lookup-result");
+      const out = window.BP_KYC_ADMIN.lookupPlayer(q);
+      if (!out) {
+        resBox.textContent = "No player/KYC record found for: " + q;
+        return;
+      }
+      resBox.textContent = JSON.stringify(out, null, 2);
+    });
+
+    document.getElementById("bp-adm-verify-btn").addEventListener("click", function () {
+      const q = (document.getElementById("bp-adm-lookup-input").value || "").trim();
+      const resBox = document.getElementById("bp-adm-lookup-result");
+      if (!q) return;
+      window.BP_KYC_ADMIN.setKycVerification(q, true);
+      const out = window.BP_KYC_ADMIN.lookupPlayer(q);
+      resBox.textContent = "KYC Verified & Email/KYC Locked:
+" + JSON.stringify(out, null, 2);
+    });
+  }
+
+  function renderKycAndAdminHelper() {
+    ensureAdminLookupPanel();
+    const kycSec = document.getElementById("view-auth");
+    const kycMap = getKycMap();
+    const lockedEmails = getLockedEmails();
+    const st = window.currentState || window.__BP_STATE__;
+    const currentEmail = norm(st?.user?.email || st?.userEmail || "");
+    const currentId = String(st?.user?.id || st?.userId || "BP001");
+
+    const record =
+      kycMap[currentId] ||
+      kycMap[currentEmail] ||
+      Object.values(kycMap).find(function (k) {
+        return norm(k.userId) === norm(currentId) || (currentEmail && norm(k.email) === currentEmail);
+      }) ||
+      null;
+
+    const isVerifiedAndLocked = Boolean(
+      (record && (record.verified || record.locked || norm(record.status) === "verified")) ||
+        (currentEmail && lockedEmails.includes(currentEmail))
+    );
+
+    if (kycSec) {
+      let statusBanner = document.getElementById("bp-kyc-lock-status");
+      if (!statusBanner) {
+        statusBanner = document.createElement("div");
+        statusBanner.id = "bp-kyc-lock-status";
+        statusBanner.style.cssText =
+          "margin-bottom:10px;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:600;background:#111827;border:1px solid rgba(148,163,184,0.22);color:#E2E8F0;";
+        kycSec.insertBefore(statusBanner, kycSec.firstChild);
+      }
+
+      if (isVerifiedAndLocked) {
+        statusBanner.textContent = "KYC Verified & Email Locked: Details are permanently saved and cannot be edited.";
+        statusBanner.style.color = "#6EE7B7";
+        kycSec.querySelectorAll("input, select, textarea").forEach(function (el) {
+          el.disabled = true;
+        });
+      } else if (record) {
+        statusBanner.textContent = "KYC Saved (Pending Admin Verification): You can edit until admin confirms verification.";
+        statusBanner.style.color = "#FCD34D";
+      } else {
+        statusBanner.textContent = "Fill KYC details once to save. Editable until admin verifies.";
+        statusBanner.style.color = "#CBD5E1";
+      }
+    }
+  }
+
+  // Save KYC submissions and block duplicate PAN/ID/email
+  document.addEventListener(
+    "submit",
+    function (e) {
+      const form = e.target;
+      if (!form || !form.querySelectorAll) return;
+      const fields = Array.from(form.querySelectorAll("input, select, textarea"));
+      const emailEl = fields.find(function (f) { return f.type === "email" || /email/i.test(f.name || f.id || f.placeholder || ""); });
+      const panEl = fields.find(function (f) { return /pan/i.test(f.name || f.id || f.placeholder || ""); });
+      const idEl = fields.find(function (f) { return /aadhaar|aadhar|ids*no|document|kyc/i.test(f.name || f.id || f.placeholder || ""); });
+      const nameEl = fields.find(function (f) { return /name/i.test(f.name || f.id || f.placeholder || ""); });
+
+      const emailVal = emailEl ? (emailEl.value || "").trim() : "";
+      const panVal = panEl ? (panEl.value || "").trim() : "";
+      const idVal = idEl ? (idEl.value || "").trim() : "";
+      const nameVal = nameEl ? (nameEl.value || "").trim() : "";
+
+      const lockedEmails = getLockedEmails();
+      if (emailVal && lockedEmails.includes(norm(emailVal))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert("Yeh email verified account se lock hai, isko badla ya dobara register nahi kiya ja sakta.");
+        return;
+      }
+
+      const dupReason = checkDuplicateRegistration({
+        email: emailVal,
+        pan: panVal,
+        idNumber: idVal
+      });
+
+      if (dupReason && (panVal || idVal || form.closest("#view-auth"))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert(dupReason);
+        return;
+      }
+
+      if (panVal || idVal || form.closest("#view-auth")) {
+        const st = window.currentState || window.__BP_STATE__;
+        const uid = String(st?.user?.id || st?.userId || "BP001");
+        const kycMap = getKycMap();
+        const existing = kycMap[uid] || {};
+        if (existing.verified || existing.locked) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          alert("KYC already verified and locked by admin.");
+          return;
+        }
+        kycMap[uid] = {
+          userId: uid,
+          name: nameVal || existing.name || "",
+          email: emailVal || existing.email || "",
+          pan: panVal || existing.pan || "",
+          idNumber: idVal || existing.idNumber || "",
+          status: "pending",
+          verified: false,
+          locked: false,
+          updatedAt: new Date().toISOString()
+        };
+        saveKycMap(kycMap);
+
+        const players = getPlayers();
+        const pIdx = players.findIndex(function (p) { return String(p.id) === uid; });
+        if (pIdx >= 0) {
+          players[pIdx].pan = panVal || players[pIdx].pan;
+          players[pIdx].idNumber = idVal || players[pIdx].idNumber;
+          players[pIdx].kycStatus = "pending";
+          savePlayers(players);
+        }
+        setTimeout(renderKycAndAdminHelper, 100);
+      }
+    },
+    true
+  );
+
+  document.addEventListener("DOMContentLoaded", renderKycAndAdminHelper);
+  setInterval(renderKycAndAdminHelper, 1200);
+})();
+</script>
+
 </body>
 </html>`;
 
