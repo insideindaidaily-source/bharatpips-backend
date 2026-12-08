@@ -6425,9 +6425,26 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   function getMarketPrice() {
-"    var b = String.fromCharCode(92); var re = new RegExp(\"(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\" + b + \"n$]\\{0,20\\}\\$\" + b + \"s*([0-9]+(?:\" + b + \".[0-9]+)?)\", \"i\");"
-    var m = (document.body ? document.body.innerText : "").match(re);
-    var v = m && m[1] ? parseFloat(m[1]) : 46304.07;
+    var bodyTxt = document.body ? (document.body.innerText || "") : "";
+    var syms = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE"];
+    var v = 46304.07;
+    for (var si = 0; si < syms.length; si++) {
+      var pos = bodyTxt.toUpperCase().indexOf(syms[si]);
+      if (pos !== -1) {
+        var win = bodyTxt.slice(pos, pos + 32);
+        var dPos = win.indexOf("$");
+        if (dPos !== -1) {
+          var numStr = "";
+          for (var ci = dPos + 1; ci < win.length; ci++) {
+            var ch = win.charAt(ci);
+            if ((ch >= "0" && ch <= "9") || ch === ".") numStr += ch;
+            else if (numStr.length > 0) break;
+          }
+          var parsed = parseFloat(numStr);
+          if (!isNaN(parsed) && parsed > 0) { v = parsed; break; }
+        }
+      }
+    }
     return (!isNaN(v) && v > 0) ? v : 46304.07;
   }
 
@@ -6777,10 +6794,15 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   function parseSubmittedSummaryFromDom() {
-    var txt = document.body ? document.body.innerText : "";
-"    var b = String.fromCharCode(92); var m = txt.match(new RegExp(\"Submitted KYC:\" + b + \"s*([^\" + b + \"n]+)\", \"i\"));"
-    if (!m || !m[1]) return null;
-    var parts = m[1].split("•").map(function (s) { return s.trim(); });
+    var txt = document.body ? (document.body.innerText || "") : "";
+    var marker = "Submitted KYC:";
+    var idx = txt.toLowerCase().indexOf(marker.toLowerCase());
+    if (idx === -1) return null;
+    var rest = txt.slice(idx + marker.length);
+    var nl = rest.indexOf("\n");
+    var line = (nl === -1 ? rest : rest.slice(0, nl)).trim();
+    if (!line) return null;
+    var parts = line.split("?").map(function (s) { return s.trim(); });
     var rec = {
       name: parts[0] || "",
       dob: "",
