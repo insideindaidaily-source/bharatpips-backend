@@ -6425,7 +6425,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   function getMarketPrice() {
-    var re = new RegExp("(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\n$]{0,20}\$\s*([0-9]+(?:\.[0-9]+)?)", "i");
+"    var b = String.fromCharCode(92); var re = new RegExp(\"(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\" + b + \"n$]\\{0,20\\}\\$\" + b + \"s*([0-9]+(?:\" + b + \".[0-9]+)?)\", \"i\");"
     var m = (document.body ? document.body.innerText : "").match(re);
     var v = m && m[1] ? parseFloat(m[1]) : 46304.07;
     return (!isNaN(v) && v > 0) ? v : 46304.07;
@@ -6778,7 +6778,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
   function parseSubmittedSummaryFromDom() {
     var txt = document.body ? document.body.innerText : "";
-    var m = txt.match(new RegExp("Submitted KYC:\s*([^\n]+)", "i"));
+"    var b = String.fromCharCode(92); var m = txt.match(new RegExp(\"Submitted KYC:\" + b + \"s*([^\" + b + \"n]+)\", \"i\"));"
     if (!m || !m[1]) return null;
     var parts = m[1].split("•").map(function (s) { return s.trim(); });
     var rec = {
