@@ -9578,6 +9578,74 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpAllowedLeverageFourOnlyLoaded) return;
+  window.__bpAllowedLeverageFourOnlyLoaded = true;
+
+  const ALLOWED = [
+    { value: "1", label: "Leverage 1:1" },
+    { value: "2", label: "Leverage 1:2" },
+    { value: "5", label: "Leverage 1:5" },
+    { value: "10", label: "Leverage 1:10" }
+  ];
+  const ALLOWED_SET = new Set(ALLOWED.map(function (o) { return o.value; }));
+
+  function isLeverageSelect(sel) {
+    if (!sel || sel.tagName !== "SELECT") return false;
+    const idOrName = ((sel.id || "") + " " + (sel.name || "") + " " + (sel.getAttribute("aria-label") || "")).toLowerCase();
+    if (/leverage/i.test(idOrName)) return true;
+    const optsText = Array.from(sel.options || []).map(function (o) { return (o.textContent || "") + " " + (o.value || ""); }).join(" ");
+    return /leverages*1:/i.test(optsText);
+  }
+
+  function enforceFourLeverages() {
+    document.querySelectorAll("select").forEach(function (sel) {
+      if (!isLeverageSelect(sel)) return;
+
+      const prevRaw = String(sel.value || "");
+      const prevNum = prevRaw.replace(/[^0-9]/g, "");
+      const desiredValue = ALLOWED_SET.has(prevNum) ? prevNum : "10";
+
+      const currentSig = Array.from(sel.options || []).map(function (o) { return o.value + ":" + (o.textContent || "").trim(); }).join("|");
+      const targetSig = ALLOWED.map(function (o) { return o.value + ":" + o.label; }).join("|");
+
+      if (currentSig !== targetSig) {
+        sel.innerHTML = "";
+        ALLOWED.forEach(function (optInfo) {
+          const opt = document.createElement("option");
+          opt.value = optInfo.value;
+          opt.textContent = optInfo.label;
+          sel.appendChild(opt);
+        });
+      }
+
+      if (sel.value !== desiredValue) {
+        sel.value = desiredValue;
+      }
+
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && typeof st === "object") {
+        if (st.tradingAccount && typeof st.tradingAccount === "object") {
+          const curLev = String(st.tradingAccount.leverage || "").replace(/[^0-9]/g, "");
+          if (!ALLOWED_SET.has(curLev)) {
+            st.tradingAccount.leverage = Number(desiredValue);
+          }
+        }
+        const stLev = String(st.leverage || "").replace(/[^0-9]/g, "");
+        if (st.leverage !== undefined && !ALLOWED_SET.has(stLev)) {
+          st.leverage = Number(desiredValue);
+        }
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", enforceFourLeverages);
+  setInterval(enforceFourLeverages, 800);
+})();
+</script>
+
 </body>
 </html>`;
 
