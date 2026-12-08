@@ -3030,8 +3030,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               <select id="levSelect">
                 <option value="5">Leverage 1:5</option>
                 <option value="10" selected>Leverage 1:10</option>
-                <option value="25">Leverage 1:25</option>
-                <option value="50">Leverage 1:50</option>
+                
+                
               </select>
               <input id="qtyInput" type="number" value="1" min="0.01" step="0.01" placeholder="Size / Qty" />
               <input id="slInput" type="number" step="0.01" placeholder="Stop Loss (optional)" />
@@ -9643,6 +9643,68 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
   document.addEventListener("DOMContentLoaded", enforceFourLeverages);
   setInterval(enforceFourLeverages, 800);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpChartBuyLeverageFourOnlyLoaded) return;
+  window.__bpChartBuyLeverageFourOnlyLoaded = true;
+
+  const FOUR_OPTS = [
+    { value: "1", text: "Leverage 1:1" },
+    { value: "2", text: "Leverage 1:2" },
+    { value: "5", text: "Leverage 1:5" },
+    { value: "10", text: "Leverage 1:10" }
+  ];
+  const VALID_VALS = new Set(["1", "2", "5", "10"]);
+
+  function findTradeLeverageSelects() {
+    const out = [];
+    document.querySelectorAll("select").forEach(function (sel) {
+      const hasBuyBtnNearby = Boolean(
+        sel.parentElement &&
+          Array.from(sel.parentElement.querySelectorAll("button")).some(function (b) {
+            return /buys*/s*long/i.test(b.textContent || "");
+          })
+      );
+      const hasLevOpt = Array.from(sel.options || []).some(function (o) {
+        return /leverages*1:/i.test(o.textContent || "") || VALID_VALS.has(String(o.value || ""));
+      });
+      if (hasBuyBtnNearby || hasLevOpt) {
+        out.push(sel);
+      }
+    });
+    return out;
+  }
+
+  function applyFourLeverages() {
+    findTradeLeverageSelects().forEach(function (sel) {
+      const currentVal = String(sel.value || "").replace(/[^0-9]/g, "");
+      const keepVal = VALID_VALS.has(currentVal) ? currentVal : "10";
+
+      const expected = FOUR_OPTS.map(function (x) { return x.value + "::" + x.text; }).join("||");
+      const actual = Array.from(sel.options || []).map(function (x) { return x.value + "::" + (x.textContent || "").trim(); }).join("||");
+
+      if (actual !== expected) {
+        sel.innerHTML = "";
+        FOUR_OPTS.forEach(function (item) {
+          const op = document.createElement("option");
+          op.value = item.value;
+          op.textContent = item.text;
+          sel.appendChild(op);
+        });
+      }
+
+      if (sel.value !== keepVal) {
+        sel.value = keepVal;
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", applyFourLeverages);
+  setInterval(applyFourLeverages, 500);
 })();
 </script>
 
