@@ -6425,8 +6425,3266 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   function getMarketPrice() {
-"    var b = String.fromCharCode(92);"
-"    var pat = \"(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\" + b + \"n$]\\{0,20\\}\\$\" + b + \"s*([0-9]+(?:\" + b + \".[0-9]+)?)\";"
-"    var m = (document.body ? document.body.innerText : \"\").match(new RegExp(pat, \"i\"));"
-"    var v = m && m[1] ? parseFloat(m[1]) : 46304.07;"
-"    return (!isNaN(v) && v > 0) ? v : 46304.07;"
+"    var re = new RegExp(\"(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\\n$]{0,20}\\$\\s*([0-9]+(?:\\.[0-9]+)?)\", \"i\");"
+"    var m = (document.body ? document.body.innerText : \"\").match(re);"
+    var v = m && m[1] ? parseFloat(m[1]) : 46304.07;
+    return (!isNaN(v) && v > 0) ? v : 46304.07;
+  }
+
+  function getSelectedPairAndTf() {
+    var chartSec = document.getElementById("view-chart") || document.body;
+    var sels = Array.prototype.slice.call(chartSec.querySelectorAll("select"));
+    var pair = "", tf = "";
+    for (var i = 0; i < sels.length; i++) {
+      var opts = Array.prototype.slice.call(sels[i].options || []);
+      var all = opts.map(function (o) { return (o.textContent || "") + " " + (o.value || ""); }).join(" ").toLowerCase();
+      var ch = sels[i].options[sels[i].selectedIndex];
+      var txt = ch ? (ch.textContent || ch.value || "").trim() : "";
+      if (!pair && (all.indexOf("btc") !== -1 || all.indexOf("eth") !== -1 || all.indexOf("sol") !== -1)) pair = txt;
+      else if (!tf && (all.indexOf("candle") !== -1 || all.indexOf("1m") !== -1 || all.indexOf("15m") !== -1)) tf = txt;
+    }
+    return { pair: pair || "BTC / USD (Bitcoin)", tf: tf || "1m Candle" };
+  }
+
+  function build2100Candles(anchor, sec, key) {
+    var count = 2100;
+    var endP = anchor > 0 ? anchor : 46304.07;
+    var nowS = Math.floor(Date.now() / 1000);
+    nowS = nowS - (nowS % sec);
+    var h = 2166136261;
+    for (var k = 0; k < key.length; k++) { h ^= key.charCodeAt(k); h = Math.imul(h, 16777619); }
+    function rnd() { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000000) / 1000000; }
+
+    var closes = new Array(count);
+    closes[count - 1] = endP;
+    var vol = endP < 10 ? 0.004 : (endP < 500 ? 0.0028 : 0.0018);
+    for (var i = count - 2; i >= 0; i--) {
+      var pct = ((rnd() - 0.5) * 1.7 + Math.sin(i / 40) * 0.25) * vol;
+      closes[i] = Math.max(0.0001, closes[i + 1] / (1 + pct));
+    }
+
+    var dec = endP < 1 ? 5 : (endP < 100 ? 3 : 2);
+    var list = new Array(count);
+    for (var j = 0; j < count; j++) {
+      var c = closes[j];
+      var o = j === 0 ? c : closes[j - 1];
+      var hi = Math.max(o, c) + rnd() * c * vol * 0.85;
+      var lo = Math.max(0.00005, Math.min(o, c) - rnd() * c * vol * 0.85);
+      list[j] = { time: nowS - (count - 1 - j) * sec, open: Number(o.toFixed(dec)), high: Number(hi.toFixed(dec)), low: Number(lo.toFixed(dec)), close: Number(c.toFixed(dec)) };
+    }
+    return list;
+  }
+
+  function fetch2000Binance(sym, iv, seq) {
+    var u1 = "https://api.binance.com/api/v3/klines?symbol=" + encodeURIComponent(sym) + "&interval=" + encodeURIComponent(iv) + "&limit=1000";
+    return fetch(u1).then(function (r1) { return r1.ok ? r1.json() : null; }).then(function (b1) {
+      if (!Array.isArray(b1) || !b1.length) return null;
+      var u2 = u1 + "&endTime=" + encodeURIComponent(String(Math.max(0, Number(b1[0][0]) - 1)));
+      return fetch(u2).then(function (r2) { return r2.ok ? r2.json() : b1; }).then(function (b2) {
+        if (seq !== tvLoadSeq) return null;
+        var all = (Array.isArray(b2) ? b2 : []).concat(b1);
+        var map = Object.create(null);
+        for (var i = 0; i < all.length; i++) {
+          var row = all[i];
+          if (!Array.isArray(row) || row.length < 5) continue;
+          var s = Math.floor(Number(row[0]) / 1000);
+          var o = parseFloat(row[1]), h = parseFloat(row[2]), l = parseFloat(row[3]), c = parseFloat(row[4]);
+          if (!isNaN(s) && !isNaN(o) && !isNaN(h) && !isNaN(l) && !isNaN(c)) map[s] = { time: s, open: o, high: h, low: l, close: c };
+        }
+        var keys = Object.keys(map).map(Number).sort(function (a, b) { return a - b; });
+        var bars = keys.map(function (k) { return map[k]; });
+        return bars.length >= 200 ? bars : null;
+      }).catch(function () { return null; });
+    }).catch(function () { return null; });
+  }
+
+  function load2100Series() {
+    if (!tvSeries) return;
+    var ptf = getSelectedPairAndTf();
+    var seq = ++tvLoadSeq;
+    var sec = intervalToSec(ptf.tf);
+    var iv = intervalToBinance(ptf.tf);
+    var sym = pairToBinanceSym(ptf.pair);
+    var anc = getMarketPrice();
+
+    tvCandles = build2100Candles(anc, sec, sym + "_" + iv);
+    tvSeries.setData(tvCandles);
+    var stEl = document.getElementById("bpTvInfoText");
+    if (stEl) stEl.textContent = ptf.pair + " (" + ptf.tf + ") • " + tvCandles.length + " historical candles • Close: " + tvCandles[tvCandles.length - 1].close;
+
+    fetch2000Binance(sym, iv, seq).then(function (real) {
+      if (seq !== tvLoadSeq || !real || !tvSeries) return;
+      tvCandles = real;
+      tvSeries.setData(tvCandles);
+      if (stEl) stEl.textContent = ptf.pair + " (" + ptf.tf + ") • " + tvCandles.length + " historical candles • Live: " + tvCandles[tvCandles.length - 1].close;
+    });
+  }
+
+  function showTradeLines(side, entry, sl, tp) {
+    if (!tvSeries) return;
+    for (var i = 0; i < tvOrderLines.length; i++) {
+      try { tvSeries.removePriceLine(tvOrderLines[i]); } catch (_e) {}
+    }
+    tvOrderLines = [];
+    var isBuy = String(side || "BUY").toUpperCase().indexOf("SELL") === -1;
+    var e = Number(entry) > 0 ? Number(entry) : (tvCandles.length ? tvCandles[tvCandles.length - 1].close : 0);
+    if (e > 0) {
+      tvOrderLines.push(tvSeries.createPriceLine({
+        price: e,
+        color: isBuy ? "#10B981" : "#EF4444",
+        lineWidth: 2,
+        lineStyle: 0,
+        axisLabelVisible: true,
+        title: (isBuy ? "BUY " : "SELL ") + e.toFixed(2)
+      }));
+    }
+    if (Number(sl) > 0) {
+      tvOrderLines.push(tvSeries.createPriceLine({ price: Number(sl), color: "#F59E0B", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "SL " + Number(sl).toFixed(2) }));
+    }
+    if (Number(tp) > 0) {
+      tvOrderLines.push(tvSeries.createPriceLine({ price: Number(tp), color: "#38BDF8", lineWidth: 2, lineStyle: 2, axisLabelVisible: true, title: "TP " + Number(tp).toFixed(2) }));
+    }
+  }
+
+  function mountTradingViewIntoChartSection() {
+    if (!window.LightweightCharts || document.getElementById("bpTvMountArea")) return;
+    var chartView = document.getElementById("view-chart");
+    var host = null;
+    if (chartView) {
+      var headings = chartView.querySelectorAll("h2, .card-title");
+      for (var i = 0; i < headings.length; i++) {
+        if ((headings[i].textContent || "").indexOf("Live Movable Multi-Pair Chart") !== -1) {
+          host = headings[i].closest(".card") || headings[i].parentElement;
+          break;
+        }
+      }
+      if (!host) {
+        var c = chartView.querySelector("canvas");
+        if (c && c.parentElement) host = c.parentElement;
+      }
+    }
+    if (!host) return;
+
+    var oldCans = host.querySelectorAll("canvas");
+    for (var j = 0; j < oldCans.length; j++) {
+      oldCans[j].style.display = "none";
+    }
+
+    var bar = document.createElement("div");
+    bar.id = "bpTvToolRow";
+    bar.style.cssText = "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;padding:8px 10px;background:rgba(15,23,42,0.9);border:1px solid rgba(148,163,184,0.22);border-radius:10px;font-size:12px;";
+    bar.innerHTML =
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+        '<strong style="color:#34D399;">TradingView Pro</strong>' +
+        '<button type="button" id="bpAddPriceLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">+ Level Line</button>' +
+        '<button type="button" id="bpClrPriceLvl" class="act-btn" style="padding:4px 10px;font-size:11px;">Clear Levels</button>' +
+        '<button type="button" id="bpShowAll2100" class="act-btn" style="padding:4px 10px;font-size:11px;">Fit 2,100 Candles</button>' +
+      '</div>' +
+      '<div id="bpTvInfoText" class="muted" style="font-size:11.5px;">2,100 historical candles</div>';
+
+    var mount = document.createElement("div");
+    mount.id = "bpTvMountArea";
+    mount.style.cssText = "width:100%;height:440px;border-radius:12px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#090D16;margin-bottom:10px;";
+
+    var anchorCanvas = host.querySelector("canvas");
+    if (anchorCanvas) {
+      host.insertBefore(bar, anchorCanvas);
+      host.insertBefore(mount, anchorCanvas);
+    } else {
+      host.appendChild(bar);
+      host.appendChild(mount);
+    }
+
+    tvChart = window.LightweightCharts.createChart(mount, {
+      width: mount.clientWidth || 760,
+      height: 440,
+      layout: { background: { type: "solid", color: "#090D16" }, textColor: "#CBD5E1" },
+      grid: { vertLines: { color: "rgba(148,163,184,0.08)" }, horzLines: { color: "rgba(148,163,184,0.08)" } },
+      crosshair: { mode: 0 },
+      rightPriceScale: { borderColor: "rgba(148,163,184,0.2)" },
+      timeScale: { borderColor: "rgba(148,163,184,0.2)", timeVisible: true, secondsVisible: false }
+    });
+
+    tvSeries = tvChart.addCandlestickSeries({
+      upColor: "#10B981",
+      downColor: "#EF4444",
+      borderVisible: false,
+      wickUpColor: "#10B981",
+      wickDownColor: "#EF4444"
+    });
+
+    load2100Series();
+
+    tvChart.subscribeClick(function (param) {
+      if (!tvLevelMode || !param || !param.point || !tvSeries) return;
+      var pv = tvSeries.coordinateToPrice(param.point.y);
+      if (pv && !isNaN(pv)) {
+        tvLevelLines.push(tvSeries.createPriceLine({ price: Number(pv.toFixed(2)), color: "#A78BFA", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "Level " + Number(pv).toFixed(2) }));
+      }
+      tvLevelMode = false;
+      var b = document.getElementById("bpAddPriceLvl");
+      if (b) b.classList.remove("primary");
+    });
+
+    if (typeof ResizeObserver === "function") {
+      new ResizeObserver(function () {
+        if (tvChart && mount) tvChart.applyOptions({ width: mount.clientWidth || 760, height: 440 });
+      }).observe(mount);
+    }
+
+    setInterval(function () {
+      if (!tvSeries || !tvCandles.length) return;
+      var last = tvCandles[tvCandles.length - 1];
+      var tgt = getMarketPrice();
+      var nextC = Number((last.close + (tgt - last.close) * 0.25 + (Math.random() - 0.5) * last.close * 0.0005).toFixed(2));
+      var upd = { time: last.time, open: last.open, high: Math.max(last.high, nextC), low: Math.min(last.low, nextC), close: nextC };
+      tvCandles[tvCandles.length - 1] = upd;
+      tvSeries.update(upd);
+    }, 1500);
+  }
+
+  document.addEventListener("input", function (ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest("#view-auth")) snapshotKyc();
+  }, true);
+
+  document.addEventListener("change", function (ev) {
+    if (ev && ev.target && ev.target.closest && ev.target.closest("#view-chart") && ev.target.tagName === "SELECT") {
+      mountTradingViewIntoChartSection();
+      setTimeout(load2100Series, 40);
+    }
+  }, true);
+
+  document.addEventListener("click", function (ev) {
+    var navBtn = ev.target && ev.target.closest ? ev.target.closest(".side-nav .side-item, .side-nav #nav-admin") : null;
+    if (navBtn) {
+      if (navBtn.id === "nav-admin" && getActiveUserEmail() !== OWNER_ADMIN_EMAIL.toLowerCase()) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        applyGalaxyAdminLock();
+        return;
+      }
+      setActiveNavButton(navBtn);
+      setTimeout(function () {
+        orderSideNav();
+        setActiveNavButton(navBtn);
+        applyGalaxyAdminLock();
+        if (navSlug(navBtn) === "trade") mountTradingViewIntoChartSection();
+      }, 30);
+      return;
+    }
+
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+
+    if (btn.id === "bpAddPriceLvl") { tvLevelMode = !tvLevelMode; btn.classList.toggle("primary", tvLevelMode); return; }
+    if (btn.id === "bpClrPriceLvl") {
+      for (var i = 0; i < tvLevelLines.length; i++) { try { tvSeries.removePriceLine(tvLevelLines[i]); } catch (_e) {} }
+      tvLevelLines = [];
+      return;
+    }
+    if (btn.id === "bpShowAll2100") { if (tvChart) tvChart.timeScale().fitContent(); return; }
+    if (btn.id === "adminKycLookupBtn") {
+      var qInp = document.getElementById("adminKycLookupInput");
+      lookupKyc(qInp ? qInp.value : "");
+      return;
+    }
+
+    var up = String(btn.textContent || "").toUpperCase();
+    if (up.indexOf("BUY / LONG") !== -1 || up.indexOf("SELL / SHORT") !== -1) {
+      mountTradingViewIntoChartSection();
+      var sl = 0, tp = 0;
+      var inps = document.querySelectorAll("#view-chart input");
+      for (var j = 0; j < inps.length; j++) {
+        var ph = String(inps[j].placeholder || "").toLowerCase();
+        var v = parseFloat(inps[j].value);
+        if (!isNaN(v) && v > 0) {
+          if (ph.indexOf("stop loss") !== -1) sl = v;
+          if (ph.indexOf("take profit") !== -1) tp = v;
+        }
+      }
+      showTradeLines(up.indexOf("SELL") !== -1 ? "SELL" : "BUY", tvCandles.length ? tvCandles[tvCandles.length - 1].close : getMarketPrice(), sl, tp);
+    }
+  }, true);
+
+  function bootTargetedApp() {
+    orderSideNav();
+    setActiveNavButton(null);
+    applyGalaxyAdminLock();
+    restoreKyc();
+    mountTradingViewIntoChartSection();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(bootTargetedApp, 150); setTimeout(bootTargetedApp, 700); });
+  } else {
+    setTimeout(bootTargetedApp, 150);
+    setTimeout(bootTargetedApp, 700);
+  }
+})();
+</script>
+
+<style id="bpKycLockStyle">
+  .bp-kyc-locked-field {
+    opacity: 0.72 !important;
+    cursor: not-allowed !important;
+    border-color: rgba(245, 158, 11, 0.45) !important;
+    background: rgba(15, 23, 42, 0.55) !important;
+  }
+</style>
+<script>
+(function () {
+  if (window.__bpKycLockEditBound) return;
+  window.__bpKycLockEditBound = true;
+
+  var STORE_KEY = "bp_kyc_records_by_user_v1";
+  var editUnlockedMode = false;
+
+  function esc(v) {
+    return String(v == null || v === "" ? "-" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function loadMap() {
+    try {
+      var r = localStorage.getItem(STORE_KEY);
+      var o = r ? JSON.parse(r) : {};
+      return o && typeof o === "object" ? o : {};
+    } catch (_e) { return {}; }
+  }
+
+  function saveMap(m) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(m)); } catch (_e) {}
+  }
+
+  function renameOtpKycLabels() {
+    var nodes = document.querySelectorAll("button, a, span, div, h1, h2, h3");
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (el.children && el.children.length > 0) continue;
+      var txt = String(el.textContent || "").trim();
+      if (/^OTP\s*&\s*KYC$/i.test(txt)) {
+        el.textContent = "KYC";
+      }
+    }
+  }
+
+  function getActiveUid() {
+    var m = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
+    return m && m[1] ? m[1].trim().toUpperCase() : "BP001";
+  }
+
+  function parseSubmittedSummaryFromDom() {
+    var txt = document.body ? document.body.innerText : "";
+"    var m = txt.match(new RegExp(\"Submitted KYC:\\s*([^\\n]+)\", \"i\"));"
+    if (!m || !m[1]) return null;
+    var parts = m[1].split("•").map(function (s) { return s.trim(); });
+    var rec = {
+      name: parts[0] || "",
+      dob: "",
+      city: "",
+      stateName: "",
+      pan: "",
+      idNumber: "",
+      phone: "",
+      instagram: "",
+      address: "",
+      pincode: ""
+    };
+    for (var i = 1; i < parts.length; i++) {
+      var p = parts[i];
+      if (/^DOB:\s*/i.test(p)) rec.dob = p.replace(/^DOB:\s*/i, "").trim();
+      else if (/^PAN:\s*/i.test(p)) rec.pan = p.replace(/^PAN:\s*/i, "").trim();
+      else if (/^Aadhaar:\s*/i.test(p) || /^ID:\s*/i.test(p)) rec.idNumber = p.replace(/^(Aadhaar|ID):\s*/i, "").trim();
+      else if (/^Phone:\s*/i.test(p)) rec.phone = p.replace(/^Phone:\s*/i, "").trim();
+      else if (/^Insta(?:gram)?:\s*/i.test(p)) rec.instagram = p.replace(/^Insta(?:gram)?:\s*/i, "").trim();
+      else if (p.indexOf(",") !== -1 && !rec.city) {
+        var loc = p.split(",");
+        rec.city = (loc[0] || "").trim();
+        rec.stateName = (loc[1] || "").trim();
+      }
+    }
+    return rec;
+  }
+
+  function getCurrentKycRecord() {
+    var uid = getActiveUid();
+    var map = loadMap();
+    var rec = map[uid] || {};
+    var parsed = parseSubmittedSummaryFromDom();
+    if (parsed) {
+      rec = Object.assign({}, parsed, rec);
+    }
+    function readVal(id) {
+      var el = document.getElementById(id);
+      return el && String(el.value || "").trim() ? String(el.value).trim() : "";
+    }
+    rec.name = readVal("kycFullName") || rec.name || "";
+    rec.dob = readVal("kycDob") || rec.dob || "";
+    rec.stateName = readVal("kycState") || rec.stateName || "";
+    rec.city = readVal("kycCity") || rec.city || "";
+    rec.address = readVal("kycAddress") || rec.address || "";
+    rec.pincode = readVal("kycPincode") || rec.pincode || "";
+    rec.pan = (readVal("kycPan") || rec.pan || "").toUpperCase();
+    rec.idNumber = readVal("kycIdNumber") || rec.idNumber || "";
+    rec.phone = readVal("kycPhone") || rec.phone || "";
+    rec.instagram = readVal("kycInstaInput") || rec.instagram || "";
+    map[uid] = rec;
+    saveMap(map);
+    return rec;
+  }
+
+  function isKycVerified() {
+    var authSec = document.getElementById("view-auth");
+    var scopeText = authSec ? authSec.innerText : (document.body ? document.body.innerText : "");
+    var hasVerified = /\bVERIFIED\b/i.test(scopeText);
+    var rec = getCurrentKycRecord();
+    var hasCoreDetails = Boolean(rec && (rec.pan || rec.idNumber || rec.name));
+    return Boolean(hasVerified && hasCoreDetails);
+  }
+
+  function lockPermanentIdentityFields() {
+    var lockedIds = ["kycPan", "kycIdNumber", "kycPhone"];
+    for (var i = 0; i < lockedIds.length; i++) {
+      var el = document.getElementById(lockedIds[i]);
+      if (!el) continue;
+      el.setAttribute("readonly", "readonly");
+      el.setAttribute("disabled", "disabled");
+      el.classList.add("bp-kyc-locked-field");
+    }
+  }
+
+  function setEditableFieldsState(allowEdit) {
+    var authSec = document.getElementById("view-auth");
+    if (!authSec) return;
+    var lockedIds = ["kycPan", "kycIdNumber", "kycPhone"];
+    var fields = authSec.querySelectorAll("input, select, textarea");
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      if (lockedIds.indexOf(f.id) !== -1) {
+        f.setAttribute("disabled", "disabled");
+        f.setAttribute("readonly", "readonly");
+        f.classList.add("bp-kyc-locked-field");
+      } else {
+        if (allowEdit) {
+          f.removeAttribute("disabled");
+          f.removeAttribute("readonly");
+          f.classList.remove("bp-kyc-locked-field");
+        } else {
+          f.setAttribute("disabled", "disabled");
+          f.classList.add("bp-kyc-locked-field");
+        }
+      }
+    }
+  }
+
+  function isDuplicateAadhaar(aadhaarVal) {
+    var target = String(aadhaarVal || "").replace(/\s+/g, "").trim();
+    if (!target) return false;
+    var uid = getActiveUid();
+    var map = loadMap();
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i++) {
+      if (keys[i].toUpperCase() === uid) continue;
+      var other = map[keys[i]];
+      var otherAadhaar = String((other && other.idNumber) || "").replace(/\s+/g, "").trim();
+      if (otherAadhaar && otherAadhaar === target) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function renderVerifiedKycCard() {
+    var authSec = document.getElementById("view-auth");
+    if (!authSec) return;
+
+    var rec = getCurrentKycRecord();
+    var verified = isKycVerified();
+    var formContainer = document.getElementById("kycFullName") ? document.getElementById("kycFullName").closest("div.card, form, section") : null;
+
+    var panel = document.getElementById("bpVerifiedKycPanel");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "bpVerifiedKycPanel";
+      panel.style.cssText = "margin-top:14px;padding:16px;border-radius:12px;background:rgba(15,23,42,0.88);border:1px solid rgba(52,211,153,0.35);";
+      authSec.appendChild(panel);
+    }
+
+    if (!verified) {
+      panel.style.display = "none";
+      if (formContainer) formContainer.style.display = "";
+      lockPermanentIdentityFields();
+      return;
+    }
+
+    // Hide blank refill form once verified unless user clicked Edit
+    if (formContainer) {
+      formContainer.style.display = editUnlockedMode ? "" : "none";
+    }
+    setEditableFieldsState(editUnlockedMode);
+
+    panel.style.display = "block";
+    panel.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
+        '<div>' +
+          '<strong style="font-size:15px;color:#34D399;">KYC Verified — Submitted Details</strong>' +
+          '<div class="muted" style="font-size:12px;margin-top:2px;">PAN, Aadhaar / ID Number, and Phone Number are locked. Click Edit to update unlocked details.</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;">' +
+          '<button type="button" id="bpToggleEditKycBtn" class="act-btn" style="padding:6px 12px;font-size:12px;">' + (editUnlockedMode ? "Done Editing" : "Edit") + '</button>' +
+          (editUnlockedMode ? '<button type="button" id="bpSaveEditedKycBtn" class="act-btn primary" style="padding:6px 12px;font-size:12px;">Save Changes</button>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;font-size:13px;">' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">FULL NAME</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.name) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">DATE OF BIRTH</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.dob) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PAN NUMBER (LOCKED)</div><div style="font-weight:700;margin-top:2px;color:#FBBF24;">' + esc(rec.pan) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">AADHAAR / ID NUMBER (LOCKED)</div><div style="font-weight:700;margin-top:2px;color:#FBBF24;">' + esc(rec.idNumber) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">PHONE NUMBER (LOCKED)</div><div style="font-weight:700;margin-top:2px;color:#FBBF24;">' + esc(rec.phone) + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">INSTAGRAM ID (OPTIONAL)</div><div style="font-weight:700;margin-top:2px;">' + esc(rec.instagram || "Not provided") + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">CITY &amp; STATE</div><div style="font-weight:700;margin-top:2px;">' + esc([rec.city, rec.stateName].filter(Boolean).join(", ") || "-") + '</div></div>' +
+        '<div class="info-box" style="margin:0;padding:10px;"><div class="muted" style="font-size:11px;">ADDRESS &amp; PIN</div><div style="font-weight:700;margin-top:2px;">' + esc([rec.address, rec.pincode].filter(Boolean).join(" - ") || "-") + '</div></div>' +
+      '</div>';
+  }
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+
+    if (btn.id === "bpToggleEditKycBtn") {
+      editUnlockedMode = !editUnlockedMode;
+      renderVerifiedKycCard();
+      return;
+    }
+
+    if (btn.id === "bpSaveEditedKycBtn") {
+      getCurrentKycRecord();
+      editUnlockedMode = false;
+      renderVerifiedKycCard();
+      return;
+    }
+
+    var lbl = String(btn.textContent || "").toUpperCase();
+    if (lbl.indexOf("SUBMIT KYC") !== -1 || lbl.indexOf("VERIFY") !== -1) {
+      var idInp = document.getElementById("kycIdNumber");
+      if (idInp && isDuplicateAadhaar(idInp.value)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        alert("Same Aadhaar / ID number se dobara verify ya submit nahi kiya ja sakta.");
+        return;
+      }
+      setTimeout(function () {
+        editUnlockedMode = false;
+        renderVerifiedKycCard();
+      }, 120);
+    }
+  }, true);
+
+  function syncKycStateView() {
+    renameOtpKycLabels();
+    renderVerifiedKycCard();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      setTimeout(syncKycStateView, 150);
+      setTimeout(syncKycStateView, 750);
+    });
+  } else {
+    setTimeout(syncKycStateView, 150);
+    setTimeout(syncKycStateView, 750);
+  }
+})();
+</script>
+<script>
+(function () {
+  if (window.__bpRankTicketKycFixLoaded) return;
+  window.__bpRankTicketKycFixLoaded = true;
+
+  var TICKET_STORE_KEY = "bp_support_tickets_sync_v1";
+
+  function esc(v) {
+    return String(v == null || v === "" ? "-" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function parseMoney(str) {
+    var n = parseFloat(String(str || "").replace(/[^0-9.-]+/g, ""));
+    return isNaN(n) ? 0 : n;
+  }
+
+  /* ---------------- 1. RANKING BY CAPITAL GROWTH % ---------------- */
+  function recomputeLeaderboardByGrowth() {
+    var rankSec = document.getElementById("view-ranking");
+    if (!rankSec) return;
+    var rows = Array.prototype.slice.call(rankSec.querySelectorAll("table tbody tr"));
+    if (!rows.length) return;
+
+    var entries = rows.map(function (tr, idx) {
+      var cells = Array.prototype.slice.call(tr.children);
+      var playerText = cells[1] ? cells[1].textContent.trim() : ("Player #" + (idx + 1));
+      var retText = cells[2] ? cells[2].textContent.trim() : "0.00%";
+      var ddText = cells[3] ? cells[3].textContent.trim() : "0.00%";
+      var eqText = cells[4] ? cells[4].textContent.trim() : "$0";
+      var stateText = cells[5] ? cells[5].textContent.trim() : "active";
+
+      var eqVal = parseMoney(eqText);
+      var retPct = parseFloat(retText.replace(/[^0-9.-]+/g, ""));
+      if (isNaN(retPct)) retPct = 0;
+
+      // If retPct is 0, check if account/position equity differs from default 10000
+      var startCap = 10000;
+      var st = window.currentState || window.appState || null;
+      if (st) {
+        var pool = []
+          .concat(Array.isArray(st.accounts) ? st.accounts : [])
+          .concat(Array.isArray(st.competitionAccounts) ? st.competitionAccounts : [])
+          .concat(Array.isArray(st.leaderboards) ? st.leaderboards : []);
+        for (var i = 0; i < pool.length; i++) {
+          var item = pool[i];
+          if (!item) continue;
+          var labelMatch = playerText.indexOf(String(item.bpId || "")) !== -1 || playerText.indexOf(String(item.name || "")) !== -1;
+          if (labelMatch) {
+            var sCap = Number(item.startCapital || item.startingCapital || item.initialBalance || 10000);
+            var curEq = Number(item.equity || item.currentEquity || item.balance || eqVal || sCap);
+            if (sCap > 0) {
+              startCap = sCap;
+              eqVal = curEq;
+              retPct = ((curEq - sCap) / sCap) * 100;
+            }
+          }
+        }
+      }
+
+      if (retPct !== 0 && Math.abs(1 + retPct / 100) > 0.0001) {
+        startCap = eqVal / (1 + retPct / 100);
+      }
+
+      var pnlDollar = eqVal - startCap;
+
+      return {
+        tr: tr,
+        playerText: playerText,
+        startCap: startCap,
+        eqVal: eqVal,
+        pnlDollar: pnlDollar,
+        retPct: retPct,
+        ddText: ddText,
+        stateText: stateText
+      };
+    });
+
+    entries.sort(function (a, b) {
+      if (b.retPct !== a.retPct) return b.retPct - a.retPct;
+      return b.eqVal - a.eqVal;
+    });
+
+    var tbody = rows[0].parentElement;
+    if (!tbody) return;
+
+    for (var r = 0; r < entries.length; r++) {
+      var e = entries[r];
+      var sign = e.retPct > 0 ? "+" : "";
+      var pnlSign = e.pnlDollar > 0 ? "+" : (e.pnlDollar < 0 ? "-" : "");
+      var color = e.retPct > 0 ? "#34D399" : (e.retPct < 0 ? "#F87171" : "#CBD5E1");
+
+      e.tr.innerHTML =
+        '<td style="font-weight:700;">#' + (r + 1) + '</td>' +
+        '<td>' + esc(e.playerText) + '</td>' +
+        '<td style="font-weight:700;color:' + color + ';">' + sign + e.retPct.toFixed(2) + '% <span class="muted" style="font-size:11px;font-weight:400;">(' + pnlSign + '$' + Math.abs(e.pnlDollar).toFixed(2) + ')</span></td>' +
+        '<td>' + esc(e.ddText) + '</td>' +
+        '<td><strong>$' + e.eqVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong> <span class="muted" style="font-size:11px;">(Start: $' + e.startCap.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ')</span></td>' +
+        '<td>' + esc(e.stateText) + '</td>';
+
+      tbody.appendChild(e.tr);
+    }
+  }
+
+  /* ---------------- 2. HIDE STEP 2 KYC FORM WHEN VERIFIED ---------------- */
+  function hideVerifiedStep2KycForm() {
+    var authSec = document.getElementById("view-auth");
+    if (!authSec) return;
+    var hasVerified = /\bVERIFIED\b/i.test(authSec.innerText || "");
+    if (!hasVerified) return;
+
+    var step2Heading = null;
+    var hs = authSec.querySelectorAll("h2, h3, .card-title");
+    for (var i = 0; i < hs.length; i++) {
+      if ((hs[i].textContent || "").indexOf("Step 2: KYC Verification Details") !== -1) {
+        step2Heading = hs[i];
+        break;
+      }
+    }
+    if (!step2Heading) return;
+
+    // Walk up only to the inner Step 2 block/card (not the entire Step 1 + Step 2 wrapper)
+    var node = step2Heading.parentElement;
+    while (node && node !== authSec) {
+      var txt = node.innerText || "";
+      if (txt.indexOf("Step 1:") === -1 && (node.querySelector("#kycFullName") || node.querySelector("#kycIdNumber"))) {
+        node.style.display = "none";
+        return;
+      }
+      node = node.parentElement;
+    }
+
+    // Fallback: hide form elements directly after Step 2 heading until next heading
+    var sib = step2Heading.nextElementSibling;
+    while (sib) {
+      if (/^H[1-3]$/i.test(sib.tagName)) break;
+      sib.style.display = "none";
+      sib = sib.nextElementSibling;
+    }
+    step2Heading.style.display = "none";
+  }
+
+  /* ---------------- 3. SUPPORT TICKETS SYNC TO ADMIN PANEL ---------------- */
+  function readSyncedTickets() {
+    try {
+      var raw = localStorage.getItem(TICKET_STORE_KEY);
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_e) { return []; }
+  }
+
+  function writeSyncedTickets(arr) {
+    try { localStorage.setItem(TICKET_STORE_KEY, JSON.stringify(arr)); } catch (_e) {}
+  }
+
+  function captureTicketFromForm() {
+    var ticketSec = document.getElementById("view-tickets");
+    if (!ticketSec) return;
+    var inputs = Array.prototype.slice.call(ticketSec.querySelectorAll("input, textarea, select"));
+    var subject = "", category = "General", message = "";
+    for (var i = 0; i < inputs.length; i++) {
+      var el = inputs[i];
+      var v = String(el.value || "").trim();
+      if (!v) continue;
+      if (el.tagName === "SELECT") category = v;
+      else if (el.tagName === "TEXTAREA") message = v;
+      else if (!subject) subject = v;
+    }
+    if (!subject && !message) return;
+
+    var uidMatch = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
+    var bpId = uidMatch && uidMatch[1] ? uidMatch[1].trim() : "BP001";
+    var list = readSyncedTickets();
+    list.unshift({
+      id: "TKT-" + String(Date.now()).slice(-6),
+      bpId: bpId,
+      category: category,
+      subject: subject || "Support Request",
+      message: message || subject,
+      status: "OPEN",
+      createdAt: new Date().toLocaleString()
+    });
+    writeSyncedTickets(list.slice(0, 100));
+  }
+
+  function renderTicketsInAdminView() {
+    var adminSec = document.getElementById("view-admin");
+    if (!adminSec) return;
+    var list = readSyncedTickets();
+    if (!list.length) return;
+
+    var box = document.getElementById("bpAdminSyncedTicketsBox");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "bpAdminSyncedTicketsBox";
+      box.style.cssText = "margin-top:14px;padding:14px;border-radius:12px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.22);";
+      adminSec.appendChild(box);
+    }
+
+    var rowsHtml = list.map(function (t) {
+      return (
+        '<div class="info-box" style="margin-bottom:8px;padding:10px;border-radius:10px;">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+            '<strong>' + esc(t.id) + ' • ' + esc(t.bpId) + ' (' + esc(t.category) + ')</strong>' +
+            '<span class="badge">' + esc(t.status) + '</span>' +
+          '</div>' +
+          '<div style="font-weight:700;margin-top:4px;">' + esc(t.subject) + '</div>' +
+          '<div style="font-size:12.5px;margin-top:2px;">' + esc(t.message) + '</div>' +
+          '<div class="muted" style="font-size:11px;margin-top:4px;">' + esc(t.createdAt) + '</div>' +
+        '</div>'
+      );
+    }).join("");
+
+    box.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+        '<strong style="font-size:14px;color:#38BDF8;">Raised User Tickets (' + list.length + ')</strong>' +
+        '<span class="badge">LIVE SYNC</span>' +
+      '</div>' + rowsHtml;
+  }
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+    if (btn.closest && btn.closest("#view-tickets")) {
+      var t = String(btn.textContent || "").toLowerCase();
+      if (t.indexOf("raise") !== -1 || t.indexOf("submit") !== -1 || t.indexOf("send") !== -1 || t.indexOf("create") !== -1) {
+        captureTicketFromForm();
+        setTimeout(renderTicketsInAdminView, 120);
+      }
+    }
+  }, true);
+
+  function runFixes() {
+    recomputeLeaderboardByGrowth();
+    hideVerifiedStep2KycForm();
+    renderTicketsInAdminView();
+  }
+
+  setInterval(runFixes, 3000);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(runFixes, 180); setTimeout(runFixes, 800); });
+  } else {
+    setTimeout(runFixes, 180);
+    setTimeout(runFixes, 800);
+  }
+})();
+</script>
+<script>
+(function () {
+  if (window.__bpAdminStatsAndKycLookupBound) return;
+  window.__bpAdminStatsAndKycLookupBound = true;
+
+  var KYC_MAP_KEY = "bp_kyc_records_by_user_v1";
+  var REG_EMAILS_KEY = "bp_registered_emails_v1";
+
+  function esc(v) {
+    return String(v == null || v === "" ? "-" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function getStoredKycMap() {
+    try {
+      var r = localStorage.getItem(KYC_MAP_KEY);
+      var o = r ? JSON.parse(r) : {};
+      return o && typeof o === "object" ? o : {};
+    } catch (_e) { return {}; }
+  }
+
+  function getStoredEmailsMap() {
+    try {
+      var r = localStorage.getItem(REG_EMAILS_KEY);
+      var o = r ? JSON.parse(r) : {};
+      return o && typeof o === "object" ? o : {};
+    } catch (_e) { return {}; }
+  }
+
+  function collectAllUsersAndKyc() {
+    var byId = {};
+    var st = window.currentState || window.appState || null;
+
+    function mergeRecord(uidRaw, rec, extra) {
+      var uid = String(uidRaw || (rec && (rec.bpId || rec.userId)) || "").trim().toUpperCase();
+      if (!uid) return;
+      rec = rec && typeof rec === "object" ? rec : {};
+      extra = extra && typeof extra === "object" ? extra : {};
+      var prev = byId[uid] || { bpId: uid, kyc: {} };
+      var mergedKyc = Object.assign({}, prev.kyc || {}, rec, extra);
+      byId[uid] = Object.assign({}, prev, {
+        bpId: uid,
+        name: mergedKyc.fullName || mergedKyc.legalName || mergedKyc.name || prev.name || "",
+        email: mergedKyc.email || prev.email || "",
+        phone: mergedKyc.phone || mergedKyc.phoneNumber || prev.phone || "",
+        kyc: mergedKyc
+      });
+    }
+
+    var dirRows = document.querySelectorAll("#view-admin table tbody tr");
+    for (var i = 0; i < dirRows.length; i++) {
+      var cells = dirRows[i].children;
+      if (cells && cells.length >= 3) {
+        var uid = String(cells[0].textContent || "").trim().toUpperCase();
+        var uname = String(cells[1].textContent || "").trim();
+        var uemail = String(cells[2].textContent || "").trim();
+        if (/^BP\d+/i.test(uid)) {
+          mergeRecord(uid, {}, { name: uname, email: uemail });
+        }
+      }
+    }
+
+    var emails = getStoredEmailsMap();
+    Object.keys(emails).forEach(function (em) {
+      var info = emails[em] || {};
+      if (info.uid) {
+        mergeRecord(info.uid, {}, { email: em, createdAt: info.updatedAt || Date.now() });
+      }
+    });
+
+    var kycMap = getStoredKycMap();
+// BP_MIRROR_STATE_KYC_TO_MAP
+    try {
+      if (st && Array.isArray(st.kycRequests)) {
+        for (var mIdx = 0; mIdx < st.kycRequests.length; mIdx++) {
+          var mItem = st.kycRequests[mIdx];
+          if (mItem && mItem.bpId) {
+            kycMap[String(mItem.bpId).trim().toUpperCase()] = Object.assign(
+              {},
+              kycMap[String(mItem.bpId).trim().toUpperCase()] || {},
+              mItem
+            );
+          }
+        }
+        localStorage.setItem(KYC_MAP_KEY, JSON.stringify(kycMap));
+      }
+    } catch (_e) {}
+    Object.keys(kycMap).forEach(function (rawUid) {
+      mergeRecord(rawUid, kycMap[rawUid], {});
+    });
+
+    if (st && Array.isArray(st.users)) {
+      for (var uIdx = 0; uIdx < st.users.length; uIdx++) {
+        var uObj = st.users[uIdx];
+        if (uObj && (uObj.kyc || uObj.panNumber || uObj.idNumber)) {
+          mergeRecord(uObj.bpId, uObj.kyc || uObj, { email: uObj.email || "", name: uObj.name || "" });
+        }
+      }
+    }
+
+    if (st && Array.isArray(st.kycRequests)) {
+      for (var k = 0; k < st.kycRequests.length; k++) {
+        var kr = st.kycRequests[k];
+        if (kr) mergeRecord(kr.bpId, kr, {});
+      }
+    }
+
+    return Object.keys(byId).sort().map(function (k) { return byId[k]; });
+  }
+
+  function syncAdminUserCounts() {
+    var adminSec = document.getElementById("view-admin");
+    if (!adminSec) return;
+    var users = collectAllUsersAndKyc();
+    var totalCount = Math.max(1, users.length);
+
+    var cards = adminSec.querySelectorAll("div, section, .card, .info-box");
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (c.children && c.children.length > 3) continue;
+      var txt = String(c.textContent || "");
+      if (
+        txt.indexOf("Total Registrations") !== -1 ||
+        txt.indexOf("New Users (24h)") !== -1 ||
+        txt.indexOf("Total Users") !== -1 ||
+        txt.indexOf("Active Users") !== -1
+      ) {
+        var numNodes = c.querySelectorAll("strong, b, h1, h2, h3, h4, span, div");
+        for (var j = 0; j < numNodes.length; j++) {
+          var nn = numNodes[j];
+          if (nn.children && nn.children.length > 0) continue;
+          if (/^\d+$/.test(String(nn.textContent || "").trim())) {
+            nn.textContent = String(totalCount);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  function ensureKycLookupResultBox() {
+    var headings = document.querySelectorAll("h1, h2, h3, h4, div, span");
+    var anchorCard = null;
+    for (var i = 0; i < headings.length; i++) {
+      if ((headings[i].textContent || "").indexOf("KYC Details Lookup by User ID") !== -1) {
+        anchorCard = headings[i].closest(".card, section, div") || headings[i].parentElement;
+        break;
+      }
+    }
+    if (!anchorCard) return null;
+
+    var box = document.getElementById("bpKycLookupResultBox");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "bpKycLookupResultBox";
+      box.style.cssText = "position:static;float:none;width:100%;box-sizing:border-box;margin-top:10px;margin-bottom:14px;padding:12px;border-radius:10px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.25);font-size:13px;clear:both;";
+      anchorCard.insertAdjacentElement("afterend", box);
+    } else if (box.previousElementSibling !== anchorCard) {
+      box.style.position = "static";
+      box.style.float = "none";
+      box.style.width = "100%";
+      box.style.clear = "both";
+      anchorCard.insertAdjacentElement("afterend", box);
+    }
+    return box;
+  }
+
+  function formatKycCard(u) {
+    var k = u.kyc || {};
+    var fullName = k.fullName || k.name || u.name || "-";
+    var dob = k.dob || "-";
+    var pan = k.panNumber || k.pan || "-";
+    var idNum = k.idNumber || k.idDocumentNumber || "-";
+    var phone = k.phone || k.phoneNumber || u.phone || "-";
+    var insta = k.instagram || k.instagramId || "-";
+    var loc = [k.city, k.stateName].filter(Boolean).join(", ") || "-";
+    var addr = [k.address, k.pincode].filter(Boolean).join(" - ") || "-";
+
+    return (
+      '<div style="padding:10px;margin-bottom:8px;border-radius:8px;background:rgba(30,41,59,0.65);border:1px solid rgba(148,163,184,0.16);">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+          '<strong>' + esc(u.bpId) + ' — ' + esc(fullName) + '</strong>' +
+          '<span class="badge">' + esc(u.email || k.email || "-") + '</span>' +
+        '</div>' +
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px;font-size:12px;">' +
+          '<div><span class="muted">DOB:</span> <strong>' + esc(dob) + '</strong></div>' +
+          '<div><span class="muted">PAN:</span> <strong>' + esc(pan) + '</strong></div>' +
+          '<div><span class="muted">Aadhaar / ID:</span> <strong>' + esc(idNum) + '</strong></div>' +
+          '<div><span class="muted">Phone:</span> <strong>' + esc(phone) + '</strong></div>' +
+          '<div><span class="muted">Instagram:</span> <strong>' + esc(insta) + '</strong></div>' +
+          '<div><span class="muted">City / State:</span> <strong>' + esc(loc) + '</strong></div>' +
+          '<div style="grid-column:1/-1;"><span class="muted">Address / PIN:</span> <strong>' + esc(addr) + '</strong></div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  function runKycLookup(showAll) {
+    var box = ensureKycLookupResultBox();
+    if (!box) return;
+    var all = collectAllUsersAndKyc();
+    var inp = document.querySelector('input[placeholder*="BP001"], input[id*="kycLookup"], input[id*="KycLookup"]');
+    var q = showAll ? "" : String((inp && inp.value) || "").trim().toUpperCase();
+
+    var matches = all.filter(function (u) {
+      if (!q) return Boolean(u.kyc && (u.kyc.panNumber || u.kyc.pan || u.kyc.idNumber || u.kyc.fullName || u.kyc.name));
+      return String(u.bpId || "").toUpperCase().indexOf(q) !== -1 ||
+             String(u.name || "").toUpperCase().indexOf(q) !== -1 ||
+             String(u.email || "").toUpperCase().indexOf(q) !== -1;
+    });
+
+    if (!matches.length) {
+      box.innerHTML = '<div class="muted">No KYC records found for ' + esc(q || "submitted users") + '.</div>';
+      return;
+    }
+
+    box.innerHTML = matches.map(formatKycCard).join("");
+  }
+
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
+    if (!btn) return;
+    var lbl = String(btn.textContent || "").trim().toUpperCase();
+    if (lbl.indexOf("SEARCH USER KYC") !== -1) {
+      setTimeout(function () { runKycLookup(false); }, 60);
+    } else if (lbl.indexOf("ALL SUBMITTED KYC") !== -1) {
+      setTimeout(function () { runKycLookup(true); }, 60);
+    }
+  }, true);
+
+  function tick() {
+    syncAdminUserCounts();
+    var box = document.getElementById("bpKycLookupResultBox");
+    if (box && box.innerHTML.trim() !== "") {
+      runKycLookup(false);
+    }
+  }
+
+  setInterval(tick, 3000);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { setTimeout(tick, 200); });
+  } else {
+    setTimeout(tick, 200);
+  }
+})();
+</script>
+
+<script>
+(function () {
+  function toFiniteNum(v) {
+    if (typeof v === "number" && Number.isFinite(v)) return v;
+    if (typeof v === "string" && v.trim() !== "" && !isNaN(Number(v.trim()))) return Number(v.trim());
+    return null;
+  }
+
+  function extractBp(obj, depth) {
+    if (!obj || typeof obj !== "object" || depth > 3) return null;
+    const keys = ["bpBalance", "bp_balance", "bpCoins", "bp_coins", "bp"];
+    for (const k of keys) {
+      if (Object.prototype.hasOwnProperty.call(obj, k)) {
+        const n = toFiniteNum(obj[k]);
+        if (n !== null) return n;
+      }
+    }
+    for (const k of Object.keys(obj)) {
+      if (/bp|wallet|coin/i.test(k) && obj[k] && typeof obj[k] === "object") {
+        const sub = extractBp(obj[k], depth + 1);
+        if (sub !== null) return sub;
+      }
+    }
+    return null;
+  }
+
+  function getBpValue() {
+    const roots = [window.__BP_STATE__, window.BP_STATE__, window.appState, window.state];
+    for (const r of roots) {
+      const val = extractBp(r, 0);
+      if (val !== null) return val;
+    }
+    return 0;
+  }
+
+  function refreshBpPill() {
+    const el = document.getElementById("bp-coin-amount");
+    if (!el) return;
+    const next = String(getBpValue());
+    if (el.textContent !== next) el.textContent = next;
+  }
+
+  document.addEventListener("DOMContentLoaded", refreshBpPill);
+  setInterval(refreshBpPill, 800);
+})();
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script>
+(function () {
+  if (window.__bpCleanNormalDeskLoaded) return;
+  window.__bpCleanNormalDeskLoaded = true;
+
+  const MAX_24H = 5;
+  const WINDOW_24H_MS = 24 * 60 * 60 * 1000;
+  const CHAT_KEY = "bharatpips_desk_chats_v2";
+  let selectedTicketId = "";
+  let currentContext = "user"; // "user" in Tickets & Alerts, "admin" when opened from Admin Panel
+
+  function loadChats() {
+    try {
+      const raw = localStorage.getItem(CHAT_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveChats(obj) {
+    try {
+      localStorage.setItem(CHAT_KEY, JSON.stringify(obj));
+      if (window.__BP_STATE__ && typeof window.__BP_STATE__ === "object") {
+        window.__BP_STATE__.deskChats = obj;
+      }
+      if (typeof window.persistState === "function") {
+        window.persistState();
+      }
+    } catch (_) {}
+  }
+
+  function getUserId() {
+    return (
+      window.__BP_STATE__?.user?.id ||
+      window.__BP_STATE__?.user?.email ||
+      document.body?.innerText?.match(/ID:\s*([A-Za-z0-9_-]+)/)?.[1] ||
+      "BP001"
+    );
+  }
+
+  function count24hUserMsgs(uid) {
+    const chats = loadChats();
+    const cutoff = Date.now() - WINDOW_24H_MS;
+    let total = 0;
+    Object.keys(chats).forEach(function (tid) {
+      const list = Array.isArray(chats[tid]) ? chats[tid] : [];
+      list.forEach(function (m) {
+        if (
+          m &&
+          m.from === "user" &&
+          String(m.userId || uid) === String(uid) &&
+          Number(m.ts || 0) >= cutoff
+        ) {
+          total += 1;
+        }
+      });
+    });
+    return total;
+  }
+
+  function notifyUser(title, text) {
+    try {
+      const st = window.currentState || window.__BP_STATE__;
+      if (!st) return;
+      st.notifications = Array.isArray(st.notifications) ? st.notifications : [];
+      st.notifications.unshift({
+        id: "notif_" + Date.now(),
+        title: title,
+        body: text,
+        read: false
+      });
+      if (typeof window.render === "function") window.render(st);
+    } catch (_) {}
+  }
+
+  function syncUnreadBadge() {
+    try {
+      const st = window.currentState || window.__BP_STATE__;
+      const badge = document.getElementById("notifBadge");
+      if (!badge || !st || !Array.isArray(st.notifications)) return;
+      const unread = st.notifications.filter(function (n) { return !n.read; }).length;
+      badge.textContent = unread + " Unread";
+    } catch (_) {}
+  }
+
+  function ensureUserChatCard() {
+    const viewTickets = document.getElementById("view-tickets");
+    if (!viewTickets) return null;
+
+    const cardHead = viewTickets.querySelector(".card-head");
+    if (cardHead && !document.getElementById("bp-24h-quota-pill")) {
+      const pill = document.createElement("span");
+      pill.id = "bp-24h-quota-pill";
+      pill.className = "badge";
+      pill.style.cssText =
+        "background:#0F172A;color:#CBD5E1;border:1px solid rgba(148,163,184,0.22);font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;";
+      cardHead.appendChild(pill);
+    }
+
+    let card = document.getElementById("bp-user-ticket-chat-card");
+    if (!card) {
+      card = document.createElement("div");
+      card.id = "bp-user-ticket-chat-card";
+      card.className = "card";
+      card.style.cssText = "display:flex;flex-direction:column;gap:12px;";
+      card.innerHTML = [
+        '<div class="card-head" style="margin-bottom:0;">',
+        '  <div>',
+        '    <h2 class="card-title" id="bp-user-chat-title" style="margin:0;">Support Chat</h2>',
+        '    <div id="bp-user-chat-sub" style="font-size:12px;color:#94A3B8;margin-top:3px;">Select a ticket to view conversation</div>',
+        '  </div>',
+        '  <span class="badge">SUPPORT</span>',
+        '</div>',
+        '<div id="bp-user-chat-list" style="min-height:190px;max-height:280px;overflow-y:auto;padding:12px;border-radius:10px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);display:flex;flex-direction:column;gap:8px;"></div>',
+        '<div style="display:flex;gap:8px;align-items:center;">',
+        '  <input id="bp-user-chat-input" type="text" placeholder="Write a message..." style="flex:1;padding:9px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '  <button type="button" id="bp-user-chat-send" class="act-btn primary">Send</button>',
+        '</div>'
+      ].join("");
+
+      viewTickets.appendChild(card);
+
+      document.getElementById("bp-user-chat-send").addEventListener("click", function () {
+        sendMessageFrom("user");
+      });
+      document.getElementById("bp-user-chat-input").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          sendMessageFrom("user");
+        }
+      });
+    }
+
+    return card;
+  }
+
+  function ensureAdminReplyDrawer() {
+    let drawer = document.getElementById("bp-admin-ticket-drawer");
+    if (drawer) return drawer;
+
+    drawer = document.createElement("div");
+    drawer.id = "bp-admin-ticket-drawer";
+    drawer.style.cssText =
+      "position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.75);padding:16px;";
+
+    drawer.innerHTML = [
+      '<div style="width:100%;max-width:540px;background:#0F172A;border:1px solid rgba(148,163,184,0.24);border-radius:14px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);color:#F8FAFC;">',
+      '  <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;border-bottom:1px solid rgba(148,163,184,0.16);background:#111827;">',
+      '    <div>',
+      '      <div id="bp-adm-tkt-title" style="font-size:15px;font-weight:700;">Ticket</div>',
+      '      <div id="bp-adm-tkt-sub" style="font-size:12px;color:#94A3B8;margin-top:2px;">Admin Ticket Thread & Reply</div>',
+      '    </div>',
+      '    <button type="button" id="bp-adm-tkt-close" style="padding:6px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.25);background:#1E293B;color:#F8FAFC;cursor:pointer;font-size:12px;">Close</button>',
+      '  </div>',
+      '  <div id="bp-adm-tkt-list" style="max-height:300px;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:8px;background:#0B1120;"></div>',
+      '  <div style="padding:12px 16px;border-top:1px solid rgba(148,163,184,0.16);background:#111827;display:flex;gap:8px;align-items:center;">',
+      '    <input id="bp-adm-tkt-input" type="text" placeholder="Write admin reply..." style="flex:1;padding:9px 12px;border-radius:8px;border:1px solid rgba(148,163,184,0.25);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+      '    <button type="button" id="bp-adm-tkt-send" style="padding:9px 14px;border-radius:8px;border:none;background:#10B981;color:#052E16;font-weight:700;cursor:pointer;font-size:13px;">Reply</button>',
+      '  </div>',
+      '</div>'
+    ].join("");
+
+    document.body.appendChild(drawer);
+
+    document.getElementById("bp-adm-tkt-close").addEventListener("click", function () {
+      drawer.style.display = "none";
+    });
+    drawer.addEventListener("click", function (e) {
+      if (e.target === drawer) drawer.style.display = "none";
+    });
+    document.getElementById("bp-adm-tkt-send").addEventListener("click", function () {
+      sendMessageFrom("admin");
+    });
+    document.getElementById("bp-adm-tkt-input").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sendMessageFrom("admin");
+      }
+    });
+
+    return drawer;
+  }
+
+  function renderBubbleList(container, msgs, perspective) {
+    if (!container) return;
+    const uid = getUserId();
+    container.innerHTML = "";
+
+    if (!msgs || !msgs.length) {
+      container.innerHTML = '<div style="color:#94A3B8;font-size:13px;text-align:center;padding:24px 10px;">No messages yet.</div>';
+      return;
+    }
+
+    msgs.forEach(function (m) {
+      const mine = m.from === perspective;
+      const bubble = document.createElement("div");
+      bubble.style.cssText =
+        "max-width:78%;padding:9px 12px;border-radius:12px;font-size:13px;line-height:1.45;" +
+        (mine
+          ? "align-self:flex-end;background:rgba(16,185,129,0.18);border:1px solid rgba(16,185,129,0.42);color:#ECFDF5;border-bottom-right-radius:3px;"
+          : "align-self:flex-start;background:#1E293B;border:1px solid rgba(148,163,184,0.24);color:#F8FAFC;border-bottom-left-radius:3px;");
+
+      const meta = document.createElement("div");
+      meta.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:3px;font-weight:600;";
+      const author = m.from === "admin" ? "Support" : "User (" + (m.userId || uid) + ")";
+      meta.textContent = (mine ? "You" : author) + (m.time ? " - " + m.time : "");
+
+      const body = document.createElement("div");
+      body.textContent = m.text || "";
+
+      bubble.appendChild(meta);
+      bubble.appendChild(body);
+      container.appendChild(bubble);
+    });
+
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function renderAllViews() {
+    ensureUserChatCard();
+    const uid = getUserId();
+    const used = count24hUserMsgs(uid);
+    const pill = document.getElementById("bp-24h-quota-pill");
+    if (pill) pill.textContent = "24h Quota: " + used + "/" + MAX_24H;
+
+    const chats = loadChats();
+    const msgs = selectedTicketId && Array.isArray(chats[selectedTicketId]) ? chats[selectedTicketId] : [];
+
+    const userTitle = document.getElementById("bp-user-chat-title");
+    const userSub = document.getElementById("bp-user-chat-sub");
+    if (userTitle) userTitle.textContent = selectedTicketId ? "Ticket #" + selectedTicketId : "Support Chat";
+    if (userSub) {
+      userSub.textContent = selectedTicketId
+        ? "24h Messages: " + used + "/" + MAX_24H + " used"
+        : "Select a ticket to view messages and reply";
+    }
+    renderBubbleList(document.getElementById("bp-user-chat-list"), msgs, "user");
+
+    const drawer = document.getElementById("bp-admin-ticket-drawer");
+    if (drawer && drawer.style.display === "flex" && selectedTicketId) {
+      const admTitle = document.getElementById("bp-adm-tkt-title");
+      if (admTitle) admTitle.textContent = "Ticket #" + selectedTicketId;
+      renderBubbleList(document.getElementById("bp-adm-tkt-list"), msgs, "admin");
+    }
+  }
+
+  function sendMessageFrom(sender) {
+    const input =
+      sender === "admin"
+        ? document.getElementById("bp-adm-tkt-input")
+        : document.getElementById("bp-user-chat-input");
+    if (!input) return;
+    const text = (input.value || "").trim();
+    if (!text) return;
+
+    if (!selectedTicketId) {
+      alert("Please select or open a ticket first.");
+      return;
+    }
+
+    const uid = getUserId();
+    if (sender === "user") {
+      const used = count24hUserMsgs(uid);
+      if (used >= MAX_24H) {
+        alert("24 hours limit reached: maximum 5 messages allowed per 24 hours.");
+        return;
+      }
+    }
+
+    const chats = loadChats();
+    chats[selectedTicketId] = Array.isArray(chats[selectedTicketId]) ? chats[selectedTicketId] : [];
+    chats[selectedTicketId].push({
+      from: sender,
+      userId: sender === "admin" ? "ADMIN" : uid,
+      text: text,
+      ts: Date.now(),
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    });
+    saveChats(chats);
+    input.value = "";
+
+    if (sender === "admin") {
+      notifyUser("Support Reply", "New reply on Ticket #" + selectedTicketId + ": " + text);
+    }
+
+    renderAllViews();
+    wireRows();
+  }
+
+  window.bpOpenAdminTicket = function (tid, subject) {
+    selectedTicketId = String(tid || "");
+    currentContext = "admin";
+    const chats = loadChats();
+    if (selectedTicketId && (!Array.isArray(chats[selectedTicketId]) || chats[selectedTicketId].length === 0)) {
+      chats[selectedTicketId] = [
+        {
+          from: "user",
+          userId: getUserId(),
+          text: subject || "Support ticket raised",
+          ts: Date.now(),
+          time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        }
+      ];
+      saveChats(chats);
+    }
+
+    const drawer = ensureAdminReplyDrawer();
+    document.getElementById("bp-adm-tkt-title").textContent = "Ticket #" + selectedTicketId + (subject ? " - " + subject : "");
+    renderBubbleList(document.getElementById("bp-adm-tkt-list"), chats[selectedTicketId] || [], "admin");
+    drawer.style.display = "flex";
+    const inp = document.getElementById("bp-adm-tkt-input");
+    if (inp) inp.focus();
+  };
+
+  function wireRows() {
+    ensureUserChatCard();
+
+    const adminBody = document.getElementById("adminTicketRows");
+    if (adminBody) {
+      adminBody.querySelectorAll("tr").forEach(function (tr) {
+        const cells = tr.querySelectorAll("td");
+        if (cells.length < 4) return;
+        const tid = (cells[0].textContent || "").trim();
+        const subj = (cells[1].textContent || "").trim();
+        if (!tid || tid === "No support tickets") return;
+
+        const actCell = cells[3];
+        if (!actCell.querySelector(".bp-adm-open-btn")) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "bp-adm-open-btn";
+          btn.textContent = "Open";
+          btn.style.cssText =
+            "margin-right:6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(56,189,248,0.42);background:rgba(14,165,233,0.16);color:#7DD3FC;font-size:12px;font-weight:600;cursor:pointer;";
+          btn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            window.bpOpenAdminTicket(tid, subj);
+          });
+          if (actCell.textContent.trim() === "-") actCell.textContent = "";
+          actCell.insertBefore(btn, actCell.firstChild);
+        }
+      });
+    }
+
+    const userBody = document.getElementById("ticketRows");
+    if (userBody) {
+      userBody.querySelectorAll("tr").forEach(function (tr, idx) {
+        const cells = tr.querySelectorAll("td");
+        if (cells.length < 2) return;
+        const tid = (cells[0].textContent || "").trim();
+        const subj = (cells[1].textContent || "").trim();
+        if (!tid || tid === "No support tickets yet") return;
+        if (!selectedTicketId && idx === 0) selectedTicketId = tid;
+        tr.style.cursor = "pointer";
+        if (!tr.dataset.bpUserSelectBound) {
+          tr.dataset.bpUserSelectBound = "1";
+          tr.addEventListener("click", function () {
+            selectedTicketId = tid;
+            currentContext = "user";
+            const chats = loadChats();
+            if (!Array.isArray(chats[tid]) || chats[tid].length === 0) {
+              chats[tid] = [
+                {
+                  from: "user",
+                  userId: getUserId(),
+                  text: subj || "Support ticket raised",
+                  ts: Date.now(),
+                  time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                }
+              ];
+              saveChats(chats);
+            }
+            renderAllViews();
+          });
+        }
+      });
+    }
+
+    renderAllViews();
+    syncUnreadBadge();
+  }
+
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-act="create_ticket"]') : null;
+      if (!btn) return;
+      const uid = getUserId();
+      const used = count24hUserMsgs(uid);
+      if (used >= MAX_24H) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert("24 hours limit reached: maximum 5 messages allowed per 24 hours.");
+        return;
+      }
+
+      setTimeout(function () {
+        const subjVal = ((document.getElementById("tktSubj") || {}).value || "").trim();
+        const msgVal = ((document.getElementById("tktMsg") || {}).value || "").trim();
+        const firstTid = document.querySelector("#ticketRows tr td")?.textContent?.trim();
+        if (firstTid && firstTid !== "No support tickets yet") {
+          const chats = loadChats();
+          chats[firstTid] = Array.isArray(chats[firstTid]) ? chats[firstTid] : [];
+          chats[firstTid].push({
+            from: "user",
+            userId: uid,
+            text: msgVal || subjVal || "New ticket raised",
+            ts: Date.now(),
+            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          });
+          saveChats(chats);
+          selectedTicketId = firstTid;
+          currentContext = "user";
+          notifyUser("Ticket Created", "Ticket #" + firstTid + " created.");
+        }
+        wireRows();
+      }, 120);
+    },
+    true
+  );
+
+  document.addEventListener("DOMContentLoaded", wireRows);
+  setInterval(wireRows, 900);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpFullSaveablePlatformLoaded) return;
+  window.__bpFullSaveablePlatformLoaded = true;
+
+  const SNAPSHOT_KEY = "bharatpips_master_state_v1";
+  const DELETED_COMPS_KEY = "bharatpips_deleted_comp_ids_v1";
+  const COMP_VALIDITY_KEY = "bharatpips_comp_validity_v1";
+
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  function getDeletedCompIds() {
+    const arr = readJson(DELETED_COMPS_KEY, []);
+    return Array.isArray(arr) ? arr.map(String) : [];
+  }
+
+  function addDeletedCompId(id) {
+    const set = new Set(getDeletedCompIds());
+    set.add(String(id));
+    writeJson(DELETED_COMPS_KEY, Array.from(set));
+  }
+
+  function getValidityMap() {
+    const obj = readJson(COMP_VALIDITY_KEY, {});
+    return obj && typeof obj === "object" ? obj : {};
+  }
+
+  function setCompValidity(compId, hours) {
+    const map = getValidityMap();
+    const h = Math.max(1, Number(hours || 24));
+    map[String(compId)] = {
+      hours: h,
+      expiresAt: Date.now() + h * 60 * 60 * 1000
+    };
+    writeJson(COMP_VALIDITY_KEY, map);
+  }
+
+  function syncServerState(st) {
+    try {
+      if (!st || typeof st !== "object") return;
+      writeJson(SNAPSHOT_KEY, {
+        savedAt: Date.now(),
+        state: st,
+        deskChats: readJson("bharatpips_desk_chats_v2", {}),
+        deletedComps: getDeletedCompIds(),
+        compValidity: getValidityMap()
+      });
+      fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: st })
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
+  function hydrateSavedSnapshot() {
+    try {
+      const snap = readJson(SNAPSHOT_KEY, null);
+      if (!snap || !snap.state || typeof snap.state !== "object") return;
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && typeof st === "object") {
+        if (!Array.isArray(st.tickets) || st.tickets.length === 0) {
+          if (Array.isArray(snap.state.tickets) && snap.state.tickets.length) {
+            st.tickets = snap.state.tickets;
+          }
+        }
+        if (snap.state.kyc && (!st.kyc || !st.kyc.submitted)) {
+          st.kyc = snap.state.kyc;
+        }
+        if (typeof snap.state.bpBalance === "number" && (!st.bpBalance || st.bpBalance === 0)) {
+          st.bpBalance = snap.state.bpBalance;
+        }
+        if (Array.isArray(snap.state.competitions) && snap.state.competitions.length) {
+          const deleted = new Set(getDeletedCompIds());
+          const existingIds = new Set((st.competitions || []).map(function (c) { return String(c.id); }));
+          snap.state.competitions.forEach(function (c) {
+            if (c && !deleted.has(String(c.id)) && !existingIds.has(String(c.id))) {
+              st.competitions.push(c);
+            }
+          });
+        }
+      }
+    } catch (_) {}
+  }
+
+  function routeAccountOutcome() {
+    try {
+      const st = window.currentState || window.__BP_STATE__;
+      if (!st) return;
+      const status = String(
+        st.tradingAccount?.status ||
+          st.tradingAccount?.state ||
+          st.accountStatus ||
+          ""
+      ).toLowerCase();
+
+      if (status === "breached" || status === "breach") {
+        const breachNav = document.querySelector('[data-nav*="breach"], [id*="breach"]');
+        if (breachNav && breachNav.click) breachNav.click();
+      } else if (status === "passed" || status === "pass") {
+        const passNav = document.querySelector('[data-nav*="pass"], [id*="pass"]');
+        if (passNav && passNav.click) passNav.click();
+      }
+    } catch (_) {}
+  }
+
+  function formatRemaining(ms) {
+    if (ms <= 0) return "Expired";
+    const totalMins = Math.floor(ms / 60000);
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    if (hrs >= 24) {
+      const days = Math.floor(hrs / 24);
+      const remHrs = hrs % 24;
+      return days + "d " + remHrs + "h left";
+    }
+    return hrs + "h " + mins + "m left";
+  }
+
+  function enhanceCompetitionsAndAdmin() {
+    const deleted = new Set(getDeletedCompIds());
+    const validityMap = getValidityMap();
+    const st = window.currentState || window.__BP_STATE__;
+
+    // Filter out only competitions explicitly deleted by admin
+    if (st && Array.isArray(st.competitions)) {
+      const beforeLen = st.competitions.length;
+      st.competitions = st.competitions.filter(function (c) {
+        return c && !deleted.has(String(c.id));
+      });
+      if (st.competitions.length !== beforeLen) {
+        syncServerState(st);
+      }
+    }
+
+    // Add Validity Hours input + Delete persistence in admin competition tables
+    document.querySelectorAll("table").forEach(function (tbl) {
+      const headersText = (tbl.innerText || "").toLowerCase();
+      if (!headersText.includes("competition") && !headersText.includes("capital")) return;
+
+      tbl.querySelectorAll("tr").forEach(function (tr) {
+        const tds = tr.querySelectorAll("td");
+        if (!tds.length) return;
+        const rowId = (tds[0].textContent || "").trim() || ("comp_" + tr.rowIndex);
+        const lastTd = tds[tds.length - 1];
+
+        if (!lastTd.querySelector(".bp-validity-input")) {
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.min = "1";
+          inp.max = "720";
+          inp.placeholder = "Hrs";
+          inp.title = "Set competition validity in hours";
+          inp.className = "bp-validity-input";
+          inp.value = validityMap[rowId]?.hours ? String(validityMap[rowId].hours) : "72";
+          inp.style.cssText =
+            "width:56px;padding:3px 6px;margin-right:6px;border-radius:6px;border:1px solid rgba(148,163,184,0.3);background:#0F172A;color:#F8FAFC;font-size:11px;";
+
+          const setBtn = document.createElement("button");
+          setBtn.type = "button";
+          setBtn.textContent = "Set Validity";
+          setBtn.style.cssText =
+            "padding:3px 8px;margin-right:6px;border-radius:6px;border:1px solid rgba(56,189,248,0.4);background:rgba(14,165,233,0.16);color:#7DD3FC;font-size:11px;font-weight:600;cursor:pointer;";
+          setBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            setCompValidity(rowId, Number(inp.value || 72));
+            syncServerState(window.currentState || window.__BP_STATE__);
+            alert("Competition validity set for " + (Number(inp.value || 72)) + " hours.");
+          });
+
+          lastTd.insertBefore(inp, lastTd.firstChild);
+          lastTd.insertBefore(setBtn, inp.nextSibling);
+        }
+      });
+    });
+
+    // Show live validity / expiry badge on user competition cards
+    const compSection = document.getElementById("view-competitions") || document.body;
+    const validEntries = Object.entries(validityMap);
+    if (validEntries.length && compSection) {
+      validEntries.forEach(function (pair) {
+        const cid = pair[0];
+        const info = pair[1];
+        if (!info || !info.expiresAt) return;
+        const badgeId = "bp-comp-expiry-" + cid;
+        let badge = document.getElementById(badgeId);
+        if (!badge) {
+          const target = compSection.querySelector(".card .card-head") || compSection.querySelector(".card-head");
+          if (target) {
+            badge = document.createElement("span");
+            badge.id = badgeId;
+            badge.className = "badge";
+            badge.style.cssText =
+              "background:#111827;color:#34D399;border:1px solid rgba(52,211,153,0.35);font-size:11px;font-weight:600;";
+            target.appendChild(badge);
+          }
+        }
+        if (badge) {
+          const remMs = Number(info.expiresAt) - Date.now();
+          badge.textContent = "Validity: " + formatRemaining(remMs);
+          if (remMs <= 0) {
+            badge.style.color = "#FCA5A5";
+            badge.style.borderColor = "rgba(248,113,113,0.4)";
+          }
+        }
+      });
+    }
+  }
+
+  // Track explicit admin delete clicks so deleted competitions stay deleted until admin re-adds
+  document.addEventListener("click", function (e) {
+    const target = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!target) return;
+    const label = (target.textContent || "").trim().toLowerCase();
+    const act = (target.getAttribute("data-act") || "").toLowerCase();
+    const id = target.getAttribute("data-id") || "";
+    if (act.includes("delete") || label === "delete" || label === "remove") {
+      if (id) addDeletedCompId(id);
+      setTimeout(function () {
+        syncServerState(window.currentState || window.__BP_STATE__);
+      }, 150);
+    }
+  });
+
+  // Periodic state snapshot save so nothing is lost on refresh/relogin
+  setInterval(function () {
+    const st = window.currentState || window.__BP_STATE__;
+    if (st) {
+      writeJson(SNAPSHOT_KEY, {
+        savedAt: Date.now(),
+        state: st,
+        deskChats: readJson("bharatpips_desk_chats_v2", {}),
+        deletedComps: getDeletedCompIds(),
+        compValidity: getValidityMap()
+      });
+    }
+    enhanceCompetitionsAndAdmin();
+  }, 1500);
+
+  document.addEventListener("DOMContentLoaded", function () {
+    hydrateSavedSnapshot();
+    routeAccountOutcome();
+    enhanceCompetitionsAndAdmin();
+  });
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpPermanentPlayerRegistryLoaded) return;
+  window.__bpPermanentPlayerRegistryLoaded = true;
+
+  const REG_KEY = "bharatpips_permanent_players_v1";
+
+  function readReg() {
+    try {
+      const raw = localStorage.getItem(REG_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeReg(arr) {
+    try {
+      localStorage.setItem(REG_KEY, JSON.stringify(arr));
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && typeof st === "object") {
+        st.registeredPlayers = arr;
+        st.totalPlayersCount = arr.length;
+      }
+    } catch (_) {}
+  }
+
+  function normalizeId(rawId, email) {
+    const clean = String(rawId || "").trim();
+    if (clean) return clean;
+    const em = String(email || "").trim().toLowerCase();
+    if (em) return "USR_" + em.replace(/[^a-z0-9]/g, "").slice(0, 10).toUpperCase();
+    return "BP001";
+  }
+
+  function upsertPlayer(record, isOnline) {
+    if (!record || typeof record !== "object") return;
+    const email = String(record.email || "").trim().toLowerCase();
+    const id = normalizeId(record.id || record.userId || record.profileId, email);
+    const name = String(record.name || record.fullName || (email ? email.split("@")[0] : "Player")).trim();
+    const phone = String(record.phone || record.mobile || "").trim();
+
+    const list = readReg();
+    const idx = list.findIndex(function (p) {
+      return (
+        String(p.id).toLowerCase() === id.toLowerCase() ||
+        (email && String(p.email || "").toLowerCase() === email)
+      );
+    });
+
+    const existing = idx >= 0 ? list[idx] : {};
+    const merged = {
+      id: existing.id || id,
+      name: name || existing.name || "Player",
+      email: email || existing.email || "",
+      phone: phone || existing.phone || "",
+      bpBalance:
+        typeof record.bpBalance === "number"
+          ? record.bpBalance
+          : typeof existing.bpBalance === "number"
+          ? existing.bpBalance
+          : 0,
+      kycStatus: record.kycStatus || existing.kycStatus || "pending",
+      online: typeof isOnline === "boolean" ? isOnline : Boolean(existing.online),
+      createdAt: existing.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (idx >= 0) {
+      list[idx] = merged;
+    } else {
+      list.push(merged);
+    }
+
+    writeReg(list);
+    return merged;
+  }
+
+  function syncCurrentSessionPlayer() {
+    try {
+      const st = window.currentState || window.__BP_STATE__;
+      if (!st) return;
+      const u = st.user && typeof st.user === "object" ? st.user : st;
+      if (u && (u.email || u.id || u.userId || u.name)) {
+        upsertPlayer(
+          {
+            id: u.id || u.userId || st.userId || "BP001",
+            name: u.name || st.userName || "Player",
+            email: u.email || st.userEmail || "",
+            phone: u.phone || "",
+            bpBalance: typeof st.bpBalance === "number" ? st.bpBalance : u.bpBalance,
+            kycStatus: st.kyc?.status || u.kycStatus || "pending"
+          },
+          true
+        );
+      }
+
+      if (Array.isArray(st.registeredPlayers)) {
+        st.registeredPlayers.forEach(function (p) {
+          if (p) upsertPlayer(p, Boolean(p.online));
+        });
+      }
+    } catch (_) {}
+  }
+
+  function renderPermanentPlayerDirectory() {
+    const reg = readReg();
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && typeof st === "object") {
+      st.registeredPlayers = reg;
+    }
+
+    // Update any element showing player count/stat if it matches player/user label
+    document.querySelectorAll("[data-stat], .stat-value, .kpi-value, td, span, div").forEach(function (el) {
+      if (el.children && el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      if (/^Totals+(Players|Users)$/i.test(txt) && el.nextElementSibling) {
+        el.nextElementSibling.textContent = String(reg.length);
+      }
+    });
+
+    // Attach persistent search filter on player/user search inputs without wiping registry
+    document.querySelectorAll('input[type="search"], input[placeholder*="Search" i], input[placeholder*="player" i], input[placeholder*="user" i]').forEach(function (inp) {
+      if (inp.dataset.bpPermSearchBound) return;
+      inp.dataset.bpPermSearchBound = "1";
+      inp.addEventListener("input", function () {
+        const q = (inp.value || "").trim().toLowerCase();
+        const matches = !q
+          ? reg
+          : reg.filter(function (p) {
+              return (
+                String(p.id || "").toLowerCase().includes(q) ||
+                String(p.name || "").toLowerCase().includes(q) ||
+                String(p.email || "").toLowerCase().includes(q) ||
+                String(p.phone || "").toLowerCase().includes(q)
+              );
+            });
+        window.__BP_FILTERED_PLAYERS__ = matches;
+      });
+    });
+  }
+
+  // Intercept registration / login form submits or API calls to permanently store player
+  document.addEventListener("submit", function (e) {
+    const form = e.target;
+    if (!form || !form.querySelectorAll) return;
+    const inputs = Array.from(form.querySelectorAll("input"));
+    const emailInp = inputs.find(function (i) {
+      return i.type === "email" || /email/i.test(i.name || i.id || i.placeholder || "");
+    });
+    const nameInp = inputs.find(function (i) {
+      return /name/i.test(i.name || i.id || i.placeholder || "");
+    });
+    const phoneInp = inputs.find(function (i) {
+      return i.type === "tel" || /phone|mobile/i.test(i.name || i.id || i.placeholder || "");
+    });
+
+    if (emailInp || nameInp) {
+      upsertPlayer(
+        {
+          id: emailInp && emailInp.value ? "USR_" + emailInp.value.trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10).toUpperCase() : undefined,
+          name: nameInp ? nameInp.value : "",
+          email: emailInp ? emailInp.value : "",
+          phone: phoneInp ? phoneInp.value : ""
+        },
+        true
+      );
+      setTimeout(renderPermanentPlayerDirectory, 150);
+    }
+  });
+
+  // Mark offline on unload without deleting player from permanent registry
+  window.addEventListener("beforeunload", function () {
+    const st = window.currentState || window.__BP_STATE__;
+    const u = st?.user || st;
+    if (u && (u.email || u.id || u.userId)) {
+      upsertPlayer(
+        {
+          id: u.id || u.userId || st.userId || "BP001",
+          name: u.name || st.userName || "Player",
+          email: u.email || st.userEmail || "",
+          phone: u.phone || ""
+        },
+        false
+      );
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    syncCurrentSessionPlayer();
+    renderPermanentPlayerDirectory();
+  });
+
+  setInterval(function () {
+    syncCurrentSessionPlayer();
+    renderPermanentPlayerDirectory();
+  }, 1200);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpKycLockAndAdminLookupLoaded) return;
+  window.__bpKycLockAndAdminLookupLoaded = true;
+
+  const REG_KEY = "bharatpips_permanent_players_v1";
+  const KYC_KEY = "bharatpips_kyc_records_v1";
+  const LOCKED_EMAILS_KEY = "bharatpips_locked_emails_v1";
+
+  function readJson(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (_) {}
+  }
+
+  function norm(v) {
+    return String(v || "").trim().toLowerCase();
+  }
+
+  function normIdNum(v) {
+    return String(v || "").replace(/[^a-z0-9]/gi, "").trim().toUpperCase();
+  }
+
+  function getPlayers() {
+    const arr = readJson(REG_KEY, []);
+    return Array.isArray(arr) ? arr : [];
+  }
+
+  function savePlayers(arr) {
+    writeJson(REG_KEY, arr);
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && typeof st === "object") {
+      st.registeredPlayers = arr;
+    }
+  }
+
+  function getKycMap() {
+    const obj = readJson(KYC_KEY, {});
+    return obj && typeof obj === "object" ? obj : {};
+  }
+
+  function saveKycMap(obj) {
+    writeJson(KYC_KEY, obj);
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && typeof st === "object") {
+      st.kycRecords = obj;
+    }
+  }
+
+  function getLockedEmails() {
+    const arr = readJson(LOCKED_EMAILS_KEY, []);
+    return Array.isArray(arr) ? arr.map(norm) : [];
+  }
+
+  function lockEmail(email) {
+    const e = norm(email);
+    if (!e) return;
+    const set = new Set(getLockedEmails());
+    set.add(e);
+    writeJson(LOCKED_EMAILS_KEY, Array.from(set));
+  }
+
+  function checkDuplicateRegistration(candidate) {
+    const players = getPlayers();
+    const kycMap = getKycMap();
+    const email = norm(candidate.email);
+    const pan = normIdNum(candidate.pan);
+    const docNum = normIdNum(candidate.idNumber);
+    const allowUserId = String(candidate.userId || "").trim();
+
+    for (const p of players) {
+      if (allowUserId && String(p.id) === allowUserId) continue;
+      if (email && norm(p.email) === email) {
+        return "Ek email se do account nahi ban sakte. Yeh email pehle se registered hai.";
+      }
+      if (pan && normIdNum(p.pan) === pan) {
+        return "Same PAN number se dobara registration allow nahi hai.";
+      }
+      if (docNum && normIdNum(p.idNumber) === docNum) {
+        return "Same ID number se dobara registration allow nahi hai.";
+      }
+    }
+
+    for (const k of Object.values(kycMap)) {
+      if (!k || typeof k !== "object") continue;
+      if (allowUserId && String(k.userId || "") === allowUserId) continue;
+      if (pan && normIdNum(k.pan) === pan) {
+        return "Same PAN number pehle se kisi aur KYC mein registered hai.";
+      }
+      if (docNum && normIdNum(k.idNumber) === docNum) {
+        return "Same ID number pehle se kisi aur KYC mein registered hai.";
+      }
+    }
+
+    return null;
+  }
+
+  window.BP_KYC_ADMIN = {
+    getAllPlayers: getPlayers,
+    getAllKyc: getKycMap,
+    lookupPlayer: function (query) {
+      const q = norm(query);
+      if (!q) return null;
+      const qClean = normIdNum(query);
+      const players = getPlayers();
+      const kycMap = getKycMap();
+
+      const found = players.find(function (p) {
+        return (
+          norm(p.id) === q ||
+          norm(p.email) === q ||
+          normIdNum(p.id) === qClean
+        );
+      });
+
+      const kycEntry =
+        kycMap[q] ||
+        Object.values(kycMap).find(function (k) {
+          return (
+            norm(k.userId) === q ||
+            norm(k.email) === q ||
+            (found && norm(k.userId) === norm(found.id))
+          );
+        }) ||
+        null;
+
+      if (!found && !kycEntry) return null;
+      return {
+        player: found || null,
+        kyc: kycEntry
+      };
+    },
+    setKycVerification: function (userIdOrEmail, verified) {
+      const key = norm(userIdOrEmail);
+      const kycMap = getKycMap();
+      const players = getPlayers();
+
+      Object.keys(kycMap).forEach(function (k) {
+        const rec = kycMap[k];
+        if (!rec) return;
+        if (norm(rec.userId) === key || norm(rec.email) === key || norm(k) === key) {
+          rec.verified = Boolean(verified);
+          rec.locked = Boolean(verified);
+          rec.status = verified ? "verified" : "pending";
+          rec.updatedAt = new Date().toISOString();
+          if (verified && rec.email) lockEmail(rec.email);
+        }
+      });
+
+      players.forEach(function (p) {
+        if (norm(p.id) === key || norm(p.email) === key) {
+          p.kycStatus = verified ? "verified" : "pending";
+          p.kycLocked = Boolean(verified);
+          if (verified && p.email) lockEmail(p.email);
+        }
+      });
+
+      saveKycMap(kycMap);
+      savePlayers(players);
+      renderKycAndAdminHelper();
+    }
+  };
+
+  function ensureAdminLookupPanel() {
+    if (document.getElementById("bp-admin-player-lookup-box")) return;
+    const adminSec = document.getElementById("view-admin") || document.querySelector('[id*="admin"]');
+    if (!adminSec) return;
+
+    const box = document.createElement("div");
+    box.id = "bp-admin-player-lookup-box";
+    box.className = "galaxy-card";
+    box.style.cssText = "margin-top:16px;padding:14px;border-radius:12px;";
+    box.innerHTML = [
+      '<div class="card-head" style="margin-bottom:10px;">',
+      '  <h3 class="card-title" style="margin:0;font-size:15px;">Player Lookup & Full KYC Details (By User ID / Email)</h3>',
+      '  <span class="badge">ADMIN</span>',
+      '</div>',
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">',
+      '  <input id="bp-adm-lookup-input" type="text" placeholder="Enter User ID or Email..." style="flex:1;min-width:200px;padding:8px 11px;border-radius:8px;border:1px solid rgba(148,163,184,0.25);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+      '  <button type="button" id="bp-adm-lookup-btn" class="act-btn primary">Search Player</button>',
+      '  <button type="button" id="bp-adm-verify-btn" class="act-btn" style="border:1px solid rgba(16,185,129,0.45);color:#6EE7B7;">Verify & Lock KYC</button>',
+      '</div>',
+      '<div id="bp-adm-lookup-result" style="padding:10px 12px;border-radius:8px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);font-size:12px;color:#E2E8F0;white-space:pre-wrap;">Enter User ID or Email to view full player & KYC data.</div>'
+    ].join("");
+
+    adminSec.appendChild(box);
+
+    document.getElementById("bp-adm-lookup-btn").addEventListener("click", function () {
+      const q = (document.getElementById("bp-adm-lookup-input").value || "").trim();
+      const resBox = document.getElementById("bp-adm-lookup-result");
+      const out = window.BP_KYC_ADMIN.lookupPlayer(q);
+      if (!out) {
+        resBox.textContent = "No player/KYC record found for: " + q;
+        return;
+      }
+      resBox.textContent = JSON.stringify(out, null, 2);
+    });
+
+    document.getElementById("bp-adm-verify-btn").addEventListener("click", function () {
+      const q = (document.getElementById("bp-adm-lookup-input").value || "").trim();
+      const resBox = document.getElementById("bp-adm-lookup-result");
+      if (!q) return;
+      window.BP_KYC_ADMIN.setKycVerification(q, true);
+      const out = window.BP_KYC_ADMIN.lookupPlayer(q);
+      resBox.textContent = "KYC Verified & Email/KYC Locked:\n" + JSON.stringify(out, null, 2);
+    });
+  }
+
+  function renderKycAndAdminHelper() {
+    ensureAdminLookupPanel();
+    const kycSec = document.getElementById("view-auth");
+    const kycMap = getKycMap();
+    const lockedEmails = getLockedEmails();
+    const st = window.currentState || window.__BP_STATE__;
+    const currentEmail = norm(st?.user?.email || st?.userEmail || "");
+    const currentId = String(st?.user?.id || st?.userId || "BP001");
+
+    const record =
+      kycMap[currentId] ||
+      kycMap[currentEmail] ||
+      Object.values(kycMap).find(function (k) {
+        return norm(k.userId) === norm(currentId) || (currentEmail && norm(k.email) === currentEmail);
+      }) ||
+      null;
+
+    const isVerifiedAndLocked = Boolean(
+      (record && (record.verified || record.locked || norm(record.status) === "verified")) ||
+        (currentEmail && lockedEmails.includes(currentEmail))
+    );
+
+    if (kycSec) {
+      let statusBanner = document.getElementById("bp-kyc-lock-status");
+      if (!statusBanner) {
+        statusBanner = document.createElement("div");
+        statusBanner.id = "bp-kyc-lock-status";
+        statusBanner.style.cssText =
+          "margin-bottom:10px;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:600;background:#111827;border:1px solid rgba(148,163,184,0.22);color:#E2E8F0;";
+        kycSec.insertBefore(statusBanner, kycSec.firstChild);
+      }
+
+      if (isVerifiedAndLocked) {
+        statusBanner.textContent = "KYC Verified & Email Locked: Details are permanently saved and cannot be edited.";
+        statusBanner.style.color = "#6EE7B7";
+        kycSec.querySelectorAll("input, select, textarea").forEach(function (el) {
+          el.disabled = true;
+        });
+      } else if (record) {
+        statusBanner.textContent = "KYC Saved (Pending Admin Verification): You can edit until admin confirms verification.";
+        statusBanner.style.color = "#FCD34D";
+      } else {
+        statusBanner.textContent = "Fill KYC details once to save. Editable until admin verifies.";
+        statusBanner.style.color = "#CBD5E1";
+      }
+    }
+  }
+
+  // Save KYC submissions and block duplicate PAN/ID/email
+  document.addEventListener(
+    "submit",
+    function (e) {
+      const form = e.target;
+      if (!form || !form.querySelectorAll) return;
+      const fields = Array.from(form.querySelectorAll("input, select, textarea"));
+      const emailEl = fields.find(function (f) { return f.type === "email" || /email/i.test(f.name || f.id || f.placeholder || ""); });
+      const panEl = fields.find(function (f) { return /pan/i.test(f.name || f.id || f.placeholder || ""); });
+      const idEl = fields.find(function (f) { return /aadhaar|aadhar|id\s*no|document|kyc/i.test(f.name || f.id || f.placeholder || ""); });
+      const nameEl = fields.find(function (f) { return /name/i.test(f.name || f.id || f.placeholder || ""); });
+
+      const emailVal = emailEl ? (emailEl.value || "").trim() : "";
+      const panVal = panEl ? (panEl.value || "").trim() : "";
+      const idVal = idEl ? (idEl.value || "").trim() : "";
+      const nameVal = nameEl ? (nameEl.value || "").trim() : "";
+
+      const lockedEmails = getLockedEmails();
+      if (emailVal && lockedEmails.includes(norm(emailVal))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert("Yeh email verified account se lock hai, isko badla ya dobara register nahi kiya ja sakta.");
+        return;
+      }
+
+      const dupReason = checkDuplicateRegistration({
+        email: emailVal,
+        pan: panVal,
+        idNumber: idVal
+      });
+
+      if (dupReason && (panVal || idVal || form.closest("#view-auth"))) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        alert(dupReason);
+        return;
+      }
+
+      if (panVal || idVal || form.closest("#view-auth")) {
+        const st = window.currentState || window.__BP_STATE__;
+        const uid = String(st?.user?.id || st?.userId || "BP001");
+        const kycMap = getKycMap();
+        const existing = kycMap[uid] || {};
+        if (existing.verified || existing.locked) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          alert("KYC already verified and locked by admin.");
+          return;
+        }
+        kycMap[uid] = {
+          userId: uid,
+          name: nameVal || existing.name || "",
+          email: emailVal || existing.email || "",
+          pan: panVal || existing.pan || "",
+          idNumber: idVal || existing.idNumber || "",
+          status: "pending",
+          verified: false,
+          locked: false,
+          updatedAt: new Date().toISOString()
+        };
+        saveKycMap(kycMap);
+
+        const players = getPlayers();
+        const pIdx = players.findIndex(function (p) { return String(p.id) === uid; });
+        if (pIdx >= 0) {
+          players[pIdx].pan = panVal || players[pIdx].pan;
+          players[pIdx].idNumber = idVal || players[pIdx].idNumber;
+          players[pIdx].kycStatus = "pending";
+          savePlayers(players);
+        }
+        setTimeout(renderKycAndAdminHelper, 100);
+      }
+    },
+    true
+  );
+
+  document.addEventListener("DOMContentLoaded", renderKycAndAdminHelper);
+  setInterval(renderKycAndAdminHelper, 1200);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpStrictCompAndTradeCleanupLoaded) return;
+  window.__bpStrictCompAndTradeCleanupLoaded = true;
+
+  const DELETED_KEY = "bharatpips_deleted_comp_ids_v1";
+  const VALIDITY_KEY = "bharatpips_comp_validity_v1";
+  const SNAP_KEY = "bharatpips_master_state_v1";
+
+  function readJson(k, fb) {
+    try {
+      const r = localStorage.getItem(k);
+      return r ? JSON.parse(r) : fb;
+    } catch (_) {
+      return fb;
+    }
+  }
+
+  function writeJson(k, v) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch (_) {}
+  }
+
+  function getDeletedIds() {
+    const arr = readJson(DELETED_KEY, []);
+    return Array.isArray(arr) ? arr.map(String) : [];
+  }
+
+  function markDeleted(id) {
+    if (!id) return;
+    const s = new Set(getDeletedIds());
+    s.add(String(id));
+    writeJson(DELETED_KEY, Array.from(s));
+  }
+
+  function cleanWrongTradeHistoryControls() {
+    // Remove any accidental .bp-validity-input or Set Validity button inside trade history or non-admin-comp rows
+    document.querySelectorAll(".bp-validity-input").forEach(function (inp) {
+      const tr = inp.closest("tr");
+      const table = inp.closest("table");
+      const ctxText = ((table && table.innerText) || "") + " " + ((tr && tr.innerText) || "");
+      const isTradeTable = /trade history|live p&l|sides+qtys+entry/i.test(ctxText);
+      const isEmptyTradeRow = /buys*&s*activates*as*competitions*account/i.test((tr && tr.innerText) || "");
+      if (isTradeTable || isEmptyTradeRow) {
+        const nextBtn = inp.nextElementSibling;
+        if (nextBtn && /set validity/i.test(nextBtn.textContent || "")) {
+          nextBtn.remove();
+        }
+        inp.remove();
+      }
+    });
+
+    document.querySelectorAll("button").forEach(function (btn) {
+      if ((btn.textContent || "").trim() === "Set Validity") {
+        const tr = btn.closest("tr");
+        const table = btn.closest("table");
+        const ctxText = ((table && table.innerText) || "") + " " + ((tr && tr.innerText) || "");
+        if (/trade history|live p&l|buys*&s*activate/i.test(ctxText)) {
+          btn.remove();
+        }
+      }
+    });
+  }
+
+  function applyPublishedAndDeletedState() {
+    const deletedSet = new Set(getDeletedIds());
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && Array.isArray(st.competitions)) {
+      st.competitions = st.competitions
+        .filter(function (c) {
+          return c && !deletedSet.has(String(c.id));
+        })
+        .map(function (c) {
+          c.published = true;
+          c.isPublished = true;
+          c.status = c.status || "live";
+          return c;
+        });
+
+      const snap = readJson(SNAP_KEY, null);
+      if (snap && snap.state && Array.isArray(snap.state.competitions)) {
+        snap.state.competitions = snap.state.competitions.filter(function (c) {
+          return c && !deletedSet.has(String(c.id));
+        });
+        snap.deletedComps = Array.from(deletedSet);
+        writeJson(SNAP_KEY, snap);
+      }
+    }
+
+    // Also remove deleted competition rows directly from DOM if still rendered
+    deletedSet.forEach(function (delId) {
+      document.querySelectorAll("tr, .comp-card, [data-id]").forEach(function (el) {
+        const attrId = el.getAttribute("data-id") || "";
+        const txt = (el.textContent || "");
+        if ((attrId && attrId === delId) || txt.includes(delId)) {
+          if (el.tagName === "TR" && !/trade history/i.test((el.closest("table")?.innerText || ""))) {
+            el.remove();
+          }
+        }
+      });
+    });
+  }
+
+  // Intercept admin Delete button clicks reliably
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+      if (!btn) return;
+      const label = (btn.textContent || "").trim().toLowerCase();
+      const act = (btn.getAttribute("data-act") || "").toLowerCase();
+
+      if (label === "delete" || act.includes("delete")) {
+        const tr = btn.closest("tr");
+        const rowId =
+          btn.getAttribute("data-id") ||
+          (tr && tr.getAttribute("data-id")) ||
+          (tr && tr.cells && tr.cells[0] ? (tr.cells[0].textContent || "").trim() : "") ||
+          "";
+        const rowName = tr && tr.cells && tr.cells[0] ? (tr.cells[0].textContent || "").trim() : "";
+
+        if (rowId) markDeleted(rowId);
+
+        const st = window.currentState || window.__BP_STATE__;
+        if (st && Array.isArray(st.competitions)) {
+          st.competitions = st.competitions.filter(function (c) {
+            if (!c) return false;
+            const matchesId = rowId && String(c.id) === String(rowId);
+            const matchesName = rowName && String(c.name || c.title || "").trim() === rowName;
+            return !(matchesId || matchesName);
+          });
+          if (typeof window.persistState === "function") {
+            window.persistState();
+          }
+          fetch("/api/state", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: st })
+          }).catch(function () {});
+          if (typeof window.render === "function") {
+            window.render(st);
+          }
+        }
+
+        if (tr) tr.remove();
+        setTimeout(applyPublishedAndDeletedState, 80);
+      }
+    },
+    true
+  );
+
+  // Also ensure clicking Buy Competition always marks competition published before/during join
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-act="join_published_comp"]') : null;
+      if (!btn) return;
+      const compId = btn.getAttribute("data-id") || "";
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && Array.isArray(st.competitions)) {
+        st.competitions.forEach(function (c) {
+          if (!c) return;
+          if (!compId || String(c.id) === String(compId)) {
+            c.published = true;
+            c.isPublished = true;
+          }
+        });
+      }
+    },
+    true
+  );
+
+  setInterval(function () {
+    cleanWrongTradeHistoryControls();
+    applyPublishedAndDeletedState();
+  }, 500);
+
+  document.addEventListener("DOMContentLoaded", function () {
+    cleanWrongTradeHistoryControls();
+    applyPublishedAndDeletedState();
+  });
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpCleanVerifiedKycEditLoaded) return;
+  window.__bpCleanVerifiedKycEditLoaded = true;
+
+  let isEditingVerifiedKyc = false;
+
+  function isKycVerifiedNow() {
+    const kycSec = document.getElementById("view-auth");
+    const txt = ((kycSec && kycSec.innerText) || "") + " " + ((document.body && document.body.innerText) || "");
+    const hasVerifiedStatus = /KYC\s*STATUS\s*[:\s]*VERIFIED/i.test(txt);
+    const hasVerifiedBadge = Array.from(document.querySelectorAll("span, div, button, h2, h3")).some(function (el) {
+      if (el.children && el.children.length > 0) return false;
+      return /^VERIFIED$/i.test((el.textContent || "").trim());
+    });
+    return hasVerifiedStatus || hasVerifiedBadge;
+  }
+
+  function applyVerifiedKycCleanView() {
+    const kycSec = document.getElementById("view-auth");
+    if (!kycSec) return;
+
+    const verified = isKycVerifiedNow();
+    if (!verified) {
+      isEditingVerifiedKyc = false;
+      const editBtn = document.getElementById("bp-kyc-top-edit-btn");
+      if (editBtn) editBtn.style.display = "none";
+      return;
+    }
+
+    // Find the left form card (Step 1 / Step 2 form) inside #view-auth
+    const cards = Array.from(kycSec.querySelectorAll(".card, .galaxy-card"));
+    let formCard = null;
+    let summaryCard = null;
+
+    cards.forEach(function (c) {
+      const t = c.innerText || "";
+      if (/Account Locks*&s*KYC Summary/i.test(t)) {
+        summaryCard = c;
+      } else if (/Step 1:|Step 2:|Submit KYC Details/i.test(t)) {
+        formCard = c;
+      }
+    });
+
+    // Add clean Edit button on top right of #view-auth / summaryCard header
+    const headerTarget =
+      (summaryCard && summaryCard.querySelector(".card-head")) ||
+      kycSec.querySelector(".card-head") ||
+      summaryCard ||
+      kycSec;
+
+    let editBtn = document.getElementById("bp-kyc-top-edit-btn");
+    if (!editBtn && headerTarget) {
+      editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.id = "bp-kyc-top-edit-btn";
+      editBtn.textContent = "Edit";
+      editBtn.style.cssText =
+        "padding:6px 12px;border-radius:8px;border:1px solid rgba(56,189,248,0.45);background:rgba(14,165,233,0.16);color:#7DD3FC;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;";
+      editBtn.addEventListener("click", function () {
+        isEditingVerifiedKyc = !isEditingVerifiedKyc;
+        applyVerifiedKycCleanView();
+      });
+      headerTarget.appendChild(editBtn);
+    }
+
+    if (editBtn) {
+      editBtn.style.display = "inline-flex";
+      editBtn.textContent = isEditingVerifiedKyc ? "Done Editing" : "Edit";
+    }
+
+    if (formCard) {
+      if (isEditingVerifiedKyc) {
+        formCard.style.display = "";
+        formCard.querySelectorAll("input, select, textarea, button").forEach(function (el) {
+          el.disabled = false;
+        });
+      } else {
+        formCard.style.display = "none";
+      }
+    }
+
+    // Remove stray lock banner above form if it looks redundant when verified summary is shown
+    const lockBanner = document.getElementById("bp-kyc-lock-status");
+    if (lockBanner && !isEditingVerifiedKyc) {
+      lockBanner.style.display = "none";
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", applyVerifiedKycCleanView);
+  setInterval(applyVerifiedKycCleanView, 900);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpServerStateHydrateAndSyncLoaded) return;
+  window.__bpServerStateHydrateAndSyncLoaded = true;
+
+  const KYC_KEY = "bharatpips_kyc_records_v1";
+  const LOCKED_EMAILS_KEY = "bharatpips_locked_emails_v1";
+  const REG_KEY = "bharatpips_permanent_players_v1";
+  const SNAP_KEY = "bharatpips_master_state_v1";
+
+  function readJson(k, fb) {
+    try {
+      const r = localStorage.getItem(k);
+      return r ? JSON.parse(r) : fb;
+    } catch (_) {
+      return fb;
+    }
+  }
+
+  function writeJson(k, v) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch (_) {}
+  }
+
+  function mergeAndPersistKyc(kycMap, lockedEmails) {
+    const curKyc = readJson(KYC_KEY, {});
+    const mergedKyc = Object.assign({}, curKyc, kycMap || {});
+    writeJson(KYC_KEY, mergedKyc);
+
+    const curLocked = new Set((readJson(LOCKED_EMAILS_KEY, []) || []).map(function (e) {
+      return String(e || "").trim().toLowerCase();
+    }));
+    (lockedEmails || []).forEach(function (e) {
+      const clean = String(e || "").trim().toLowerCase();
+      if (clean) curLocked.add(clean);
+    });
+    Object.values(mergedKyc).forEach(function (rec) {
+      if (rec && (rec.verified || rec.locked || String(rec.status || "").toLowerCase() === "verified") && rec.email) {
+        curLocked.add(String(rec.email).trim().toLowerCase());
+      }
+    });
+    writeJson(LOCKED_EMAILS_KEY, Array.from(curLocked));
+
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && typeof st === "object") {
+      st.kycRecords = mergedKyc;
+      st.lockedEmails = Array.from(curLocked);
+      const activeRec =
+        mergedKyc[st.userId] ||
+        mergedKyc[String(st.user?.email || "").toLowerCase()] ||
+        Object.values(mergedKyc)[0];
+      if (activeRec && (activeRec.verified || activeRec.locked)) {
+        st.kyc = Object.assign({}, st.kyc || {}, activeRec, { status: "verified", verified: true, locked: true });
+      }
+    }
+  }
+
+  function pushFullStateToServer() {
+    const st = window.currentState || window.__BP_STATE__;
+    const payloadState = Object.assign({}, st || {}, {
+      kycRecords: readJson(KYC_KEY, {}),
+      lockedEmails: readJson(LOCKED_EMAILS_KEY, []),
+      registeredPlayers: readJson(REG_KEY, [])
+    });
+    writeJson(SNAP_KEY, {
+      savedAt: Date.now(),
+      state: payloadState
+    });
+    fetch("/api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ state: payloadState })
+    }).catch(function () {});
+  }
+
+  function pullStateFromServer() {
+    fetch("/api/state", { method: "GET", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        const srv = (data && (data.state || data.data)) || data;
+        if (!srv || typeof srv !== "object") return;
+
+        if (srv.kycRecords || srv.lockedEmails) {
+          mergeAndPersistKyc(srv.kycRecords || {}, srv.lockedEmails || []);
+        }
+        if (Array.isArray(srv.registeredPlayers) && srv.registeredPlayers.length) {
+          const curPlayers = readJson(REG_KEY, []);
+          const byId = new Map();
+          curPlayers.forEach(function (p) { if (p && p.id) byId.set(String(p.id), p); });
+          srv.registeredPlayers.forEach(function (p) { if (p && p.id) byId.set(String(p.id), Object.assign({}, byId.get(String(p.id)) || {}, p)); });
+          writeJson(REG_KEY, Array.from(byId.values()));
+        }
+
+        const st = window.currentState || window.__BP_STATE__;
+        if (st && typeof st === "object") {
+          if (srv.kyc && (srv.kyc.verified || srv.kyc.locked || String(srv.kyc.status || "").toLowerCase() === "verified")) {
+            st.kyc = Object.assign({}, srv.kyc, st.kyc || {});
+            st.kyc.status = "verified";
+            st.kyc.verified = true;
+            st.kyc.locked = true;
+          }
+          if (typeof window.render === "function") {
+            window.render(st);
+          }
+        }
+      })
+      .catch(function () {});
+  }
+
+  document.addEventListener("click", function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!btn) return;
+    const txt = (btn.textContent || "").trim().toLowerCase();
+    if (txt.includes("verify") || txt.includes("submit kyc") || txt.includes("save")) {
+      setTimeout(function () {
+        mergeAndPersistKyc(readJson(KYC_KEY, {}), readJson(LOCKED_EMAILS_KEY, []));
+        pushFullStateToServer();
+      }, 150);
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    mergeAndPersistKyc(readJson(KYC_KEY, {}), readJson(LOCKED_EMAILS_KEY, []));
+    pullStateFromServer();
+  });
+
+  setInterval(function () {
+    const kycMap = readJson(KYC_KEY, {});
+    if (Object.keys(kycMap).length > 0) {
+      mergeAndPersistKyc(kycMap, readJson(LOCKED_EMAILS_KEY, []));
+    }
+  }, 2000);
+})();
+</script>
+
+
+
+
+
+<script>
+(function () {
+  if (window.__bpJournalNavFixLoaded) return;
+  window.__bpJournalNavFixLoaded = true;
+
+  window.__BP_JOURNAL_ACTIVE__ = false;
+
+  function openJournalScreen() {
+    window.__BP_JOURNAL_ACTIVE__ = true;
+    const jSec = document.getElementById("view-journal");
+    if (!jSec) return;
+
+    document.querySelectorAll(".screen-view, section[id^='view-'], [id^='view-']").forEach(function (v) {
+      if (v === jSec) {
+        v.style.display = "block";
+        v.classList.add("active");
+        v.removeAttribute("hidden");
+      } else if (v.classList && v.classList.contains("screen-view")) {
+        v.style.display = "none";
+        v.classList.remove("active");
+      }
+    });
+
+    document.querySelectorAll(".side-item, [data-nav], button, a").forEach(function (n) {
+      if (n.id === "nav-journal" || n.getAttribute("data-nav") === "journal") {
+        n.classList.add("active");
+      } else if (n.classList && n.classList.contains("side-item")) {
+        n.classList.remove("active");
+      }
+    });
+  }
+
+  document.addEventListener(
+    "click",
+    function (e) {
+      const target = e.target && e.target.closest
+        ? e.target.closest("#nav-journal, [data-nav='journal']")
+        : null;
+      if (target) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        openJournalScreen();
+        setTimeout(openJournalScreen, 30);
+        setTimeout(openJournalScreen, 120);
+        return;
+      }
+
+      // If user clicks any other menu item, exit Journal lock mode
+      const otherNav = e.target && e.target.closest ? e.target.closest(".side-item, [data-nav]") : null;
+      if (otherNav) {
+        window.__BP_JOURNAL_ACTIVE__ = false;
+      }
+    },
+    true
+  );
+
+  setInterval(function () {
+    if (!window.__BP_JOURNAL_ACTIVE__) return;
+    const jSec = document.getElementById("view-journal");
+    const ovSec = document.getElementById("view-overview");
+    if (jSec && jSec.style.display === "none") {
+      openJournalScreen();
+    }
+    if (ovSec && ovSec.classList.contains("active")) {
+      ovSec.classList.remove("active");
+      ovSec.style.display = "none";
+    }
+  }, 250);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpDetailedJournalLoaded) return;
+  window.__bpDetailedJournalLoaded = true;
+
+  const JOURNAL_KEY = "bharatpips_user_journal_v2";
+  const LEGACY_KEY = "bharatpips_user_journal_v1";
+
+  function readMap() {
+    try {
+      const raw = localStorage.getItem(JOURNAL_KEY) || localStorage.getItem(LEGACY_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeMap(map) {
+    try {
+      localStorage.setItem(JOURNAL_KEY, JSON.stringify(map));
+      localStorage.setItem(LEGACY_KEY, JSON.stringify(map));
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && typeof st === "object") {
+        st.journalByUser = map;
+      }
+      fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          state: Object.assign({}, st || {}, { journalByUser: map })
+        })
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
+  function getAccountKey() {
+    const st = window.currentState || window.__BP_STATE__;
+    const raw =
+      st?.user?.email ||
+      st?.userEmail ||
+      st?.user?.id ||
+      st?.userId ||
+      document.body?.innerText?.match(/ID:\s*([A-Za-z0-9_-]+)/)?.[1] ||
+      "BP001";
+    return String(raw || "BP001").trim().toLowerCase();
+  }
+
+  function buildJournalView() {
+    const ticketsNav =
+      document.getElementById("nav-tickets") ||
+      Array.from(document.querySelectorAll("button, a")).find(function (el) {
+        return /tickets\s*&\s*alerts/i.test((el.textContent || "").trim());
+      });
+
+    if (ticketsNav && !document.getElementById("nav-journal")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "nav-journal";
+      btn.className = ticketsNav.className || "side-item";
+      btn.setAttribute("data-nav", "journal");
+      btn.textContent = "Journal";
+      ticketsNav.parentNode.insertBefore(btn, ticketsNav);
+    }
+
+    const ticketsView = document.getElementById("view-tickets");
+    if (document.getElementById("view-journal")) return;
+
+    if (ticketsView) {
+      const sec = document.createElement("section");
+      sec.id = "view-journal";
+      sec.className = "screen-view";
+      sec.style.display = "none";
+      sec.innerHTML = [
+        '<div class="card" style="margin-bottom:16px;">',
+        '  <div class="card-head" style="gap:12px;flex-wrap:wrap;">',
+        '    <div>',
+        '      <h2 class="card-title" style="margin:0;">Journal</h2>',
+        '      <div id="bp-jrn-sub" style="font-size:12px;color:#94A3B8;margin-top:3px;">Detailed trade log, risk execution, psychology &amp; post-trade review</div>',
+        '    </div>',
+        '    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">',
+        '      <span id="bp-jrn-summary-pill" class="badge">0 TRADES ? 0% WIN ? +0.00</span>',
+        '      <button type="button" id="bp-jrn-export-btn" class="act-btn" style="padding:6px 11px;font-size:12px;">Export JSON</button>',
+        '    </div>',
+        '  </div>',
+
+        '  <div id="bp-jrn-kpis" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px;">',
+        '    <div style="padding:10px 12px;border-radius:10px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);">',
+        '      <div style="font-size:11px;color:#94A3B8;">Total Trades</div>',
+        '      <div id="bp-jrn-kpi-count" style="font-size:17px;font-weight:700;color:#F8FAFC;margin-top:2px;">0</div>',
+        '    </div>',
+        '    <div style="padding:10px 12px;border-radius:10px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);">',
+        '      <div style="font-size:11px;color:#94A3B8;">Win Rate</div>',
+        '      <div id="bp-jrn-kpi-winrate" style="font-size:17px;font-weight:700;color:#34D399;margin-top:2px;">0%</div>',
+        '    </div>',
+        '    <div style="padding:10px 12px;border-radius:10px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);">',
+        '      <div style="font-size:11px;color:#94A3B8;">Net P&amp;L</div>',
+        '      <div id="bp-jrn-kpi-pnl" style="font-size:17px;font-weight:700;color:#F8FAFC;margin-top:2px;">+0.00</div>',
+        '    </div>',
+        '    <div style="padding:10px 12px;border-radius:10px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);">',
+        '      <div style="font-size:11px;color:#94A3B8;">Rules Followed</div>',
+        '      <div id="bp-jrn-kpi-rules" style="font-size:17px;font-weight:700;color:#7DD3FC;margin-top:2px;">100%</div>',
+        '    </div>',
+        '  </div>',
+
+        '  <div style="padding:14px;border-radius:12px;background:#0B1120;border:1px solid rgba(148,163,184,0.16);margin-bottom:14px;">',
+        '    <div style="font-size:12px;font-weight:700;color:#E2E8F0;margin-bottom:10px;">Log New Trade Entry</div>',
+        '    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:8px;">',
+        '      <input id="bp-jrn-pair" type="text" placeholder="Pair (e.g. BTCUSDT, XAUUSD)" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '      <select id="bp-jrn-side" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;">',
+        '        <option value="BUY">BUY (Long)</option>',
+        '        <option value="SELL">SELL (Short)</option>',
+        '      </select>',
+        '      <select id="bp-jrn-session" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;">',
+        '        <option value="London">London Session</option>',
+        '        <option value="New York">New York Session</option>',
+        '        <option value="Asian">Asian Session</option>',
+        '      </select>',
+        '      <input id="bp-jrn-entry" type="number" step="any" placeholder="Entry Price" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '      <input id="bp-jrn-exit" type="number" step="any" placeholder="Exit Price" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '      <input id="bp-jrn-rr" type="text" placeholder="R:R (e.g. 1:2.5)" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '      <input id="bp-jrn-pnl" type="number" step="0.01" placeholder="P&L ($ / BP)" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '    </div>',
+        '    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin-bottom:8px;">',
+        '      <input id="bp-jrn-setup" type="text" placeholder="Setup / Strategy (Breakout, OB, Pullback)" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '      <select id="bp-jrn-mood" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;">',
+        '        <option value="Disciplined / Calm">Mood: Disciplined / Calm</option>',
+        '        <option value="Confident">Mood: Confident</option>',
+        '        <option value="FOMO / Hurried">Mood: FOMO / Hurried</option>',
+        '        <option value="Revenge / Frustrated">Mood: Revenge / Frustrated</option>',
+        '      </select>',
+        '      <select id="bp-jrn-rule" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;">',
+        '        <option value="Followed Rules">Rule Check: Followed Rules</option>',
+        '        <option value="Rule Breached">Rule Check: Rule Breached</option>',
+        '      </select>',
+        '    </div>',
+        '    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;">',
+        '      <input id="bp-jrn-notes" type="text" placeholder="Trade thesis, entry trigger & execution notes..." style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '      <input id="bp-jrn-lesson" type="text" placeholder="Mistake / Lesson to improve next trade..." style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '      <button type="button" id="bp-jrn-save-btn" class="act-btn primary">Save Trade Log</button>',
+        '    </div>',
+        '  </div>',
+
+        '  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">',
+        '    <input id="bp-jrn-filter-q" type="text" placeholder="Filter by pair, setup, or note..." style="flex:1;min-width:180px;padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:12px;" />',
+        '    <select id="bp-jrn-filter-outcome" style="padding:7px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:12px;">',
+        '      <option value="ALL">All Outcomes</option>',
+        '      <option value="WIN">Wins Only</option>',
+        '      <option value="LOSS">Losses Only</option>',
+        '    </select>',
+        '  </div>',
+
+        '  <div class="table-wrap">',
+        '    <table>',
+        '      <thead>',
+        '        <tr>',
+        '          <th>Date / Session</th>',
+        '          <th>Pair &amp; Side</th>',
+        '          <th>Entry / Exit / R:R</th>',
+        '          <th>P&amp;L</th>',
+        '          <th>Setup &amp; Discipline</th>',
+        '          <th>Notes &amp; Lesson</th>',
+        '          <th>Action</th>',
+        '        </tr>',
+        '      </thead>',
+        '      <tbody id="bp-jrn-tbody"></tbody>',
+        '    </table>',
+        '  </div>',
+        '</div>'
+      ].join("");
+
+      ticketsView.parentNode.insertBefore(sec, ticketsView);
+
+      document.getElementById("bp-jrn-save-btn").addEventListener("click", function () {
+        const pair = ((document.getElementById("bp-jrn-pair").value) || "BTCUSDT").trim().toUpperCase();
+        const side = (document.getElementById("bp-jrn-side").value || "BUY").trim();
+        const session = (document.getElementById("bp-jrn-session").value || "London").trim();
+        const entry = (document.getElementById("bp-jrn-entry").value || "").trim();
+        const exitPx = (document.getElementById("bp-jrn-exit").value || "").trim();
+        const rr = ((document.getElementById("bp-jrn-rr").value) || "1:1").trim();
+        const pnl = Number(document.getElementById("bp-jrn-pnl").value || 0);
+        const setup = ((document.getElementById("bp-jrn-setup").value) || "Standard Setup").trim();
+        const mood = (document.getElementById("bp-jrn-mood").value || "Disciplined / Calm").trim();
+        const rule = (document.getElementById("bp-jrn-rule").value || "Followed Rules").trim();
+        const notes = ((document.getElementById("bp-jrn-notes").value) || "").trim();
+        const lesson = ((document.getElementById("bp-jrn-lesson").value) || "").trim();
+
+        const acc = getAccountKey();
+        const map = readMap();
+        map[acc] = Array.isArray(map[acc]) ? map[acc] : [];
+        map[acc].unshift({
+          id: "JRN-" + Date.now().toString().slice(-6),
+          date: new Date().toLocaleDateString([], { month: "short", day: "2-digit" }),
+          session: session,
+          pair: pair,
+          side: side,
+          entry: entry || "-",
+          exit: exitPx || "-",
+          rr: rr,
+          pnl: isNaN(pnl) ? 0 : pnl,
+          setup: setup,
+          mood: mood,
+          rule: rule,
+          notes: notes || "No execution notes added",
+          lesson: lesson || "Keep discipline consistent"
+        });
+        writeMap(map);
+
+        ["bp-jrn-pair", "bp-jrn-entry", "bp-jrn-exit", "bp-jrn-rr", "bp-jrn-pnl", "bp-jrn-setup", "bp-jrn-notes", "bp-jrn-lesson"].forEach(function (id) {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        });
+        renderJournal();
+      });
+
+      document.getElementById("bp-jrn-filter-q").addEventListener("input", renderJournal);
+      document.getElementById("bp-jrn-filter-outcome").addEventListener("change", renderJournal);
+      document.getElementById("bp-jrn-export-btn").addEventListener("click", function () {
+        const acc = getAccountKey();
+        const entries = readMap()[acc] || [];
+        const blob = new Blob([JSON.stringify({ account: acc, exportedAt: new Date().toISOString(), entries: entries }, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "bharatpips-journal-" + acc + ".json";
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+  }
+
+  function renderJournal() {
+    buildJournalView();
+    const tbody = document.getElementById("bp-jrn-tbody");
+    if (!tbody) return;
+
+    const acc = getAccountKey();
+    const allEntries = Array.isArray(readMap()[acc]) ? readMap()[acc] : [];
+
+    const total = allEntries.length;
+    const wins = allEntries.filter(function (e) { return Number(e.pnl || 0) > 0; }).length;
+    const winRate = total ? Math.round((wins / total) * 100) : 0;
+    const netPnl = allEntries.reduce(function (s, e) { return s + Number(e.pnl || 0); }, 0);
+    const rulesOk = allEntries.filter(function (e) { return !/breach/i.test(String(e.rule || "")); }).length;
+    const rulePct = total ? Math.round((rulesOk / total) * 100) : 100;
+
+    const sub = document.getElementById("bp-jrn-sub");
+    if (sub) sub.textContent = "Account: " + acc + " ? Saved automatically per user";
+
+    const pill = document.getElementById("bp-jrn-summary-pill");
+    if (pill) {
+      pill.textContent = total + " TRADES ? " + winRate + "% WIN ? " + (netPnl >= 0 ? "+" : "") + netPnl.toFixed(2);
+    }
+
+    const kCount = document.getElementById("bp-jrn-kpi-count");
+    const kWin = document.getElementById("bp-jrn-kpi-winrate");
+    const kPnl = document.getElementById("bp-jrn-kpi-pnl");
+    const kRules = document.getElementById("bp-jrn-kpi-rules");
+    if (kCount) kCount.textContent = String(total);
+    if (kWin) kWin.textContent = winRate + "%";
+    if (kPnl) {
+      kPnl.textContent = (netPnl >= 0 ? "+" : "") + netPnl.toFixed(2);
+      kPnl.style.color = netPnl >= 0 ? "#34D399" : "#FCA5A5";
+    }
+    if (kRules) kRules.textContent = rulePct + "%";
+
+    const q = ((document.getElementById("bp-jrn-filter-q") || {}).value || "").trim().toLowerCase();
+    const outcome = ((document.getElementById("bp-jrn-filter-outcome") || {}).value || "ALL");
+
+    const filtered = allEntries.filter(function (item) {
+      const p = Number(item.pnl || 0);
+      if (outcome === "WIN" && !(p > 0)) return false;
+      if (outcome === "LOSS" && !(p < 0)) return false;
+      if (!q) return true;
+      const hay = [item.pair, item.side, item.setup, item.notes, item.lesson, item.mood, item.rule].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    tbody.innerHTML = "";
+    if (!filtered.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 7;
+      td.textContent = "No detailed journal trades logged yet for this account.";
+      td.style.color = "#94A3B8";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    filtered.forEach(function (item) {
+      const tr = document.createElement("tr");
+      const pVal = Number(item.pnl || 0);
+
+      const c1 = document.createElement("td");
+      c1.textContent = (item.date || "-") + " ? " + (item.session || "London");
+
+      const c2 = document.createElement("td");
+      c2.textContent = (item.pair || "-") + " (" + (item.side || "-") + ")";
+
+      const c3 = document.createElement("td");
+      c3.textContent = (item.entry || "-") + " -> " + (item.exit || "-") + " ? R:R " + (item.rr || "-");
+
+      const c4 = document.createElement("td");
+      c4.textContent = (pVal >= 0 ? "+" : "") + pVal.toFixed(2);
+      c4.style.color = pVal >= 0 ? "#34D399" : "#FCA5A5";
+      c4.style.fontWeight = "700";
+
+      const c5 = document.createElement("td");
+      c5.textContent = (item.setup || "-") + " ? " + (item.rule || "Followed Rules") + " ? " + (item.mood || "");
+
+      const c6 = document.createElement("td");
+      c6.textContent = (item.notes || "-") + " | Lesson: " + (item.lesson || "-");
+
+      const c7 = document.createElement("td");
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.textContent = "Delete";
+      delBtn.style.cssText =
+        "padding:3px 8px;border-radius:6px;border:1px solid rgba(248,113,113,0.4);background:rgba(239,68,68,0.14);color:#FCA5A5;font-size:11px;cursor:pointer;";
+      delBtn.addEventListener("click", function () {
+        const curMap = readMap();
+        curMap[acc] = (curMap[acc] || []).filter(function (x) { return x.id !== item.id; });
+        writeMap(curMap);
+        renderJournal();
+      });
+      c7.appendChild(delBtn);
+
+      [c1, c2, c3, c4, c5, c6, c7].forEach(function (td) { tr.appendChild(td); });
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    buildJournalView();
+    renderJournal();
+  });
+
+  setInterval(function () {
+    buildJournalView();
+    renderJournal();
+  }, 1500);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpAntiBlinkStabilizerLoaded) return;
+  window.__bpAntiBlinkStabilizerLoaded = true;
+
+  // Throttle heavy DOM syncs so UI never flickers while user types or views screens
+  let lastSyncAt = 0;
+  function safeStabilize() {
+    const now = Date.now();
+    if (now - lastSyncAt < 2500) return;
+    lastSyncAt = now;
+
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT")) {
+      return;
+    }
+
+    if (window.__BP_JOURNAL_ACTIVE__) {
+      const jSec = document.getElementById("view-journal");
+      const ovSec = document.getElementById("view-overview");
+      if (jSec && jSec.style.display !== "block") {
+        jSec.style.display = "block";
+        jSec.classList.add("active");
+      }
+      if (ovSec && ovSec.classList.contains("active")) {
+        ovSec.classList.remove("active");
+        ovSec.style.display = "none";
+      }
+    }
+  }
+
+  setInterval(safeStabilize, 2500);
+})();
+</script>
+
+</body>
+</html>`;
+
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(html);
+});
+
+// BP_PG_BOOT_HYDRATE
+void hydrateStateFromPostgres();
+server.listen(port, host, () => {
+  console.log(`BharatPips web app running on http://localhost:${port} (host=${host})`);
+});
+
+
+// auth-route-rev: 2026-12-04T21:24:17.374Z
