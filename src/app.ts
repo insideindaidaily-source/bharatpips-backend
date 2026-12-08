@@ -6817,11 +6817,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     };
     for (var i = 1; i < parts.length; i++) {
       var p = parts[i];
-      if (/^DOB:\s*/i.test(p)) rec.dob = p.replace(/^DOB:\s*/i, "").trim();
-      else if (/^PAN:\s*/i.test(p)) rec.pan = p.replace(/^PAN:\s*/i, "").trim();
-      else if (/^Aadhaar:\s*/i.test(p) || /^ID:\s*/i.test(p)) rec.idNumber = p.replace(/^(Aadhaar|ID):\s*/i, "").trim();
-      else if (/^Phone:\s*/i.test(p)) rec.phone = p.replace(/^Phone:\s*/i, "").trim();
-      else if (/^Insta(?:gram)?:\s*/i.test(p)) rec.instagram = p.replace(/^Insta(?:gram)?:\s*/i, "").trim();
+      else if (p.toLowerCase().indexOf("dob:") === 0) rec.dob = p.slice(4).trim();
+      else if (p.toLowerCase().indexOf("pan:") === 0) rec.pan = p.slice(4).trim();
+      else if (p.toLowerCase().indexOf("aadhaar:") === 0) rec.idNumber = p.slice(8).trim();
+      else if (p.toLowerCase().indexOf("id:") === 0) rec.idNumber = p.slice(3).trim();
+      else if (p.toLowerCase().indexOf("phone:") === 0) rec.phone = p.slice(6).trim();
+      else if (p.toLowerCase().indexOf("instagram:") === 0) rec.instagram = p.slice(10).trim();
+      else if (p.toLowerCase().indexOf("insta:") === 0) rec.instagram = p.slice(6).trim();
       else if (p.indexOf(",") !== -1 && !rec.city) {
         var loc = p.split(",");
         rec.city = (loc[0] || "").trim();
