@@ -8724,7 +8724,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       const fields = Array.from(form.querySelectorAll("input, select, textarea"));
       const emailEl = fields.find(function (f) { return f.type === "email" || /email/i.test(f.name || f.id || f.placeholder || ""); });
       const panEl = fields.find(function (f) { return /pan/i.test(f.name || f.id || f.placeholder || ""); });
-      const idEl = fields.find(function (f) { return /aadhaar|aadhar|ids*no|document|kyc/i.test(f.name || f.id || f.placeholder || ""); });
+      const idEl = fields.find(function (f) { return /aadhaar|aadhar|id\s*no|document|kyc/i.test(f.name || f.id || f.placeholder || ""); });
       const nameEl = fields.find(function (f) { return /name/i.test(f.name || f.id || f.placeholder || ""); });
 
       const emailVal = emailEl ? (emailEl.value || "").trim() : "";
