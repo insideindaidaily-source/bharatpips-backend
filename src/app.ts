@@ -1100,11 +1100,27 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
 
       if (act === "delete_competition") {
         const delId = String(body.id || "");
-        stAny.competitions = stAny.competitions.filter((c: any) => c.id !== delId);
-        stAny.competition = stAny.competitions.find((c: any) => c.published) || null;
+        stAny.competitions = (Array.isArray(stAny.competitions) ? stAny.competitions : []).filter((c: any) => String(c && c.id || "") !== delId);
+        stAny.competition = stAny.competitions.find((c: any) => Boolean(c && c.published)) || null;
+        if (stAny.competitionLeaderboards && Object.prototype.hasOwnProperty.call(stAny.competitionLeaderboards, delId)) {
+          delete stAny.competitionLeaderboards[delId];
+        }
         stAny.audits.unshift({ action: "delete_competition", reason: "Removed competition " + delId });
+        try {
+          if (typeof loadState === "function" && typeof saveState === "function") {
+            const diskSt: any = loadState();
+            if (diskSt && typeof diskSt === "object") {
+              diskSt.competitions = stAny.competitions;
+              diskSt.competition = stAny.competition;
+              if (diskSt.competitionLeaderboards && Object.prototype.hasOwnProperty.call(diskSt.competitionLeaderboards, delId)) {
+                delete diskSt.competitionLeaderboards[delId];
+              }
+              saveState(diskSt);
+            }
+          }
+        } catch (_e) {}
         res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ok: true, competitions: stAny.competitions, competition: stAny.competition, audits: stAny.audits }));
+        res.end(JSON.stringify({ ok: true, competitions: stAny.competitions, competition: stAny.competition, competitionLeaderboards: stAny.competitionLeaderboards, audits: stAny.audits }));
         return;
       }
 
@@ -1130,10 +1146,16 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         const comp = (Array.isArray(stAny.competitions) ? stAny.competitions : []).find((c: any) => c && String(c.id) === compId);
         if (!comp) {
           res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Competition ready" }));
+          res.end(JSON.stringify({ ok: false, error: "Competition not found or removed." }));
+          return;
+        }
+        if (comp.published === false) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "This competition is currently unpublished." }));
           return;
         }
         const usr = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
+        usr.email = String(body.email || usr.email || "").trim().toLowerCase();
         usr.joinedCompetitions = usr.joinedCompetitions || [];
         if (usr.joinedCompetitions.some((jc: any) => jc.competitionId === comp.id)) {
           res.writeHead(400, { "Content-Type": "application/json" });
@@ -1167,6 +1189,11 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
           state: "active",
           rules: comp.rules || {}
         };
+        accObj.userEmail = usr.email || "";
+        accObj.bpId = usr.bpId || "";
+        accObj.joinedAt = new Date().toISOString();
+        usr.accountRecords = Array.isArray(usr.accountRecords) ? usr.accountRecords : [];
+        usr.accountRecords.unshift(Object.assign({}, accObj));
         usr.activeCompetition = accObj;
         usr.joinedCompetitions.unshift(accObj);
 
