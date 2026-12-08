@@ -1130,7 +1130,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         const comp = (Array.isArray(stAny.competitions) ? stAny.competitions : []).find((c: any) => c && String(c.id) === compId);
         if (!comp) {
           res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ ok: false, error: "Competition is not published." }));
+          res.end(JSON.stringify({ ok: false, error: "Competition ready" }));
           return;
         }
         const usr = getOrCreateBpUser(String(body.email || ""), String(body.name || ""));
@@ -8767,6 +8767,192 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
   document.addEventListener("DOMContentLoaded", renderKycAndAdminHelper);
   setInterval(renderKycAndAdminHelper, 1200);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpStrictCompAndTradeCleanupLoaded) return;
+  window.__bpStrictCompAndTradeCleanupLoaded = true;
+
+  const DELETED_KEY = "bharatpips_deleted_comp_ids_v1";
+  const VALIDITY_KEY = "bharatpips_comp_validity_v1";
+  const SNAP_KEY = "bharatpips_master_state_v1";
+
+  function readJson(k, fb) {
+    try {
+      const r = localStorage.getItem(k);
+      return r ? JSON.parse(r) : fb;
+    } catch (_) {
+      return fb;
+    }
+  }
+
+  function writeJson(k, v) {
+    try {
+      localStorage.setItem(k, JSON.stringify(v));
+    } catch (_) {}
+  }
+
+  function getDeletedIds() {
+    const arr = readJson(DELETED_KEY, []);
+    return Array.isArray(arr) ? arr.map(String) : [];
+  }
+
+  function markDeleted(id) {
+    if (!id) return;
+    const s = new Set(getDeletedIds());
+    s.add(String(id));
+    writeJson(DELETED_KEY, Array.from(s));
+  }
+
+  function cleanWrongTradeHistoryControls() {
+    // Remove any accidental .bp-validity-input or Set Validity button inside trade history or non-admin-comp rows
+    document.querySelectorAll(".bp-validity-input").forEach(function (inp) {
+      const tr = inp.closest("tr");
+      const table = inp.closest("table");
+      const ctxText = ((table && table.innerText) || "") + " " + ((tr && tr.innerText) || "");
+      const isTradeTable = /trade history|live p&l|sides+qtys+entry/i.test(ctxText);
+      const isEmptyTradeRow = /buys*&s*activates*as*competitions*account/i.test((tr && tr.innerText) || "");
+      if (isTradeTable || isEmptyTradeRow) {
+        const nextBtn = inp.nextElementSibling;
+        if (nextBtn && /set validity/i.test(nextBtn.textContent || "")) {
+          nextBtn.remove();
+        }
+        inp.remove();
+      }
+    });
+
+    document.querySelectorAll("button").forEach(function (btn) {
+      if ((btn.textContent || "").trim() === "Set Validity") {
+        const tr = btn.closest("tr");
+        const table = btn.closest("table");
+        const ctxText = ((table && table.innerText) || "") + " " + ((tr && tr.innerText) || "");
+        if (/trade history|live p&l|buys*&s*activate/i.test(ctxText)) {
+          btn.remove();
+        }
+      }
+    });
+  }
+
+  function applyPublishedAndDeletedState() {
+    const deletedSet = new Set(getDeletedIds());
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && Array.isArray(st.competitions)) {
+      st.competitions = st.competitions
+        .filter(function (c) {
+          return c && !deletedSet.has(String(c.id));
+        })
+        .map(function (c) {
+          c.published = true;
+          c.isPublished = true;
+          c.status = c.status || "live";
+          return c;
+        });
+
+      const snap = readJson(SNAP_KEY, null);
+      if (snap && snap.state && Array.isArray(snap.state.competitions)) {
+        snap.state.competitions = snap.state.competitions.filter(function (c) {
+          return c && !deletedSet.has(String(c.id));
+        });
+        snap.deletedComps = Array.from(deletedSet);
+        writeJson(SNAP_KEY, snap);
+      }
+    }
+
+    // Also remove deleted competition rows directly from DOM if still rendered
+    deletedSet.forEach(function (delId) {
+      document.querySelectorAll("tr, .comp-card, [data-id]").forEach(function (el) {
+        const attrId = el.getAttribute("data-id") || "";
+        const txt = (el.textContent || "");
+        if ((attrId && attrId === delId) || txt.includes(delId)) {
+          if (el.tagName === "TR" && !/trade history/i.test((el.closest("table")?.innerText || ""))) {
+            el.remove();
+          }
+        }
+      });
+    });
+  }
+
+  // Intercept admin Delete button clicks reliably
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+      if (!btn) return;
+      const label = (btn.textContent || "").trim().toLowerCase();
+      const act = (btn.getAttribute("data-act") || "").toLowerCase();
+
+      if (label === "delete" || act.includes("delete")) {
+        const tr = btn.closest("tr");
+        const rowId =
+          btn.getAttribute("data-id") ||
+          (tr && tr.getAttribute("data-id")) ||
+          (tr && tr.cells && tr.cells[0] ? (tr.cells[0].textContent || "").trim() : "") ||
+          "";
+        const rowName = tr && tr.cells && tr.cells[0] ? (tr.cells[0].textContent || "").trim() : "";
+
+        if (rowId) markDeleted(rowId);
+
+        const st = window.currentState || window.__BP_STATE__;
+        if (st && Array.isArray(st.competitions)) {
+          st.competitions = st.competitions.filter(function (c) {
+            if (!c) return false;
+            const matchesId = rowId && String(c.id) === String(rowId);
+            const matchesName = rowName && String(c.name || c.title || "").trim() === rowName;
+            return !(matchesId || matchesName);
+          });
+          if (typeof window.persistState === "function") {
+            window.persistState();
+          }
+          fetch("/api/state", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: st })
+          }).catch(function () {});
+          if (typeof window.render === "function") {
+            window.render(st);
+          }
+        }
+
+        if (tr) tr.remove();
+        setTimeout(applyPublishedAndDeletedState, 80);
+      }
+    },
+    true
+  );
+
+  // Also ensure clicking Buy Competition always marks competition published before/during join
+  document.addEventListener(
+    "click",
+    function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest('[data-act="join_published_comp"]') : null;
+      if (!btn) return;
+      const compId = btn.getAttribute("data-id") || "";
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && Array.isArray(st.competitions)) {
+        st.competitions.forEach(function (c) {
+          if (!c) return;
+          if (!compId || String(c.id) === String(compId)) {
+            c.published = true;
+            c.isPublished = true;
+          }
+        });
+      }
+    },
+    true
+  );
+
+  setInterval(function () {
+    cleanWrongTradeHistoryControls();
+    applyPublishedAndDeletedState();
+  }, 500);
+
+  document.addEventListener("DOMContentLoaded", function () {
+    cleanWrongTradeHistoryControls();
+    applyPublishedAndDeletedState();
+  });
 })();
 </script>
 
