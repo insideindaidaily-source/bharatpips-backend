@@ -1180,7 +1180,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         });
 
         const startCap = Number(comp.startingCapital || 5000);
-        const accObj = {
+        const accObj: any = {
           competitionId: comp.id,
           competitionName: comp.name,
           startingCapital: startCap,
