@@ -9189,6 +9189,253 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpJournalSectionLoaded) return;
+  window.__bpJournalSectionLoaded = true;
+
+  const JOURNAL_KEY = "bharatpips_user_journal_v1";
+
+  function readJournalMap() {
+    try {
+      const raw = localStorage.getItem(JOURNAL_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      return obj && typeof obj === "object" ? obj : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveJournalMap(map) {
+    try {
+      localStorage.setItem(JOURNAL_KEY, JSON.stringify(map));
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && typeof st === "object") {
+        st.journalByUser = map;
+      }
+      fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          state: Object.assign({}, st || {}, { journalByUser: map })
+        })
+      }).catch(function () {});
+    } catch (_) {}
+  }
+
+  function activeAccountKey() {
+    const st = window.currentState || window.__BP_STATE__;
+    const rawKey =
+      st?.user?.email ||
+      st?.userEmail ||
+      st?.user?.id ||
+      st?.userId ||
+      document.body?.innerText?.match(/ID:\s*([A-Za-z0-9_-]+)/)?.[1] ||
+      "BP001";
+    return String(rawKey || "BP001").trim().toLowerCase();
+  }
+
+  function ensureJournalNavAndView() {
+    // 1. Add "Journal" right after Ranking and before Tickets & Alerts
+    const ticketsNav =
+      document.getElementById("nav-tickets") ||
+      Array.from(document.querySelectorAll("button, a")).find(function (el) {
+        return /ticketss*&s*alerts/i.test((el.textContent || "").trim());
+      });
+
+    if (ticketsNav && !document.getElementById("nav-journal")) {
+      const jBtn = document.createElement("button");
+      jBtn.type = "button";
+      jBtn.id = "nav-journal";
+      jBtn.className = ticketsNav.className || "side-item";
+      jBtn.setAttribute("data-nav", "journal");
+      jBtn.textContent = "Journal";
+      ticketsNav.parentNode.insertBefore(jBtn, ticketsNav);
+    }
+
+    // 2. Create native #view-journal section styled like existing cards/tables
+    const ticketsView = document.getElementById("view-tickets");
+    if (ticketsView && !document.getElementById("view-journal")) {
+      const sec = document.createElement("section");
+      sec.id = "view-journal";
+      sec.className = "screen-view";
+      sec.style.display = "none";
+      sec.innerHTML = [
+        '<div class="card" style="margin-bottom:16px;">',
+        '  <div class="card-head">',
+        '    <div>',
+        '      <h2 class="card-title" style="margin:0;">Journal</h2>',
+        '      <div id="bp-jrn-account-sub" style="font-size:12px;color:#94A3B8;margin-top:3px;">Personal trade & rule discipline log for your account</div>',
+        '    </div>',
+        '    <span id="bp-jrn-stats-badge" class="badge">0 ENTRIES ? 0.00 NET</span>',
+        '  </div>',
+        '  <div class="controls" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">',
+        '    <input id="bp-jrn-pair" type="text" placeholder="Pair (e.g. BTCUSDT)" style="flex:1;min-width:120px;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '    <select id="bp-jrn-side" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;">',
+        '      <option value="BUY">BUY</option>',
+        '      <option value="SELL">SELL</option>',
+        '    </select>',
+        '    <input id="bp-jrn-pnl" type="number" step="0.01" placeholder="P&L ($ / BP)" style="width:130px;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '    <input id="bp-jrn-setup" type="text" placeholder="Setup / Rule Note" style="flex:2;min-width:160px;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.24);background:#0F172A;color:#F8FAFC;font-size:13px;" />',
+        '    <button type="button" id="bp-jrn-add-btn" class="act-btn primary">Save Entry</button>',
+        '  </div>',
+        '  <div class="table-wrap">',
+        '    <table>',
+        '      <thead><tr><th>Date</th><th>Pair</th><th>Side</th><th>P&amp;L</th><th>Setup &amp; Note</th><th>Action</th></tr></thead>',
+        '      <tbody id="bp-jrn-rows"></tbody>',
+        '    </table>',
+        '  </div>',
+        '</div>'
+      ].join("");
+
+      ticketsView.parentNode.insertBefore(sec, ticketsView);
+
+      document.getElementById("bp-jrn-add-btn").addEventListener("click", function () {
+        const pair = ((document.getElementById("bp-jrn-pair").value) || "BTCUSDT").trim().toUpperCase();
+        const side = ((document.getElementById("bp-jrn-side").value) || "BUY").trim();
+        const pnlVal = Number(document.getElementById("bp-jrn-pnl").value || 0);
+        const note = ((document.getElementById("bp-jrn-setup").value) || "Logged trade").trim();
+
+        const acc = activeAccountKey();
+        const map = readJournalMap();
+        map[acc] = Array.isArray(map[acc]) ? map[acc] : [];
+        map[acc].unshift({
+          id: "JRN-" + Date.now().toString().slice(-6),
+          date: new Date().toLocaleDateString([], { month: "short", day: "2-digit" }),
+          pair: pair,
+          side: side,
+          pnl: isNaN(pnlVal) ? 0 : pnlVal,
+          note: note
+        });
+        saveJournalMap(map);
+
+        document.getElementById("bp-jrn-pair").value = "";
+        document.getElementById("bp-jrn-pnl").value = "";
+        document.getElementById("bp-jrn-setup").value = "";
+        renderJournalTable();
+      });
+    }
+
+    // Handle clicking "Journal" nav tab cleanly
+    const jNav = document.getElementById("nav-journal");
+    if (jNav && !jNav.dataset.bpBound) {
+      jNav.dataset.bpBound = "1";
+      jNav.addEventListener("click", function () {
+        document.querySelectorAll(".screen-view").forEach(function (v) {
+          v.style.display = "none";
+          v.classList.remove("active");
+        });
+        document.querySelectorAll(".side-item").forEach(function (n) {
+          n.classList.remove("active");
+        });
+        jNav.classList.add("active");
+        const targetSec = document.getElementById("view-journal");
+        if (targetSec) {
+          targetSec.style.display = "";
+          targetSec.classList.add("active");
+        }
+        renderJournalTable();
+      });
+    }
+  }
+
+  function renderJournalTable() {
+    ensureJournalNavAndView();
+    const tbody = document.getElementById("bp-jrn-rows");
+    if (!tbody) return;
+
+    const acc = activeAccountKey();
+    const map = readJournalMap();
+    const entries = Array.isArray(map[acc]) ? map[acc] : [];
+
+    const subEl = document.getElementById("bp-jrn-account-sub");
+    if (subEl) subEl.textContent = "Saved journal for account: " + acc;
+
+    const netPnl = entries.reduce(function (s, item) { return s + Number(item.pnl || 0); }, 0);
+    const badge = document.getElementById("bp-jrn-stats-badge");
+    if (badge) {
+      badge.textContent = entries.length + " ENTRIES ? " + (netPnl >= 0 ? "+" : "") + netPnl.toFixed(2);
+    }
+
+    tbody.innerHTML = "";
+    if (!entries.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.textContent = "No journal entries yet for this account.";
+      td.style.color = "#94A3B8";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    entries.forEach(function (item) {
+      const tr = document.createElement("tr");
+      const cells = [
+        item.date || "-",
+        item.pair || "-",
+        item.side || "-",
+        (Number(item.pnl || 0) >= 0 ? "+" : "") + Number(item.pnl || 0).toFixed(2),
+        item.note || "-"
+      ];
+      cells.forEach(function (val) {
+        const td = document.createElement("td");
+        td.textContent = String(val);
+        tr.appendChild(td);
+      });
+
+      const actTd = document.createElement("td");
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.textContent = "Delete";
+      delBtn.style.cssText =
+        "padding:3px 8px;border-radius:6px;border:1px solid rgba(248,113,113,0.4);background:rgba(239,68,68,0.14);color:#FCA5A5;font-size:11px;cursor:pointer;";
+      delBtn.addEventListener("click", function () {
+        const curMap = readJournalMap();
+        curMap[acc] = (curMap[acc] || []).filter(function (x) { return x.id !== item.id; });
+        saveJournalMap(curMap);
+        renderJournalTable();
+      });
+      actTd.appendChild(delBtn);
+      tr.appendChild(actTd);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function hydrateJournalFromServer() {
+    fetch("/api/state", { method: "GET", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        const srvMap = data && (data.state?.journalByUser || data.rows?.journalByUser);
+        if (srvMap && typeof srvMap === "object") {
+          const localMap = readJournalMap();
+          const merged = Object.assign({}, srvMap);
+          Object.keys(localMap).forEach(function (k) {
+            if (Array.isArray(localMap[k]) && localMap[k].length > 0) {
+              merged[k] = localMap[k];
+            }
+          });
+          localStorage.setItem(JOURNAL_KEY, JSON.stringify(merged));
+          renderJournalTable();
+        }
+      })
+      .catch(function () {});
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    ensureJournalNavAndView();
+    renderJournalTable();
+    hydrateJournalFromServer();
+  });
+
+  setInterval(function () {
+    ensureJournalNavAndView();
+    renderJournalTable();
+  }, 1500);
+})();
+</script>
+
 </body>
 </html>`;
 

@@ -6,6 +6,7 @@ let poolPromise: Promise<any> | null = null;
 let schemaReady = false;
 
 export interface PlatformRowData {
+  journalByUser: Record<string, any[]>;
   players: any[];
   kycRecords: Record<string, any>;
   lockedEmails: string[];
@@ -22,6 +23,7 @@ const EMPTY_ROW: PlatformRowData = {
   tickets: [],
   deskChats: {},
   competitions: [],
+  journalByUser: {},
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -36,6 +38,7 @@ function readFileRow(): PlatformRowData {
       tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
       deskChats: parsed.deskChats && typeof parsed.deskChats === "object" ? parsed.deskChats : {},
       competitions: Array.isArray(parsed.competitions) ? parsed.competitions : [],
+      journalByUser: parsed.journalByUser && typeof parsed.journalByUser === "object" ? parsed.journalByUser : {},
       updatedAt: String(parsed.updatedAt || new Date().toISOString()),
     };
   } catch {
@@ -71,6 +74,7 @@ async function getPgPool(): Promise<any | null> {
             tickets_json JSONB NOT NULL DEFAULT '[]'::jsonb,
             desk_chats_json JSONB NOT NULL DEFAULT '{}'::jsonb,
             competitions_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+            journal_json JSONB NOT NULL DEFAULT '{}'::jsonb,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
           );
           INSERT INTO bharatpips_platform_store (row_id)
@@ -94,7 +98,7 @@ export async function loadPlatformRow(): Promise<PlatformRowData> {
 
   try {
     const res = await pool.query(
-      "SELECT players_json, kyc_json, locked_emails_json, tickets_json, desk_chats_json, competitions_json, updated_at FROM bharatpips_platform_store WHERE row_id = 'default'"
+      "SELECT players_json, kyc_json, locked_emails_json, tickets_json, desk_chats_json, competitions_json, journal_json, updated_at FROM bharatpips_platform_store WHERE row_id = 'default'"
     );
     if (!res.rows || !res.rows[0]) return fileRow;
     const r = res.rows[0];
@@ -105,6 +109,7 @@ export async function loadPlatformRow(): Promise<PlatformRowData> {
       tickets: Array.isArray(r.tickets_json) ? r.tickets_json : [],
       deskChats: r.desk_chats_json && typeof r.desk_chats_json === "object" ? r.desk_chats_json : {},
       competitions: Array.isArray(r.competitions_json) ? r.competitions_json : [],
+      journalByUser: r.journal_json && typeof r.journal_json === "object" ? r.journal_json : {},
       updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : new Date().toISOString(),
     };
     const merged: PlatformRowData = {
@@ -114,6 +119,7 @@ export async function loadPlatformRow(): Promise<PlatformRowData> {
       tickets: dbRow.tickets.length ? dbRow.tickets : fileRow.tickets,
       deskChats: Object.keys(dbRow.deskChats).length ? dbRow.deskChats : fileRow.deskChats,
       competitions: dbRow.competitions.length ? dbRow.competitions : fileRow.competitions,
+      journalByUser: Object.keys(dbRow.journalByUser).length ? dbRow.journalByUser : fileRow.journalByUser,
       updatedAt: new Date().toISOString(),
     };
     writeFileRow(merged);
@@ -138,6 +144,7 @@ export async function savePlatformRow(incoming: Partial<PlatformRowData>): Promi
       ? { ...cur.deskChats, ...incoming.deskChats }
       : cur.deskChats,
     competitions: Array.isArray(incoming.competitions) ? incoming.competitions : cur.competitions,
+    journalByUser: incoming.journalByUser && typeof incoming.journalByUser === "object" ? { ...cur.journalByUser, ...incoming.journalByUser } : cur.journalByUser,
     updatedAt: new Date().toISOString(),
   };
 
@@ -153,6 +160,7 @@ export async function savePlatformRow(incoming: Partial<PlatformRowData>): Promi
              tickets_json = $4::jsonb,
              desk_chats_json = $5::jsonb,
              competitions_json = $6::jsonb,
+             journal_json = $7::jsonb,
              updated_at = NOW()
          WHERE row_id = 'default'`,
         [
@@ -162,6 +170,7 @@ export async function savePlatformRow(incoming: Partial<PlatformRowData>): Promi
           JSON.stringify(next.tickets),
           JSON.stringify(next.deskChats),
           JSON.stringify(next.competitions),
+          JSON.stringify(next.journalByUser),
         ]
       );
     } catch {
