@@ -8636,8 +8636,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       if (!q) return;
       window.BP_KYC_ADMIN.setKycVerification(q, true);
       const out = window.BP_KYC_ADMIN.lookupPlayer(q);
-      resBox.textContent = "KYC Verified & Email/KYC Locked:
-" + JSON.stringify(out, null, 2);
+      resBox.textContent = "KYC Verified & Email/KYC Locked:\n" + JSON.stringify(out, null, 2);
     });
   }
 
@@ -8967,8 +8966,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   function isKycVerifiedNow() {
     const kycSec = document.getElementById("view-auth");
     const txt = ((kycSec && kycSec.innerText) || "") + " " + ((document.body && document.body.innerText) || "");
-    const hasVerifiedStatus = /KYCs*STATUSs*[:
-s]*VERIFIED/i.test(txt);
+    const hasVerifiedStatus = /KYC\s*STATUS\s*[:\s]*VERIFIED/i.test(txt);
     const hasVerifiedBadge = Array.from(document.querySelectorAll("span, div, button, h2, h3")).some(function (el) {
       if (el.children && el.children.length > 0) return false;
       return /^VERIFIED$/i.test((el.textContent || "").trim());
