@@ -9708,6 +9708,58 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpAdd1And2LeverageLoaded) return;
+  window.__bpAdd1And2LeverageLoaded = true;
+
+  const TARGET_OPTIONS = [
+    { value: "1", text: "Leverage 1:1" },
+    { value: "2", text: "Leverage 1:2" },
+    { value: "5", text: "Leverage 1:5" },
+    { value: "10", text: "Leverage 1:10" }
+  ];
+  const ALLOWED_VALUES = new Set(["1", "2", "5", "10"]);
+
+  function syncLeverageSelects() {
+    document.querySelectorAll("select").forEach(function (sel) {
+      const optTexts = Array.from(sel.options || []).map(function (o) {
+        return ((o.textContent || "") + " " + (o.value || "")).trim();
+      });
+      const looksLikeLeverage =
+        /leverage/i.test((sel.id || "") + " " + (sel.name || "")) ||
+        optTexts.some(function (t) { return /leverages*1:/i.test(t) || /^(1|2|5|10)$/i.test(t); });
+
+      if (!looksLikeLeverage) return;
+
+      const curNum = String(sel.value || "").replace(/[^0-9]/g, "");
+      const keepVal = ALLOWED_VALUES.has(curNum) ? curNum : "10";
+
+      const wantSig = TARGET_OPTIONS.map(function (x) { return x.value + ":" + x.text; }).join("|");
+      const haveSig = Array.from(sel.options || []).map(function (x) { return x.value + ":" + (x.textContent || "").trim(); }).join("|");
+
+      if (haveSig !== wantSig) {
+        sel.innerHTML = "";
+        TARGET_OPTIONS.forEach(function (item) {
+          const opt = document.createElement("option");
+          opt.value = item.value;
+          opt.textContent = item.text;
+          sel.appendChild(opt);
+        });
+      }
+
+      if (sel.value !== keepVal) {
+        sel.value = keepVal;
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", syncLeverageSelects);
+  setInterval(syncLeverageSelects, 400);
+})();
+</script>
+
 </body>
 </html>`;
 
