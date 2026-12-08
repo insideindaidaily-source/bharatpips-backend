@@ -9436,6 +9436,79 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpJournalNavFixLoaded) return;
+  window.__bpJournalNavFixLoaded = true;
+
+  window.__BP_JOURNAL_ACTIVE__ = false;
+
+  function openJournalScreen() {
+    window.__BP_JOURNAL_ACTIVE__ = true;
+    const jSec = document.getElementById("view-journal");
+    if (!jSec) return;
+
+    document.querySelectorAll(".screen-view, section[id^='view-'], [id^='view-']").forEach(function (v) {
+      if (v === jSec) {
+        v.style.display = "block";
+        v.classList.add("active");
+        v.removeAttribute("hidden");
+      } else if (v.classList && v.classList.contains("screen-view")) {
+        v.style.display = "none";
+        v.classList.remove("active");
+      }
+    });
+
+    document.querySelectorAll(".side-item, [data-nav], button, a").forEach(function (n) {
+      if (n.id === "nav-journal" || n.getAttribute("data-nav") === "journal") {
+        n.classList.add("active");
+      } else if (n.classList && n.classList.contains("side-item")) {
+        n.classList.remove("active");
+      }
+    });
+  }
+
+  document.addEventListener(
+    "click",
+    function (e) {
+      const target = e.target && e.target.closest
+        ? e.target.closest("#nav-journal, [data-nav='journal']")
+        : null;
+      if (target) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        openJournalScreen();
+        setTimeout(openJournalScreen, 30);
+        setTimeout(openJournalScreen, 120);
+        return;
+      }
+
+      // If user clicks any other menu item, exit Journal lock mode
+      const otherNav = e.target && e.target.closest ? e.target.closest(".side-item, [data-nav]") : null;
+      if (otherNav) {
+        window.__BP_JOURNAL_ACTIVE__ = false;
+      }
+    },
+    true
+  );
+
+  setInterval(function () {
+    if (!window.__BP_JOURNAL_ACTIVE__) return;
+    const jSec = document.getElementById("view-journal");
+    const ovSec = document.getElementById("view-overview");
+    if (jSec && jSec.style.display === "none") {
+      openJournalScreen();
+    }
+    if (ovSec && ovSec.classList.contains("active")) {
+      ovSec.classList.remove("active");
+      ovSec.style.display = "none";
+    }
+  }, 250);
+})();
+</script>
+
 </body>
 </html>`;
 
