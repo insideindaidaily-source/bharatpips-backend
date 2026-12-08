@@ -3028,11 +3028,11 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
             <div class="controls">
               <select id="levSelect">
-                <option value="1">Leverage 1:1</option>
-                <option value="2">Leverage 1:2</option>
-                <option value="5">Leverage 1:5</option>
-                <option value="10" selected>Leverage 1:10</option>
-              </select>
+  <option value="1">Leverage 1:1</option>
+  <option value="2">Leverage 1:2</option>
+  <option value="5">Leverage 1:5</option>
+  <option value="10" selected>Leverage 1:10</option>
+</select>
               <input id="qtyInput" type="number" value="1" min="0.01" step="0.01" placeholder="Size / Qty" />
               <input id="slInput" type="number" step="0.01" placeholder="Stop Loss (optional)" />
               <input id="tpInput" type="number" step="0.01" placeholder="Take Profit (optional)" />
