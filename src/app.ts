@@ -8220,6 +8220,208 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+
+<script>
+(function () {
+  if (window.__bpPermanentPlayerRegistryLoaded) return;
+  window.__bpPermanentPlayerRegistryLoaded = true;
+
+  const REG_KEY = "bharatpips_permanent_players_v1";
+
+  function readReg() {
+    try {
+      const raw = localStorage.getItem(REG_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function writeReg(arr) {
+    try {
+      localStorage.setItem(REG_KEY, JSON.stringify(arr));
+      const st = window.currentState || window.__BP_STATE__;
+      if (st && typeof st === "object") {
+        st.registeredPlayers = arr;
+        st.totalPlayersCount = arr.length;
+      }
+    } catch (_) {}
+  }
+
+  function normalizeId(rawId, email) {
+    const clean = String(rawId || "").trim();
+    if (clean) return clean;
+    const em = String(email || "").trim().toLowerCase();
+    if (em) return "USR_" + em.replace(/[^a-z0-9]/g, "").slice(0, 10).toUpperCase();
+    return "BP001";
+  }
+
+  function upsertPlayer(record, isOnline) {
+    if (!record || typeof record !== "object") return;
+    const email = String(record.email || "").trim().toLowerCase();
+    const id = normalizeId(record.id || record.userId || record.profileId, email);
+    const name = String(record.name || record.fullName || (email ? email.split("@")[0] : "Player")).trim();
+    const phone = String(record.phone || record.mobile || "").trim();
+
+    const list = readReg();
+    const idx = list.findIndex(function (p) {
+      return (
+        String(p.id).toLowerCase() === id.toLowerCase() ||
+        (email && String(p.email || "").toLowerCase() === email)
+      );
+    });
+
+    const existing = idx >= 0 ? list[idx] : {};
+    const merged = {
+      id: existing.id || id,
+      name: name || existing.name || "Player",
+      email: email || existing.email || "",
+      phone: phone || existing.phone || "",
+      bpBalance:
+        typeof record.bpBalance === "number"
+          ? record.bpBalance
+          : typeof existing.bpBalance === "number"
+          ? existing.bpBalance
+          : 0,
+      kycStatus: record.kycStatus || existing.kycStatus || "pending",
+      online: typeof isOnline === "boolean" ? isOnline : Boolean(existing.online),
+      createdAt: existing.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    if (idx >= 0) {
+      list[idx] = merged;
+    } else {
+      list.push(merged);
+    }
+
+    writeReg(list);
+    return merged;
+  }
+
+  function syncCurrentSessionPlayer() {
+    try {
+      const st = window.currentState || window.__BP_STATE__;
+      if (!st) return;
+      const u = st.user && typeof st.user === "object" ? st.user : st;
+      if (u && (u.email || u.id || u.userId || u.name)) {
+        upsertPlayer(
+          {
+            id: u.id || u.userId || st.userId || "BP001",
+            name: u.name || st.userName || "Player",
+            email: u.email || st.userEmail || "",
+            phone: u.phone || "",
+            bpBalance: typeof st.bpBalance === "number" ? st.bpBalance : u.bpBalance,
+            kycStatus: st.kyc?.status || u.kycStatus || "pending"
+          },
+          true
+        );
+      }
+
+      if (Array.isArray(st.registeredPlayers)) {
+        st.registeredPlayers.forEach(function (p) {
+          if (p) upsertPlayer(p, Boolean(p.online));
+        });
+      }
+    } catch (_) {}
+  }
+
+  function renderPermanentPlayerDirectory() {
+    const reg = readReg();
+    const st = window.currentState || window.__BP_STATE__;
+    if (st && typeof st === "object") {
+      st.registeredPlayers = reg;
+    }
+
+    // Update any element showing player count/stat if it matches player/user label
+    document.querySelectorAll("[data-stat], .stat-value, .kpi-value, td, span, div").forEach(function (el) {
+      if (el.children && el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      if (/^Totals+(Players|Users)$/i.test(txt) && el.nextElementSibling) {
+        el.nextElementSibling.textContent = String(reg.length);
+      }
+    });
+
+    // Attach persistent search filter on player/user search inputs without wiping registry
+    document.querySelectorAll('input[type="search"], input[placeholder*="Search" i], input[placeholder*="player" i], input[placeholder*="user" i]').forEach(function (inp) {
+      if (inp.dataset.bpPermSearchBound) return;
+      inp.dataset.bpPermSearchBound = "1";
+      inp.addEventListener("input", function () {
+        const q = (inp.value || "").trim().toLowerCase();
+        const matches = !q
+          ? reg
+          : reg.filter(function (p) {
+              return (
+                String(p.id || "").toLowerCase().includes(q) ||
+                String(p.name || "").toLowerCase().includes(q) ||
+                String(p.email || "").toLowerCase().includes(q) ||
+                String(p.phone || "").toLowerCase().includes(q)
+              );
+            });
+        window.__BP_FILTERED_PLAYERS__ = matches;
+      });
+    });
+  }
+
+  // Intercept registration / login form submits or API calls to permanently store player
+  document.addEventListener("submit", function (e) {
+    const form = e.target;
+    if (!form || !form.querySelectorAll) return;
+    const inputs = Array.from(form.querySelectorAll("input"));
+    const emailInp = inputs.find(function (i) {
+      return i.type === "email" || /email/i.test(i.name || i.id || i.placeholder || "");
+    });
+    const nameInp = inputs.find(function (i) {
+      return /name/i.test(i.name || i.id || i.placeholder || "");
+    });
+    const phoneInp = inputs.find(function (i) {
+      return i.type === "tel" || /phone|mobile/i.test(i.name || i.id || i.placeholder || "");
+    });
+
+    if (emailInp || nameInp) {
+      upsertPlayer(
+        {
+          id: emailInp && emailInp.value ? "USR_" + emailInp.value.trim().toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 10).toUpperCase() : undefined,
+          name: nameInp ? nameInp.value : "",
+          email: emailInp ? emailInp.value : "",
+          phone: phoneInp ? phoneInp.value : ""
+        },
+        true
+      );
+      setTimeout(renderPermanentPlayerDirectory, 150);
+    }
+  });
+
+  // Mark offline on unload without deleting player from permanent registry
+  window.addEventListener("beforeunload", function () {
+    const st = window.currentState || window.__BP_STATE__;
+    const u = st?.user || st;
+    if (u && (u.email || u.id || u.userId)) {
+      upsertPlayer(
+        {
+          id: u.id || u.userId || st.userId || "BP001",
+          name: u.name || st.userName || "Player",
+          email: u.email || st.userEmail || "",
+          phone: u.phone || ""
+        },
+        false
+      );
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", function () {
+    syncCurrentSessionPlayer();
+    renderPermanentPlayerDirectory();
+  });
+
+  setInterval(function () {
+    syncCurrentSessionPlayer();
+    renderPermanentPlayerDirectory();
+  }, 1200);
+})();
+</script>
+
 </body>
 </html>`;
 
