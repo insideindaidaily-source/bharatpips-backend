@@ -9332,8 +9332,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     }
 
     const ticketsView = document.getElementById("view-tickets");
-    const existingView = document.getElementById("view-journal");
-    if (existingView) existingView.remove();
+    if (document.getElementById("view-journal")) return;
 
     if (ticketsView) {
       const sec = document.createElement("section");
@@ -9609,6 +9608,42 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     buildJournalView();
     renderJournal();
   }, 1500);
+})();
+</script>
+
+
+<script>
+(function () {
+  if (window.__bpAntiBlinkStabilizerLoaded) return;
+  window.__bpAntiBlinkStabilizerLoaded = true;
+
+  // Throttle heavy DOM syncs so UI never flickers while user types or views screens
+  let lastSyncAt = 0;
+  function safeStabilize() {
+    const now = Date.now();
+    if (now - lastSyncAt < 2500) return;
+    lastSyncAt = now;
+
+    const activeEl = document.activeElement;
+    if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT")) {
+      return;
+    }
+
+    if (window.__BP_JOURNAL_ACTIVE__) {
+      const jSec = document.getElementById("view-journal");
+      const ovSec = document.getElementById("view-overview");
+      if (jSec && jSec.style.display !== "block") {
+        jSec.style.display = "block";
+        jSec.classList.add("active");
+      }
+      if (ovSec && ovSec.classList.contains("active")) {
+        ovSec.classList.remove("active");
+        ovSec.style.display = "none";
+      }
+    }
+  }
+
+  setInterval(safeStabilize, 2500);
 })();
 </script>
 
