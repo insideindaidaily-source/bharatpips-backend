@@ -3593,10 +3593,14 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               <div class="controls">
                 <input id="cpnCodeInput" type="text" placeholder="Code (e.g. BHARAT20)" />
                 <select id="cpnTypeSelect">
-                  <option value="percent">Bonus %</option>
-                  <option value="flat">Flat BP Bonus</option>
+                  <option value="bonus">Bonus</option>
+                  <option value="off">Off</option>
                 </select>
-                <input id="cpnValInput" type="number" min="1" placeholder="Bonus Value (% or BP)" />
+                <input id="cpnValInput" type="number" min="1" step="0.01" placeholder="Enter Number" />
+                <select id="cpnUnitSelect">
+                  <option value="percent">% (Percent)</option>
+                  <option value="rs">Rs. (Rupees)</option>
+                </select>
                 <input id="cpnMinTopupInput" type="number" min="0" value="0" placeholder="Min Topup BP (0 = Any)" />
                 <input id="cpnMaxInput" type="number" min="1" placeholder="Max Total Users Limit" />
                 <input id="cpnExpInput" type="datetime-local" title="Valid Until" />
@@ -4938,7 +4942,12 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             cpns.forEach(function (c) {
               const tr = document.createElement("tr");
               tr.appendChild(makeCell(c.code, "num"));
-              tr.appendChild(makeCell(c.discountType === "percent" ? (c.value + "%") : (c.value + " BP"), "num"));
+              var cType = String(c.discountType || "");
+              var cLabel = cType === "OFF_FLAT" ? ("Rs. " + c.value + " OFF")
+                : cType === "OFF_PERCENT" ? (c.value + "% OFF")
+                : cType === "BONUS_PERCENT" ? ("+" + c.value + "% Bonus")
+                : (c.value === "flat" ? ("+" + c.value + " BP Bonus") : ("+" + c.value + " Rs. Bonus"));
+              tr.appendChild(makeCell(cLabel, "num"));
               tr.appendChild(makeCell((c.minTopupBp || 0) + " BP", "num"));
               tr.appendChild(makeCell((c.usedCount || 0) + " / " + c.maxUses, "num"));
               tr.appendChild(makeCell(c.expiresAt ? new Date(c.expiresAt).toLocaleString() : "No Expiry"));
@@ -5621,14 +5630,46 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           } catch (err) { showToast(err.message, true); }
         } else if (act === "admin_create_coupon") {
           try {
-            const out = await callPlatformApi({
+            const cpnKind = String((document.getElementById("cpnTypeSelect") || {}).value || "bonus").toLowerCase();
+          const cpnUnit = String((document.getElementById("cpnUnitSelect") || {}).value || "percent").toLowerCase();
+          const cpnNumVal = Number((document.getElementById("cpnValInput") || {}).value || 10);
+          const mappedKind = cpnKind === "off"
+            ? (cpnUnit === "rs" ? "OFF_FLAT" : "OFF_PERCENT")
+            : (cpnUnit === "rs" ? "BONUS_BP" : "BONUS_PERCENT");
+          const cpnCodeClean = String((document.getElementById("cpnCodeInput") || {}).value || "").trim().toUpperCase();
+          const cpnMinBp = Number((document.getElementById("cpnMinTopupInput") || {}).value || 0);
+          const cpnMaxUses = Number((document.getElementById("cpnMaxInput") || {}).value || 50);
+          const cpnExpVal = (document.getElementById("cpnExpInput") || {}).value || "";
+
+          try {
+            await fetch("/api/coupons", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                code: cpnCodeClean,
+                kind: mappedKind === "BONUS_PERCENT" ? "BONUS_BP" : mappedKind,
+                value: cpnNumVal,
+                scope: "WALLET"
+              })
+            });
+            var localCpns = [];
+            try { localCpns = JSON.parse(localStorage.getItem("bp_coupons_v3") || "[]"); } catch (_) { localCpns = []; }
+            if (!Array.isArray(localCpns)) localCpns = [];
+            var entryObj = { code: cpnCodeClean, kind: mappedKind, value: cpnNumVal, scope: "WALLET" };
+            var fIdx = localCpns.findIndex(function (x) { return String(x.code || "").toUpperCase() === cpnCodeClean; });
+            if (fIdx >= 0) localCpns[fIdx] = entryObj; else localCpns.unshift(entryObj);
+            localStorage.setItem("bp_coupons_v3", JSON.stringify(localCpns));
+          } catch (_) {}
+
+          const out = await callPlatformApi({
               action: "create_coupon",
-              code: (document.getElementById("cpnCodeInput") || {}).value || "",
-              discountType: (document.getElementById("cpnTypeSelect") || {}).value || "percent",
-              value: Number((document.getElementById("cpnValInput") || {}).value || 10),
-              minTopupBp: Number((document.getElementById("cpnMinTopupInput") || {}).value || 0),
-              maxUses: Number((document.getElementById("cpnMaxInput") || {}).value || 50),
-              expiresAt: (document.getElementById("cpnExpInput") || {}).value || ""
+              code: cpnCodeClean,
+              discountType: mappedKind,
+              unit: cpnUnit,
+              value: cpnNumVal,
+              minTopupBp: cpnMinBp,
+              maxUses: cpnMaxUses,
+              expiresAt: cpnExpVal
             });
             currentState.coupons = out.coupons || [];
             currentState.audits = out.audits || [];
@@ -9845,6 +9886,9 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       } else if (cpn.kind === "BONUS_BP") {
         bonusBp = Math.max(0, Number(cpn.value || 0));
         discLabel = "+" + bonusBp + " Bonus BP";
+      } else if (cpn.kind === "BONUS_PERCENT") {
+        bonusBp = Number(((bp * Number(cpn.value || 0)) / 100).toFixed(2));
+        discLabel = "+" + bonusBp + " Bonus BP (" + cpn.value + "%)";
       }
     }
     var netRs = Math.max(1, baseRs - discRs);
@@ -10074,10 +10118,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         discText = "-Rs. " + discInr.toFixed(2) + " (" + cpn.value + "% OFF)";
       } else if (cpn.kind === "OFF_FLAT") {
         discInr = Math.min(baseInr, Number(cpn.value || 0));
-        discText = "-Rs. " + discInr.toFixed(2) + " (OFF Rs. " + cpn.value + ")";
+        discText = "-Rs. " + discInr.toFixed(2) + " (Rs. " + cpn.value + " OFF)";
       } else if (cpn.kind === "BONUS_BP") {
         bonusBp = Math.max(0, Number(cpn.value || 0));
         discText = "+" + bonusBp + " Bonus BP";
+      } else if (cpn.kind === "BONUS_PERCENT") {
+        bonusBp = Number(((bp * Number(cpn.value || 0)) / 100).toFixed(2));
+        discText = "+" + bonusBp + " Bonus BP (" + cpn.value + "%)";
       }
     }
 
