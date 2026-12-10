@@ -627,11 +627,6 @@ function readJsonBody(req: http.IncomingMessage): Promise<Record<string, unknown
 }
 
 const authStore = createAuthSessionStore();
-
-
-import * as __bpNodeCrypto from "node:crypto";
-(globalThis as any).__nodeCryptoSync = __bpNodeCrypto;
-
 // BP_PROCESS_CRASH_GUARD
 process.on("uncaughtException", (err: any) => {
   console.error("[uncaughtException]", err && err.stack ? err.stack : err);
@@ -1583,10 +1578,6 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
 
     
 
-      res.writeHead(404, { "Content-Type": "application/json" });
-      return;
-
-    
     const stDb: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
     if (!Array.isArray(stDb.users)) stDb.users = [];
     if (!Array.isArray(stDb.kycRequests)) stDb.kycRequests = [];
@@ -4845,7 +4836,9 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         if (ledgerBody) {
           ledgerBody.textContent = "";
           const ledger = (usr && Array.isArray(usr.ledger)) ? usr.ledger : [];
-          else {
+          if (!ledger.length) {
+            ledgerBody.appendChild(makeEmptyRow(5, "No BP Coin transactions yet"));
+          } else {
             ledger.forEach(function (e) {
               const tr = document.createElement("tr");
               tr.appendChild(makeCell(e.type));
@@ -4864,7 +4857,9 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           const pays = (currentState.payoutRequests || []).filter(function (pr) {
             return (!pr.bpId || pr.bpId === currentUserBpId) || (pr.email === currentUserEmail);
           });
-          else {
+          if (!pays.length) {
+            payoutBody.appendChild(makeEmptyRow(4, "No BP payout requests yet"));
+          } else {
             pays.forEach(function (pr) {
               const tr = document.createElement("tr");
               tr.appendChild(makeCell(pr.id, "num"));
@@ -9693,7 +9688,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
-<script src="https://checkout.Instant Pay.com/v1/checkout.js"></script>
 
 
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
