@@ -3,6 +3,15 @@ import fs from "fs";
 import path from "path";
 import type { IncomingMessage, ServerResponse } from "http";
 
+export type CouponDiscountKind = "OFF_PERCENT" | "OFF_FLAT" | "BONUS_BP";
+
+export interface PromoCoupon {
+  code: string;
+  kind: CouponDiscountKind;
+  value: number;
+  scope: string;
+}
+
 interface GatewayOrderResponse {
   id: string;
   amount: number;
@@ -13,8 +22,14 @@ interface GatewayOrderResponse {
 
 const DEFAULT_KEY_ID = "rzp_test_UADDTwLM4tf7pR";
 const DEFAULT_KEY_SECRET = "K9qrkJMWJ5kAbvRcRxKlj5Q2";
-const DEFAULT_USD_TO_INR = 85;
-const FX_STORE_FILE = path.join(process.cwd(), ".fx-rate.json");
+const DEFAULT_USD_TO_INR = 92;
+const OTHER_CHARGE_PCT = 2.5;
+const CONFIG_STORE_FILE = path.join(process.cwd(), ".bp-commerce-config.json");
+
+interface CommerceStore {
+  usdToInr: number;
+  coupons: PromoCoupon[];
+}
 
 function getGatewayKeys() {
   const keyId = (process.env.RAZORPAY_KEY_ID || DEFAULT_KEY_ID).trim();
@@ -22,29 +37,68 @@ function getGatewayKeys() {
   return { keyId, keySecret };
 }
 
-export function getUsdToInrRate(): number {
+function loadStore(): CommerceStore {
+  const fallback: CommerceStore = {
+    usdToInr: DEFAULT_USD_TO_INR,
+    coupons: [
+      { code: "SAVE10", kind: "OFF_PERCENT", value: 10, scope: "ALL" },
+      { code: "FLAT500", kind: "OFF_FLAT", value: 500, scope: "ALL" },
+      { code: "BOOST25", kind: "BONUS_BP", value: 25, scope: "WALLET" },
+    ],
+  };
   try {
-    if (fs.existsSync(FX_STORE_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(FX_STORE_FILE, "utf8")) as { usdToInr?: number };
-      const rate = Number(parsed.usdToInr);
-      if (Number.isFinite(rate) && rate > 0) {
-        return Number(rate.toFixed(4));
-      }
+    if (fs.existsSync(CONFIG_STORE_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(CONFIG_STORE_FILE, "utf8")) as Partial<CommerceStore>;
+      const rate = Number(raw.usdToInr);
+      const coupons = Array.isArray(raw.coupons) ? raw.coupons : fallback.coupons;
+      return {
+        usdToInr: Number.isFinite(rate) && rate > 0 ? Number(rate.toFixed(4)) : fallback.usdToInr,
+        coupons,
+      };
     }
   } catch {
-    // ignore read error and fall back to default
+    // ignore read error
   }
-  return DEFAULT_USD_TO_INR;
+  return fallback;
+}
+
+function saveStore(store: CommerceStore): void {
+  try {
+    fs.writeFileSync(CONFIG_STORE_FILE, JSON.stringify(store, null, 2), "utf8");
+  } catch {
+    // ignore write error
+  }
+}
+
+export function getUsdToInrRate(): number {
+  return loadStore().usdToInr;
 }
 
 export function setUsdToInrRate(nextRate: number): number {
-  const clean = Number(Number(nextRate).toFixed(4));
-  try {
-    fs.writeFileSync(FX_STORE_FILE, JSON.stringify({ usdToInr: clean, updatedAt: new Date().toISOString() }, null, 2), "utf8");
-  } catch {
-    // ignore write error in read-only environments
-  }
-  return clean;
+  const store = loadStore();
+  store.usdToInr = Number(Number(nextRate).toFixed(4));
+  saveStore(store);
+  return store.usdToInr;
+}
+
+export function listCoupons(): PromoCoupon[] {
+  return loadStore().coupons;
+}
+
+export function upsertCoupon(coupon: PromoCoupon): PromoCoupon[] {
+  const store = loadStore();
+  const normalizedCode = coupon.code.trim().toUpperCase();
+  const entry: PromoCoupon = {
+    code: normalizedCode,
+    kind: coupon.kind,
+    value: Number(coupon.value),
+    scope: (coupon.scope || "ALL").trim().toUpperCase(),
+  };
+  const idx = store.coupons.findIndex((c) => c.code === normalizedCode);
+  if (idx >= 0) store.coupons[idx] = entry;
+  else store.coupons.unshift(entry);
+  saveStore(store);
+  return store.coupons;
 }
 
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {
@@ -88,7 +142,10 @@ export async function handleFxRateRoute(
   }
 
   if (req.method === "GET") {
-    sendJson(res, 200, { usdToInr: getUsdToInrRate(), otherChargePercent: 2.5 });
+    sendJson(res, 200, {
+      usdToInr: getUsdToInrRate(),
+      otherChargePercent: OTHER_CHARGE_PCT,
+    });
     return true;
   }
 
@@ -108,7 +165,63 @@ export async function handleFxRateRoute(
     }
 
     const savedRate = setUsdToInrRate(rate);
-    sendJson(res, 200, { usdToInr: savedRate, otherChargePercent: 2.5 });
+    sendJson(res, 200, {
+      usdToInr: savedRate,
+      otherChargePercent: OTHER_CHARGE_PCT,
+    });
+    return true;
+  }
+
+  return false;
+}
+
+export async function handleCouponsRoute(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<boolean> {
+  const urlPath = (req.url || "").split("?")[0];
+  if (urlPath !== "/api/coupons") {
+    return false;
+  }
+
+  if (req.method === "GET") {
+    sendJson(res, 200, { coupons: listCoupons() });
+    return true;
+  }
+
+  if (req.method === "POST") {
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody(req);
+    } catch {
+      sendJson(res, 400, { error: "Invalid request payload" });
+      return true;
+    }
+
+    const code = String(body.code || "").trim().toUpperCase();
+    const kind = String(body.kind || "").trim().toUpperCase() as CouponDiscountKind;
+    const value = Number(body.value);
+    const scope = String(body.scope || "ALL").trim().toUpperCase();
+
+    if (!code || code.length < 2) {
+      sendJson(res, 400, { error: "Coupon code is required" });
+      return true;
+    }
+    if (kind !== "OFF_PERCENT" && kind !== "OFF_FLAT" && kind !== "BONUS_BP") {
+      sendJson(res, 400, { error: "Invalid coupon type (use OFF_PERCENT, OFF_FLAT, or BONUS_BP)" });
+      return true;
+    }
+    if (!Number.isFinite(value) || value <= 0) {
+      sendJson(res, 400, { error: "Coupon value must be greater than 0" });
+      return true;
+    }
+    if (kind === "OFF_PERCENT" && value > 95) {
+      sendJson(res, 400, { error: "Percentage discount cannot exceed 95%" });
+      return true;
+    }
+
+    const coupons = upsertCoupon({ code, kind, value, scope });
+    sendJson(res, 200, { coupons });
     return true;
   }
 
