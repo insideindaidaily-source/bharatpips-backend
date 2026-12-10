@@ -3119,6 +3119,53 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         <!-- WALLET & PAYOUTS -->
         <section id="view-wallet" class="screen-view">
           <span id="balBadge" class="badge num" style="display:none;">0 BP ($0)</span>
+          <div class="card" style="max-width:820px;width:100%;">
+            <div class="card-head" style="flex-wrap:wrap;gap:10px;">
+              <div>
+                <h2 class="card-title">Wallet &amp; Credits</h2>
+                <div id="bp-wlt-sub" class="muted" style="font-size:12px;">1 BP = $1 ? Instant credit after payment confirmation</div>
+              </div>
+              <span id="bp-wlt-bal-pill" class="badge num">Balance: 0 BP ($0.00)</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+              <button type="button" class="act-btn" data-bp-quick="50">50 BP ($50)</button>
+              <button type="button" class="act-btn" data-bp-quick="100">100 BP ($100)</button>
+              <button type="button" class="act-btn" data-bp-quick="250">250 BP ($250)</button>
+              <button type="button" class="act-btn" data-bp-quick="500">500 BP ($500)</button>
+            </div>
+            <div class="controls">
+              <input id="bp-wlt-amt" type="number" min="1" step="1" value="100" placeholder="Amount in BP (1 BP = $1)" />
+              <input id="bp-wlt-cpn" type="text" placeholder="Coupon Code" style="text-transform:uppercase;" />
+              <button type="button" id="bp-wlt-apply-cpn" class="act-btn">Apply Coupon</button>
+              <button type="button" id="bp-wlt-clear-cpn" class="act-btn" style="display:none;">Remove</button>
+            </div>
+            <div class="info-box" style="display:grid;gap:7px;">
+              <div style="display:flex;justify-content:space-between;"><span class="muted">Exchange Rate</span><span id="bp-wlt-rate" class="num">1$ = Rs. 92.00</span></div>
+              <div style="display:flex;justify-content:space-between;"><span class="muted">BP Value (1 BP = $1)</span><span id="bp-wlt-bp-summary" class="num">100 BP ($100.00)</span></div>
+              <div style="display:flex;justify-content:space-between;"><span class="muted">Base INR Amount</span><span id="bp-wlt-base-inr" class="num">Rs. 9200.00</span></div>
+              <div style="display:flex;justify-content:space-between;"><span class="muted">Coupon Discount / Bonus</span><span id="bp-wlt-disc" class="num" style="color:#38BDF8;">None</span></div>
+              <div style="display:flex;justify-content:space-between;"><span class="muted">Other Charge (2.5%)</span><span id="bp-wlt-charge" class="num" style="color:#FBBF24;">Rs. 230.00</span></div>
+              <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid rgba(148,163,184,0.16);font-size:16px;font-weight:800;">
+                <span>Total Payable</span><span id="bp-wlt-total" class="num">Rs. 9430.00</span>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+              <div id="bp-wlt-status" class="muted" style="font-size:12.5px;">Ready for instant checkout.</div>
+              <button type="button" id="bp-wlt-pay-btn" class="act-btn primary">Proceed to Payment</button>
+            </div>
+          </div>
+          <div class="card" style="max-width:820px;width:100%;">
+            <div class="card-head">
+              <h3 class="card-title" style="font-size:15px;">BP Credit Activity</h3>
+              <span class="badge">1 BP = $1</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Time</th><th>Type</th><th>Credited BP</th><th>Paid (INR)</th><th>Ref / Note</th></tr></thead>
+                <tbody id="bp-wlt-activity-rows"></tbody>
+              </table>
+            </div>
+          </div>
         </section>
 
         <!-- KYC -->
@@ -9938,6 +9985,388 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   ensureWalletCheckout();
   ensureAdminFxAndCoupons();
   setInterval(function () { ensureWalletCheckout(); ensureAdminFxAndCoupons(); }, 800);
+})();
+</script>
+<script>
+(function () {
+  if (window.__bpCleanWalletCheckoutLoaded) return;
+  window.__bpCleanWalletCheckoutLoaded = true;
+
+  var FX_KEY = "bp_fx_usd_to_inr_v3";
+  var CPN_KEY = "bp_coupons_v3";
+  var ACT_KEY = "bp_wallet_credit_log_v1";
+  var BAL_KEY = "bp_user_bp_balance_v1";
+
+  var fxRate = Number(localStorage.getItem(FX_KEY)) || 92;
+  var otherChargePct = 2.5;
+  var appliedCode = "";
+  var isPaying = false;
+  var processedPayments = new Set();
+
+  function readJson(k, fb) {
+    try { var d = JSON.parse(localStorage.getItem(k) || "null"); return d != null ? d : fb; } catch (_) { return fb; }
+  }
+  function writeJson(k, v) {
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+  }
+
+  var coupons = readJson(CPN_KEY, []);
+  if (!Array.isArray(coupons) || !coupons.length) {
+    coupons = [
+      { code: "SAVE10", kind: "OFF_PERCENT", value: 10, scope: "ALL" },
+      { code: "FLAT500", kind: "OFF_FLAT", value: 500, scope: "ALL" },
+      { code: "BONUS25", kind: "BONUS_BP", value: 25, scope: "WALLET" }
+    ];
+  }
+
+  function getCurrentBpBalance() {
+    var stored = Number(localStorage.getItem(BAL_KEY));
+    if (Number.isFinite(stored) && stored > 0) return stored;
+    try {
+      if (window.currentState && Array.isArray(window.currentState.users)) {
+        var em = String(localStorage.getItem("bp_user_email") || "").toLowerCase();
+        var u = window.currentState.users.find(function (x) { return String(x.email || "").toLowerCase() === em; });
+        if (u && Number.isFinite(Number(u.walletBpc))) return Number(u.walletBpc);
+      }
+    } catch (_) {}
+    return Number.isFinite(stored) ? stored : 0;
+  }
+
+  function setCurrentBpBalance(newBal) {
+    var safe = Math.max(0, Number((Number(newBal) || 0).toFixed(2)));
+    try { localStorage.setItem(BAL_KEY, String(safe)); } catch (_) {}
+    try {
+      if (window.currentState && Array.isArray(window.currentState.users)) {
+        var em = String(localStorage.getItem("bp_user_email") || "").toLowerCase();
+        var u = window.currentState.users.find(function (x) { return String(x.email || "").toLowerCase() === em; });
+        if (u) u.walletBpc = safe;
+      }
+      if (typeof window.render === "function" && window.currentState) {
+        window.render(window.currentState);
+      }
+    } catch (_) {}
+    var pill = document.getElementById("bp-coin-amount");
+    if (pill) pill.textContent = String(safe);
+  }
+
+  function findCoupon(code) {
+    var up = String(code || "").trim().toUpperCase();
+    if (!up) return null;
+    for (var i = 0; i < coupons.length; i++) {
+      if (String(coupons[i].code || "").toUpperCase() === up) return coupons[i];
+    }
+    return null;
+  }
+
+  function computeQuote() {
+    var amtEl = document.getElementById("bp-wlt-amt");
+    var bp = Math.max(1, Number(amtEl && amtEl.value) || 100);
+    var rate = fxRate > 0 ? fxRate : 92;
+    var baseInr = bp * rate;
+    var cpn = findCoupon(appliedCode);
+    var discInr = 0;
+    var bonusBp = 0;
+    var discText = "None";
+
+    if (cpn) {
+      if (cpn.kind === "OFF_PERCENT") {
+        discInr = (baseInr * Number(cpn.value || 0)) / 100;
+        discText = "-Rs. " + discInr.toFixed(2) + " (" + cpn.value + "% OFF)";
+      } else if (cpn.kind === "OFF_FLAT") {
+        discInr = Math.min(baseInr, Number(cpn.value || 0));
+        discText = "-Rs. " + discInr.toFixed(2) + " (OFF Rs. " + cpn.value + ")";
+      } else if (cpn.kind === "BONUS_BP") {
+        bonusBp = Math.max(0, Number(cpn.value || 0));
+        discText = "+" + bonusBp + " Bonus BP";
+      }
+    }
+
+    var netInr = Math.max(1, baseInr - discInr);
+    var chargeInr = (netInr * otherChargePct) / 100;
+    var totalInr = netInr + chargeInr;
+    var totalBp = Number((bp + bonusBp).toFixed(2));
+
+    return {
+      bp: bp,
+      bonusBp: bonusBp,
+      totalBp: totalBp,
+      rate: rate,
+      baseInr: baseInr,
+      discInr: discInr,
+      discText: discText,
+      chargeInr: chargeInr,
+      totalInr: totalInr
+    };
+  }
+
+  function setWalletMsg(msg, isErr) {
+    var el = document.getElementById("bp-wlt-status");
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = isErr ? "#F87171" : "#34D399";
+  }
+
+  function renderActivityLog() {
+    var tbody = document.getElementById("bp-wlt-activity-rows");
+    if (!tbody) return;
+    var logs = readJson(ACT_KEY, []);
+    tbody.innerHTML = "";
+    if (!Array.isArray(logs) || !logs.length) {
+      var tr = document.createElement("tr");
+      var td = document.createElement("td");
+      td.colSpan = 5;
+      td.className = "muted";
+      td.textContent = "No BP credit transactions yet.";
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+    logs.slice(0, 20).forEach(function (row) {
+      var tr = document.createElement("tr");
+      [row.time || "-", row.type || "Instant Credit", "+" + Number(row.creditedBp || 0) + " BP", "Rs. " + Number(row.paidInr || 0).toFixed(2), row.ref || "-"].forEach(function (txt) {
+        var td = document.createElement("td");
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function refreshWalletUi() {
+    var q = computeQuote();
+    var bal = getCurrentBpBalance();
+    var balPill = document.getElementById("bp-wlt-bal-pill");
+    var rateEl = document.getElementById("bp-wlt-rate");
+    var bpSumEl = document.getElementById("bp-wlt-bp-summary");
+    var baseEl = document.getElementById("bp-wlt-base-inr");
+    var discEl = document.getElementById("bp-wlt-disc");
+    var chgEl = document.getElementById("bp-wlt-charge");
+    var totEl = document.getElementById("bp-wlt-total");
+    var clrBtn = document.getElementById("bp-wlt-clear-cpn");
+
+    if (balPill) balPill.textContent = "Balance: " + bal + " BP ($" + bal.toFixed(2) + ")";
+    if (rateEl) rateEl.textContent = "1$ = Rs. " + q.rate.toFixed(2);
+    if (bpSumEl) bpSumEl.textContent = q.totalBp + " BP ($" + q.totalBp.toFixed(2) + ")";
+    if (baseEl) baseEl.textContent = "Rs. " + q.baseInr.toFixed(2);
+    if (discEl) discEl.textContent = q.discText;
+    if (chgEl) chgEl.textContent = "Rs. " + q.chargeInr.toFixed(2);
+    if (totEl) totEl.textContent = "Rs. " + q.totalInr.toFixed(2);
+    if (clrBtn) clrBtn.style.display = appliedCode ? "inline-flex" : "none";
+    renderActivityLog();
+  }
+
+  function creditConfirmedPayment(quote, paymentRef) {
+    var cleanRef = String(paymentRef || ("TXN-" + Date.now()));
+    if (processedPayments.has(cleanRef)) return;
+    processedPayments.add(cleanRef);
+
+    var nextBal = getCurrentBpBalance() + Number(quote.totalBp || 0);
+    setCurrentBpBalance(nextBal);
+
+    var logs = readJson(ACT_KEY, []);
+    logs.unshift({
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      type: quote.bonusBp > 0 ? ("Credit + " + quote.bonusBp + " Bonus BP") : "Instant BP Credit",
+      creditedBp: quote.totalBp,
+      paidInr: quote.totalInr,
+      ref: cleanRef
+    });
+    writeJson(ACT_KEY, logs.slice(0, 50));
+
+    setWalletMsg("Confirmed! Credited +" + quote.totalBp + " BP ($" + quote.totalBp.toFixed(2) + ").", false);
+    refreshWalletUi();
+  }
+
+  function bindWalletEvents() {
+    document.querySelectorAll("[data-bp-quick]").forEach(function (btn) {
+      if (btn.dataset.bpBound) return;
+      btn.dataset.bpBound = "1";
+      btn.addEventListener("click", function () {
+        var inp = document.getElementById("bp-wlt-amt");
+        if (inp) inp.value = String(btn.getAttribute("data-bp-quick") || "100");
+        refreshWalletUi();
+      });
+    });
+
+    var amtInp = document.getElementById("bp-wlt-amt");
+    if (amtInp && !amtInp.dataset.bpBound) {
+      amtInp.dataset.bpBound = "1";
+      amtInp.addEventListener("input", refreshWalletUi);
+    }
+
+    var applyBtn = document.getElementById("bp-wlt-apply-cpn");
+    if (applyBtn && !applyBtn.dataset.bpBound) {
+      applyBtn.dataset.bpBound = "1";
+      applyBtn.addEventListener("click", function () {
+        var cpnInp = document.getElementById("bp-wlt-cpn");
+        var code = String((cpnInp && cpnInp.value) || "").trim().toUpperCase();
+        if (!code) {
+          appliedCode = "";
+          setWalletMsg("Enter a coupon code to apply.", true);
+          refreshWalletUi();
+          return;
+        }
+        var found = findCoupon(code);
+        if (!found) {
+          appliedCode = "";
+          setWalletMsg("Coupon not valid.", true);
+          refreshWalletUi();
+          return;
+        }
+        appliedCode = found.code;
+        setWalletMsg("Applied coupon " + found.code + ".", false);
+        refreshWalletUi();
+      });
+    }
+
+    var clrBtn = document.getElementById("bp-wlt-clear-cpn");
+    if (clrBtn && !clrBtn.dataset.bpBound) {
+      clrBtn.dataset.bpBound = "1";
+      clrBtn.addEventListener("click", function () {
+        appliedCode = "";
+        var cpnInp = document.getElementById("bp-wlt-cpn");
+        if (cpnInp) cpnInp.value = "";
+        setWalletMsg("Coupon removed.", false);
+        refreshWalletUi();
+      });
+    }
+
+    var payBtn = document.getElementById("bp-wlt-pay-btn");
+    if (payBtn && !payBtn.dataset.bpBound) {
+      payBtn.dataset.bpBound = "1";
+      payBtn.addEventListener("click", async function () {
+        if (isPaying) return;
+        var quote = computeQuote();
+        var paise = Math.round(quote.totalInr * 100);
+        if (paise < 100) {
+          setWalletMsg("Minimum payable amount is Rs. 1.00.", true);
+          return;
+        }
+        if (typeof window.Razorpay !== "function") {
+          setWalletMsg("Checkout module could not load. Refresh and try again.", true);
+          return;
+        }
+
+        isPaying = true;
+        payBtn.disabled = true;
+        setWalletMsg("Creating order...", false);
+
+        try {
+          var r = await fetch("/api/create-order", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              amount: paise,
+              currency: "INR",
+              receipt: "bp_wlt_" + Date.now(),
+              notes: {
+                bpRequested: String(quote.bp),
+                bonusBp: String(quote.bonusBp),
+                totalBp: String(quote.totalBp),
+                couponCode: appliedCode || ""
+              }
+            })
+          });
+          var d = await r.json();
+          if (!r.ok || !d || !d.order_id || !d.key_id) {
+            isPaying = false;
+            payBtn.disabled = false;
+            setWalletMsg((d && d.error) || "Unable to start checkout.", true);
+            return;
+          }
+
+          var checkout = new window.Razorpay({
+            key: d.key_id,
+            amount: d.amount,
+            currency: d.currency || "INR",
+            name: "BharatPips",
+            description: quote.totalBp + " BP ($" + quote.totalBp.toFixed(2) + ") ? Rs. " + quote.totalInr.toFixed(2),
+            order_id: d.order_id,
+            handler: async function (resp) {
+              setWalletMsg("Confirming payment...", false);
+              try {
+                var vr = await fetch("/api/verify-payment", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    razorpay_order_id: resp.razorpay_order_id,
+                    razorpay_payment_id: resp.razorpay_payment_id,
+                    razorpay_signature: resp.razorpay_signature,
+                    creditedBp: quote.totalBp,
+                    paidInr: quote.totalInr
+                  })
+                });
+                var vd = await vr.json();
+                isPaying = false;
+                payBtn.disabled = false;
+                if (vr.ok && vd && vd.verified) {
+                  creditConfirmedPayment(quote, resp.razorpay_payment_id || resp.razorpay_order_id);
+                } else {
+                  setWalletMsg((vd && vd.error) || "Payment confirmation failed.", true);
+                }
+              } catch (_) {
+                isPaying = false;
+                payBtn.disabled = false;
+                setWalletMsg("Could not confirm payment.", true);
+              }
+            },
+            modal: {
+              ondismiss: function () {
+                isPaying = false;
+                payBtn.disabled = false;
+                setWalletMsg("Checkout closed before confirmation.", true);
+              }
+            }
+          });
+
+          checkout.on("payment.failed", function (ev) {
+            isPaying = false;
+            payBtn.disabled = false;
+            setWalletMsg((ev && ev.error && ev.error.description) || "Payment did not complete.", true);
+          });
+
+          checkout.open();
+        } catch (_) {
+          isPaying = false;
+          payBtn.disabled = false;
+          setWalletMsg("Network error while creating order.", true);
+        }
+      });
+    }
+  }
+
+  fetch("/api/fx-rate")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && Number(d.usdToInr) > 0) {
+        fxRate = Number(d.usdToInr);
+        localStorage.setItem(FX_KEY, String(fxRate));
+        refreshWalletUi();
+      }
+    })
+    .catch(function () {});
+
+  fetch("/api/coupons")
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d && Array.isArray(d.coupons) && d.coupons.length) {
+        coupons = d.coupons;
+        localStorage.setItem(CPN_KEY, JSON.stringify(coupons));
+        refreshWalletUi();
+      }
+    })
+    .catch(function () {});
+
+  bindWalletEvents();
+  refreshWalletUi();
+  setInterval(function () {
+    var latestRate = Number(localStorage.getItem(FX_KEY));
+    if (Number.isFinite(latestRate) && latestRate > 0) fxRate = latestRate;
+    var latestCoupons = readJson(CPN_KEY, null);
+    if (Array.isArray(latestCoupons) && latestCoupons.length) coupons = latestCoupons;
+    bindWalletEvents();
+    refreshWalletUi();
+  }, 1200);
 })();
 </script>
 </body>
