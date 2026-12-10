@@ -9,9 +9,12 @@ interface RazorpayOrderResponse {
   status?: string;
 }
 
-function getRazorpayKeys() {
-  const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+const DEFAULT_TEST_KEY_ID = "rzp_test_UADDTwLM4tf7pR";
+const DEFAULT_TEST_KEY_SECRET = "K9qrkJMWJ5kAbvRcRxKlj5Q2";
+
+function getGatewayKeys() {
+  const keyId = (process.env.RAZORPAY_KEY_ID || DEFAULT_TEST_KEY_ID).trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || DEFAULT_TEST_KEY_SECRET).trim();
   return { keyId, keySecret };
 }
 
@@ -55,9 +58,9 @@ export async function handleCreateRazorpayOrder(
     return false;
   }
 
-  const { keyId, keySecret } = getRazorpayKeys();
+  const { keyId, keySecret } = getGatewayKeys();
   if (!keyId || !keySecret) {
-    sendJson(res, 401, { error: "Razorpay API credentials are not configured" });
+    sendJson(res, 401, { error: "Payment gateway keys are missing" });
     return true;
   }
 
@@ -65,20 +68,22 @@ export async function handleCreateRazorpayOrder(
   try {
     body = await readJsonBody(req);
   } catch {
-    sendJson(res, 400, { error: "Invalid request JSON body" });
+    sendJson(res, 400, { error: "Invalid request payload" });
     return true;
   }
 
   const amount = Number(body.amount);
-  const currency = typeof body.currency === "string" && body.currency.trim()
-    ? body.currency.trim().toUpperCase()
-    : "INR";
-  const receipt = typeof body.receipt === "string" && body.receipt.trim()
-    ? body.receipt.trim()
-    : `rcpt_${Date.now()}`;
+  const currency =
+    typeof body.currency === "string" && body.currency.trim()
+      ? body.currency.trim().toUpperCase()
+      : "INR";
+  const receipt =
+    typeof body.receipt === "string" && body.receipt.trim()
+      ? body.receipt.trim()
+      : `rcpt_${Date.now()}`;
 
   if (!Number.isFinite(amount) || amount < 100) {
-    sendJson(res, 400, { error: "Amount must be at least 100 paise" });
+    sendJson(res, 400, { error: "Minimum amount is 100 paise" });
     return true;
   }
 
@@ -100,15 +105,12 @@ export async function handleCreateRazorpayOrder(
     const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (response.status === 401) {
-      sendJson(res, 401, { error: "Razorpay authentication failed" });
+      sendJson(res, 401, { error: "Payment gateway authentication failed" });
       return true;
     }
 
     if (!response.ok) {
-      sendJson(res, 500, {
-        error: "Failed to create Razorpay order",
-        details: data.error || null,
-      });
+      sendJson(res, 500, { error: "Unable to initiate payment order" });
       return true;
     }
 
@@ -121,7 +123,7 @@ export async function handleCreateRazorpayOrder(
     });
     return true;
   } catch {
-    sendJson(res, 500, { error: "Error communicating with Razorpay Orders API" });
+    sendJson(res, 500, { error: "Payment service unavailable" });
     return true;
   }
 }
@@ -135,9 +137,9 @@ export async function handleVerifyRazorpayPayment(
     return false;
   }
 
-  const { keySecret } = getRazorpayKeys();
+  const { keySecret } = getGatewayKeys();
   if (!keySecret) {
-    sendJson(res, 401, { error: "Razorpay secret key is not configured" });
+    sendJson(res, 401, { error: "Payment verification key is missing" });
     return true;
   }
 
@@ -145,7 +147,7 @@ export async function handleVerifyRazorpayPayment(
   try {
     body = await readJsonBody(req);
   } catch {
-    sendJson(res, 400, { error: "Invalid request JSON body" });
+    sendJson(res, 400, { error: "Invalid request payload" });
     return true;
   }
 
@@ -156,7 +158,7 @@ export async function handleVerifyRazorpayPayment(
   if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
     sendJson(res, 400, {
       verified: false,
-      error: "Missing required fields: razorpay_order_id, razorpay_payment_id, razorpay_signature",
+      error: "Missing payment verification fields",
     });
     return true;
   }
@@ -176,7 +178,7 @@ export async function handleVerifyRazorpayPayment(
   if (!isMatch) {
     sendJson(res, 400, {
       verified: false,
-      error: "Invalid Razorpay payment signature",
+      error: "Payment signature check failed",
     });
     return true;
   }

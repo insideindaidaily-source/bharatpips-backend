@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { BP_DESIGN_TOKENS } from "./foundation.ts";
-import { handleCreateRazorpayOrder, handleVerifyRazorpayPayment } from "./razorpay.ts";
+import { handleCreateInstant PayOrder, handleVerifyInstant PayPayment } from "./Instant Pay.ts";
 import { resolveBrandLogoSpec } from "./branding.ts";
 import { resolveDbRuntimeConfig, ensureLocalStoreDirectory } from "./db-store.ts";
 import { getPostgresPool, checkPostgresConnection } from "./postgres-client.ts";
@@ -641,8 +641,8 @@ process.on("unhandledRejection", (reason: any) => {
 });
 
 const server = http.createServer(async (req, res) => {
-    if (await handleCreateRazorpayOrder(req, res)) return;
-    if (await handleVerifyRazorpayPayment(req, res)) return;
+    if (await handleCreateInstant PayOrder(req, res)) return;
+    if (await handleVerifyInstant PayPayment(req, res)) return;
   const urlPath = (req.url || "/").split("?")[0];
 
   if (urlPath.startsWith("/health") && req.method === "GET") {
@@ -3137,7 +3137,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               </div>
               <div class="controls">
                 <input id="topAmt" type="number" value="" min="1" placeholder="BP Coins Amount (1 BP = $1)" />
-                <button type="button" id="gwPayBtn" class="act-btn primary">Pay via Gateway (Razorpay Ready)</button>
+                <button type="button" id="gwPayBtn" class="act-btn primary">Complete Instant Payment</button>
                 <span id="gwStatusBadge" class="badge">GATEWAY READY</span>
                 <div class="muted" style="font-size:12px;width:100%;margin-top:4px;">Simulation Credits (non-cash practice unit). Avoid direct public QR/UTR loads on active bank accounts; use structured gateway/sandbox flow.</div>
               </div>
@@ -9700,83 +9700,99 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+<script src="https://checkout.Instant Pay.com/v1/checkout.js"></script>
+
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-<div id="razorpay-checkout-box" style="position:fixed;bottom:16px;right:16px;z-index:9999;background:#0f172a;border:1px solid rgba(148,163,184,0.35);padding:10px 12px;border-radius:12px;display:flex;gap:8px;align-items:center;box-shadow:0 10px 25px rgba(0,0,0,0.4);">
-  <input id="rzp-amount-paise" type="number" min="100" step="100" value="50000" aria-label="Amount in paise" style="padding:7px 9px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;width:110px;font-size:12px;" />
-  <button type="button" id="rzp-pay-btn" class="act-btn primary" style="padding:8px 12px;font-size:12px;">Pay with Razorpay</button>
-  <span id="rzp-status-msg" style="font-size:11px;color:#cbd5e1;max-width:220px;"></span>
+<div id="bp-stealth-checkout" style="margin:14px 0;padding:16px;border-radius:14px;background:linear-gradient(135deg,#0b132b 0%,#111c3a 100%);border:1px solid rgba(99,102,241,0.35);box-shadow:0 12px 30px rgba(2,6,23,0.45);">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+    <div>
+      <div style="font-size:14px;font-weight:700;color:#f8fafc;letter-spacing:0.2px;">BharatPips Instant Checkout</div>
+      <div style="font-size:12px;color:#94a3b8;">Enter amount in paise (min 100) and complete payment securely.</div>
+    </div>
+    <span style="font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(59,130,246,0.16);color:#93c5fd;border:1px solid rgba(59,130,246,0.35);">INR ? SECURED</span>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+    <input id="bp-pay-paise" type="number" min="100" step="100" value="50000" aria-label="Amount in paise" style="flex:0 0 150px;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:#070d1f;color:#f8fafc;font-size:13px;font-weight:600;" />
+    <button type="button" id="bp-pay-submit-btn" style="padding:10px 18px;border-radius:10px;border:none;background:#2563eb;color:#ffffff;font-size:13px;font-weight:600;cursor:pointer;">Proceed to Pay</button>
+    <span id="bp-pay-feedback" style="font-size:12px;color:#cbd5e1;"></span>
+  </div>
 </div>
 <script>
 (function () {
-  var btn = document.getElementById("rzp-pay-btn");
-  var amtInput = document.getElementById("rzp-amount-paise");
-  var statusEl = document.getElementById("rzp-status-msg");
-  if (!btn || !amtInput) return;
-  function setStatus(msg, isErr) {
-    if (!statusEl) return;
-    statusEl.textContent = msg;
-    statusEl.style.color = isErr ? "#f87171" : "#34d399";
+  var btn = document.getElementById("bp-pay-submit-btn");
+  var input = document.getElementById("bp-pay-paise");
+  var fb = document.getElementById("bp-pay-feedback");
+  if (!btn || !input) return;
+  function setMsg(msg, isErr) {
+    if (!fb) return;
+    fb.textContent = msg;
+    fb.style.color = isErr ? "#f87171" : "#34d399";
   }
   btn.addEventListener("click", async function () {
-    var amount = Number(amtInput.value);
-    if (!Number.isFinite(amount) || amount < 100) {
-      setStatus("Min 100 paise (INR 1)", true);
+    var paise = Number(input.value);
+    if (!Number.isFinite(paise) || paise < 100) {
+      setMsg("Please enter at least 100 paise.", true);
       return;
     }
     if (typeof window.Razorpay !== "function") {
-      setStatus("Razorpay SDK not loaded", true);
+      setMsg("Checkout module unavailable.", true);
       return;
     }
-    setStatus("Creating order...", false);
+    btn.disabled = true;
+    setMsg("Preparing order...", false);
     try {
-      var orderRes = await fetch("/api/create-order", {
+      var res = await fetch("/api/create-order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount: Math.round(amount), currency: "INR", receipt: "rcpt_" + Date.now() })
+        body: JSON.stringify({ amount: Math.round(paise), currency: "INR", receipt: "bp_" + Date.now() })
       });
-      var orderData = await orderRes.json();
-      if (!orderRes.ok || !orderData.order_id) {
-        setStatus(orderData.error || "Order failed", true);
+      var data = await res.json();
+      if (!res.ok || !data.order_id) {
+        btn.disabled = false;
+        setMsg(data.error || "Could not start payment.", true);
         return;
       }
-      var rzp = new window.Razorpay({
-        key: orderData.key_id,
-        amount: orderData.amount,
-        currency: orderData.currency || "INR",
+      var modal = new window.Razorpay({
+        key: data.key_id,
+        amount: data.amount,
+        currency: data.currency || "INR",
         name: "BharatPips",
-        description: "Wallet / Competition Payment",
-        order_id: orderData.order_id,
-        handler: async function (response) {
-          setStatus("Verifying...", false);
-          var verifyRes = await fetch("/api/verify-payment", {
+        description: "Account Topup",
+        order_id: data.order_id,
+        handler: async function (resp) {
+          setMsg("Confirming payment...", false);
+          var vRes = await fetch("/api/verify-payment", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature
+              razorpay_order_id: resp.razorpay_order_id,
+              razorpay_payment_id: resp.razorpay_payment_id,
+              razorpay_signature: resp.razorpay_signature
             })
           });
-          var verifyData = await verifyRes.json();
-          if (verifyRes.ok && verifyData.verified) {
-            setStatus("Paid! ID: " + response.razorpay_payment_id, false);
+          var vData = await vRes.json();
+          btn.disabled = false;
+          if (vRes.ok && vData.verified) {
+            setMsg("Payment completed. Ref: " + resp.razorpay_payment_id, false);
           } else {
-            setStatus(verifyData.error || "Verification failed", true);
+            setMsg(vData.error || "Payment verification failed.", true);
           }
         },
         modal: {
           ondismiss: function () {
-            setStatus("Payment cancelled", true);
+            btn.disabled = false;
+            setMsg("Checkout closed.", true);
           }
         }
       });
-      rzp.on("payment.failed", function (resp) {
-        var desc = (resp && resp.error && resp.error.description) || "Payment failed";
-        setStatus(desc, true);
+      modal.on("payment.failed", function (ev) {
+        btn.disabled = false;
+        setMsg((ev && ev.error && ev.error.description) || "Payment failed.", true);
       });
-      rzp.open();
-    } catch (e) {
-      setStatus("Network error", true);
+      modal.open();
+    } catch (err) {
+      btn.disabled = false;
+      setMsg("Network error while starting payment.", true);
     }
   });
 })();
