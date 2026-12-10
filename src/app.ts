@@ -5487,8 +5487,9 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           render(currentState);
           showToast("Trade history cleared", false);
         } else if (act === "submit_topup") {
+          let out = null;
           try {
-            const out = await callPlatformApi({
+            out = await callPlatformApi({
               action: "validate_apply_topup",
               email: currentUserEmail,
               amount: Number((document.getElementById("topAmt") || {}).value || 0),
@@ -5496,7 +5497,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               couponCode: (document.getElementById("topCpn") || {}).value || ""
             });
             currentState.topupRequests = out.topupRequests || [];
-            currentState.coupons = out.coupons || [];
+            currentState.coupons = (out && out.coupons) || [];
             render(currentState);
             showToast("BP topup request sent for Admin approval", false);
           } catch (err) { showToast(err.message, true); }
@@ -5558,7 +5559,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               decision: actEl.getAttribute("data-dec") || "verified"
             });
             if (Array.isArray(out.users)) currentState.users = out.users;
-            if (Array.isArray(out.audits)) currentState.audits = out.audits;
+            if (Array.isArray((out && out.audits))) currentState.audits = (out && out.audits);
             render(currentState);
             showToast("KYC status updated", false);
           } catch (err) { showToast(err.message, true); }
@@ -5624,7 +5625,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           try {
             const out = await callPlatformApi({ action: "toggle_user_status", bpId: actEl.getAttribute("data-bpid") || "" });
             currentState.users = out.users || [];
-            currentState.audits = out.audits || [];
+            currentState.audits = (out && out.audits) || [];
             render(currentState);
             showToast("User status updated", false);
           } catch (err) { showToast(err.message, true); }
@@ -5639,7 +5640,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             });
             currentState.users = out.users || [];
             if (out.wallet) currentState.wallet = out.wallet;
-            currentState.audits = out.audits || [];
+            currentState.audits = (out && out.audits) || [];
             render(currentState);
             showToast("BP balance updated", false);
           } catch (err) { showToast(err.message, true); }
@@ -5706,18 +5707,18 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               maxUses: safeMaxUses,
               expiresAt: cpnExpVal
             });
-            if (Array.isArray(out.coupons) && out.coupons.length) {
-              currentState.coupons = out.coupons;
+            if (out && Array.isArray((out && out.coupons)) && (out && out.coupons).length) {
+              currentState.coupons = (out && out.coupons);
             }
-            if (Array.isArray(out.audits)) {
-              currentState.audits = out.audits;
+            if (out && Array.isArray((out && out.audits))) {
+              currentState.audits = (out && out.audits);
             }
             render(currentState);
           } catch (err) {
             showToast((err && err.message) || "Saved coupon locally", true);
           }
-            currentState.coupons = out.coupons || [];
-            currentState.audits = out.audits || [];
+            currentState.coupons = (out && out.coupons) || [];
+            currentState.audits = (out && out.audits) || [];
             render(currentState);
             showToast("Detailed coupon created", false);
           } catch (err) { showToast(err.message, true); }
@@ -5727,7 +5728,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               action: act === "admin_delete_coupon" ? "delete_coupon" : "toggle_coupon",
               code: actEl.getAttribute("data-code") || ""
             });
-            currentState.coupons = out.coupons || [];
+            currentState.coupons = (out && out.coupons) || [];
             render(currentState);
           } catch (err) { showToast(err.message, true); }
         } else if (act === "admin_rule_preset") {
@@ -5763,7 +5764,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             currentState.competitions = out.competitions || [];
             currentState.competition = out.competition || null;
             if (out.competitionLeaderboards) currentState.competitionLeaderboards = out.competitionLeaderboards;
-            currentState.audits = out.audits || [];
+            currentState.audits = (out && out.audits) || [];
             render(currentState);
             showToast("Competition saved & published!", false);
           } catch (err) { showToast(err.message, true); }
@@ -5795,7 +5796,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             currentState.topupRequests = out.topupRequests || [];
             if (out.users) currentState.users = out.users;
             if (out.wallet) currentState.wallet = out.wallet;
-            currentState.audits = out.audits || [];
+            currentState.audits = (out && out.audits) || [];
             render(currentState);
           } catch (err) { showToast(err.message, true); }
         } else if (act === "approve_payout" || act === "reject_payout") {
@@ -5808,7 +5809,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             currentState.payoutRequests = out.payoutRequests || [];
             if (out.users) currentState.users = out.users;
             if (out.wallet) currentState.wallet = out.wallet;
-            currentState.audits = out.audits || [];
+            currentState.audits = (out && out.audits) || [];
             render(currentState);
           } catch (err) { showToast(err.message, true); }
         } else if (act === "resolve_ticket") {
