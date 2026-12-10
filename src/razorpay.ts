@@ -282,6 +282,8 @@ export async function handleCreateCheckoutOrder(
     const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (response.status === 401) {
+      // BP_RZP_401_DIAG
+      console.error("[RZP_401]", { keyIdPrefix: keyId.slice(0, 12), keyIdLen: keyId.length, secretLen: keySecret.length, rzpMsg: (data && data.error && data.error.description) || null });
       sendJson(res, 401, { error: "Payment gateway authentication rejected keys" });
       return true;
     }
