@@ -6057,6 +6057,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     if (!target) return;
     var navVal = target.getAttribute("data-nav") || (target.id === "nav-rules" ? "rules" : "");
     if (navVal === "rules") {
+      window.__BP_JOURNAL_ACTIVE__ = false;
       rulesModeActive = true;
       ev.preventDefault();
       ev.stopImmediatePropagation();
@@ -9243,8 +9244,13 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
       // If user clicks any other menu item, exit Journal lock mode
       const otherNav = e.target && e.target.closest ? e.target.closest(".side-item, [data-nav]") : null;
-      if (otherNav) {
+      if (otherNav && !otherNav.closest("#nav-journal, [data-nav='journal']")) {
         window.__BP_JOURNAL_ACTIVE__ = false;
+        const jSec = document.getElementById("view-journal");
+        if (jSec) {
+          jSec.classList.remove("active");
+          jSec.style.display = "none";
+        }
       }
     },
     true
