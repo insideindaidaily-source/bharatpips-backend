@@ -2000,7 +2000,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       const utr = String(body.utr || "").trim();
       const code = String(body.couponCode || "").trim().toUpperCase();
       const cpn = couponsBig.find((c) => c.code === code && c.active);
-      const payable = cpn ? applyCouponDiscount(amt, cpn) : amt;
+      const payable = cpn ? applyCouponDiscount(amt, cpn as NonNullable<typeof cpn>) : amt;
 
       const r = submitTopupRequest(topupsBig, utrSet, {
         id: `top_${topupsBig.length + 1}`,
@@ -2012,7 +2012,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       ok = r.ok;
       error = r.error;
       if (r.ok && r.request) {
-        const reqObj = r.request;
+        const reqObj = r.request as NonNullable<typeof r.request>;
         if (reqObj.duplicateFlag) {
           raiseFraudFlag(state.fraudFlags, {
             id: `flg_${state.fraudFlags.length + 1}`,
@@ -2036,11 +2036,12 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         ok = false;
         error = "Topup request not found";
       } else {
-        const cpn = couponsBig.find((c) => c.id === target.couponId);
+        const topupItem = target as NonNullable<typeof target>;
+        const cpn = couponsBig.find((c) => c.id === topupItem.couponId);
         const r = approveTopupRequest({
-          request: target,
-          approvedAmount: target.claimedAmount,
-          idempotencyKey: `approve_${target.id}`,
+          request: topupItem,
+          approvedAmount: topupItem.claimedAmount,
+          idempotencyKey: `approve_${topupItem.id}`,
           reviewedByAdminId: state.adminId,
           ledger: ledgerBig,
           audits: state.audits,
@@ -2051,9 +2052,9 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         if (r.ok) {
           pushNotification(state.notifications, {
             id: `notif_${state.notifications.length + 1}`,
-            profileId: target.profileId,
+            profileId: topupItem.profileId,
             title: "Topup Approved",
-            body: `Credited ${target.claimedAmount.toString()} BPC for UTR ${target.utr}.`,
+            body: `Credited ${topupItem.claimedAmount.toString()} BPC for UTR ${topupItem.utr}.`,
           });
         }
       }
@@ -2064,9 +2065,10 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         ok = false;
         error = "Topup request not found";
       } else {
-        const cpn = couponsBig.find((c) => c.id === target.couponId);
+        const topupItem = target as NonNullable<typeof target>;
+        const cpn = couponsBig.find((c) => c.id === topupItem.couponId);
         const r = rejectTopupRequest({
-          request: target,
+          request: topupItem,
           reason: String(body.reason || "Rejected by admin"),
           reviewedByAdminId: state.adminId,
           ledger: ledgerBig,
@@ -2078,9 +2080,9 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         if (r.ok) {
           pushNotification(state.notifications, {
             id: `notif_${state.notifications.length + 1}`,
-            profileId: target.profileId,
+            profileId: topupItem.profileId,
             title: "Topup Rejected",
-            body: `UTR ${target.utr} was rejected.`,
+            body: `UTR ${topupItem.utr} was rejected.`,
           });
         }
       }
@@ -2111,7 +2113,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       ok = r.ok;
       error = r.error;
       if (r.ok && r.account) {
-        const accObj = r.account;
+        const accObj = r.account as NonNullable<typeof r.account>;
         state.accountStates[accObj.id] = {
           id: accObj.id,
           startingBalance: rulesBig.startingBalance.toString(),
@@ -2161,7 +2163,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       }
     } else if (action === "close_trade") {
       const firstId = Object.keys(state.accountStates)[0];
-      const pos = posBig.find((p) => p.id === String(body.tradeId || ""));
+      const pos = posBig.find((p) => p.id === String(body.tradeId || "")) as typeof posBig[number] | undefined;
       if (!pos) {
         res.writeHead(404, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: false, error: "Position not found" }));
@@ -2187,9 +2189,9 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         };
         const r = closeTradePositionIdempotent({
           account: accState,
-          position: pos,
+          position: pos!,
           closePrice: state.btcPrice,
-          idempotencyKey: `close_${pos.id}`,
+          idempotencyKey: `close_${pos!.id}`,
           contractMultiplier: 1,
         });
         ok = r.ok;
@@ -2221,7 +2223,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       ok = r.ok;
       error = r.error;
     } else if (action === "resolve_ticket") {
-      const tkt = state.tickets.find((t) => t.id === String(body.ticketId || ""));
+      const tkt = state.tickets.find((t) => t.id === String(body.ticketId || "")) as typeof state.tickets[number] | undefined;
       if (!tkt) {
         res.writeHead(404, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: false, error: "Ticket not found" }));
@@ -2231,18 +2233,18 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         ok = false;
         error = "Ticket not found";
       } else {
-        updateSupportTicketStatus(tkt, "resolved", String(body.adminNote || "Resolved by admin"));
+        updateSupportTicketStatus(tkt!, "resolved", String(body.adminNote || "Resolved by admin"));
         pushNotification(state.notifications, {
           id: `notif_${state.notifications.length + 1}`,
-          profileId: tkt.profileId,
+          profileId: tkt!.profileId,
           title: "Support Ticket Resolved",
-          body: `Ticket #${tkt.id} (${tkt.subject}) has been resolved.`,
+          body: `Ticket #${tkt!.id} (${tkt!.subject}) has been resolved.`,
         });
       }
     } else if (action === "mark_notif_read") {
       markNotificationRead(state.notifications, String(body.notificationId || ""), state.userId);
     } else if (action === "resolve_fraud_flag") {
-      const flg = state.fraudFlags.find((f) => f.id === String(body.flagId || ""));
+      const flg = state.fraudFlags.find((f) => f.id === String(body.flagId || "")) as typeof state.fraudFlags[number] | undefined;
       if (!flg) {
         res.writeHead(404, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: false, error: "Fraud flag not found" }));
@@ -2252,7 +2254,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         ok = false;
         error = "Fraud flag not found";
       } else {
-        resolveFraudFlag(flg, {
+        resolveFraudFlag(flg!, {
           status: body.status === "confirmed_fraud" ? "confirmed_fraud" : "cleared",
           adminId: state.adminId,
           resolutionNote: String(body.note || "Reviewed by admin"),
