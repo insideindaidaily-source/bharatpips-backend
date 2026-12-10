@@ -3137,10 +3137,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
                 </div>
               </div>
               <div class="controls">
-                <input id="topAmt" type="number" value="" min="1" placeholder="BP Coins Amount (1 BP = $1)" />
-                <button type="button" id="gwPayBtn" class="act-btn primary">Complete Instant Payment</button>
-                <span id="gwStatusBadge" class="badge">GATEWAY READY</span>
-                <div class="muted" style="font-size:12px;width:100%;margin-top:4px;">Simulation Credits (non-cash practice unit). Avoid direct public QR/UTR loads on active bank accounts; use structured gateway/sandbox flow.</div>
               </div>
             </div>
 
@@ -3149,9 +3145,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
                 <span class="badge">ADMIN APPROVED</span>
               </div>
               <div class="controls">
-                <input id="payAmt" type="number" min="1" placeholder="BP Coins to Withdraw" />
-                <input id="payDest" type="text" placeholder="Payout UPI / Wallet Destination" />
-                <button type="button" class="act-btn primary" data-act="submit_payout">Request BP Payout</button>
               </div>
               <div class="table-wrap">
                 <table>
@@ -4849,7 +4842,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         if (ledgerBody) {
           ledgerBody.textContent = "";
           const ledger = (usr && Array.isArray(usr.ledger)) ? usr.ledger : [];
-          if (!ledger.length) ledgerBody.appendChild(makeEmptyRow(5, "No BP Coin transactions yet (0 BP)"));
           else {
             ledger.forEach(function (e) {
               const tr = document.createElement("tr");
@@ -4869,7 +4861,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           const pays = (currentState.payoutRequests || []).filter(function (pr) {
             return (!pr.bpId || pr.bpId === currentUserBpId) || (pr.email === currentUserEmail);
           });
-          if (!pays.length) payoutBody.appendChild(makeEmptyRow(4, "No BP payout requests yet"));
           else {
             pays.forEach(function (pr) {
               const tr = document.createElement("tr");
@@ -8120,7 +8111,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         st.tradingAccount?.status ||
           st.tradingAccount?.state ||
           st.accountStatus ||
-          ""
+
       ).toLowerCase();
 
       if (status === "breached" || status === "breach") {
