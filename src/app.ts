@@ -5656,6 +5656,18 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           const cpnMaxUses = Number((document.getElementById("cpnMaxInput") || {}).value || 50);
           const cpnExpVal = (document.getElementById("cpnExpInput") || {}).value || "";
 
+          const safeMaxUses = cpnMaxUses > 0 ? cpnMaxUses : 100;
+          const localRow = {
+            code: cpnCodeClean,
+            discountType: mappedKind,
+            unit: cpnUnit,
+            value: cpnNumVal,
+            minTopupBp: cpnMinBp,
+            usedCount: 0,
+            maxUses: safeMaxUses,
+            expiresAt: cpnExpVal,
+            active: true
+          };
           try {
             await fetch("/api/coupons", {
               method: "POST",
@@ -5676,16 +5688,34 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             localStorage.setItem("bp_coupons_v3", JSON.stringify(localCpns));
           } catch (_) {}
 
-          const out = await callPlatformApi({
+          if (!Array.isArray(currentState.coupons)) currentState.coupons = [];
+          currentState.coupons = currentState.coupons.filter(function (x) {
+            return String(x && x.code || "").toUpperCase() !== cpnCodeClean;
+          });
+          currentState.coupons.unshift(localRow);
+          render(currentState);
+
+          try {
+            const out = await callPlatformApi({
               action: "create_coupon",
               code: cpnCodeClean,
               discountType: mappedKind,
               unit: cpnUnit,
               value: cpnNumVal,
               minTopupBp: cpnMinBp,
-              maxUses: cpnMaxUses,
+              maxUses: safeMaxUses,
               expiresAt: cpnExpVal
             });
+            if (Array.isArray(out.coupons) && out.coupons.length) {
+              currentState.coupons = out.coupons;
+            }
+            if (Array.isArray(out.audits)) {
+              currentState.audits = out.audits;
+            }
+            render(currentState);
+          } catch (err) {
+            showToast((err && err.message) || "Saved coupon locally", true);
+          }
             currentState.coupons = out.coupons || [];
             currentState.audits = out.audits || [];
             render(currentState);
