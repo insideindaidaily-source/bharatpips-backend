@@ -20,8 +20,6 @@ interface GatewayOrderResponse {
   status?: string;
 }
 
-const DEFAULT_KEY_ID = "rzp_test_UADDTwLM4tf7pR";
-const DEFAULT_KEY_SECRET = "K9qrkJMWJ5kAbvRcRxKlj5Q2";
 const DEFAULT_USD_TO_INR = 92;
 const OTHER_CHARGE_PCT = 2.5;
 const CONFIG_STORE_FILE = path.join(process.cwd(), ".bp-commerce-config.json");
@@ -32,8 +30,8 @@ interface CommerceStore {
 }
 
 function getGatewayKeys() {
-  const keyId = (process.env.RAZORPAY_KEY_ID || DEFAULT_KEY_ID).trim();
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || DEFAULT_KEY_SECRET).trim();
+  const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
   return { keyId, keySecret };
 }
 

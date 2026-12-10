@@ -46,6 +46,21 @@ import {
   type FraudFlagRecord,
 } from "./ops-safety.ts";
 
+// BP_DOTENV_LOADER
+(() => {
+  const envFile = path.resolve(process.cwd(), ".env");
+  if (!fs.existsSync(envFile)) return;
+  for (const rawLine of fs.readFileSync(envFile, "utf8").split(/\r?\n/)) {
+    const t = rawLine.trim();
+    if (!t || t.startsWith("#")) continue;
+    const eq = t.indexOf("=");
+    if (eq > 0) {
+      const k = t.slice(0, eq).trim();
+      const v = t.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+      if (!process.env[k]) process.env[k] = v;
+    }
+  }
+})();
 const port = Number(process.env.PORT || 5000);
 const host = process.env.HOST || "0.0.0.0";
 const dataDir = path.resolve(process.cwd(), "data");
