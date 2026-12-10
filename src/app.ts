@@ -3118,48 +3118,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
         <!-- WALLET & PAYOUTS -->
         <section id="view-wallet" class="screen-view">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
-            <div class="card">
-              <div class="card-head">
-                <span id="balBadge" class="badge num">0 BP ($0)</span>
-              </div>
-
-
-
-
-                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
-                </div>
-              </div>
-              <div class="controls">
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-head">
-
-              </div>
-              <div class="controls">
-              </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>ID</th><th>BP Amount</th><th>Destination</th><th>Status</th></tr></thead>
-                  <tbody id="payoutRows"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <span class="badge">1 BP = $1</span>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Type</th><th>Direction</th><th>BP Amount</th><th>BP Balance</th><th>Note</th></tr></thead>
-                <tbody id="ledgerRows"></tbody>
-              </table>
-            </div>
-          </div>
+          <span id="balBadge" class="badge num" style="display:none;">0 BP ($0)</span>
         </section>
 
         <!-- KYC -->
