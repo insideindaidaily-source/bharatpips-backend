@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { BP_DESIGN_TOKENS } from "./foundation.ts";
-import { handleCreateCheckoutOrder, handleVerifyCheckoutPayment } from "./razorpay.ts";
+import { handleFxRateRoute, handleCreateCheckoutOrder, handleVerifyCheckoutPayment } from "./razorpay.ts";
 import { resolveBrandLogoSpec } from "./branding.ts";
 import { resolveDbRuntimeConfig, ensureLocalStoreDirectory } from "./db-store.ts";
 import { getPostgresPool, checkPostgresConnection } from "./postgres-client.ts";
@@ -641,6 +641,7 @@ process.on("unhandledRejection", (reason: any) => {
 });
 
 const server = http.createServer(async (req, res) => {
+    if (await handleFxRateRoute(req, res)) return;
     if (await handleCreateCheckoutOrder(req, res)) return;
     if (await handleVerifyCheckoutPayment(req, res)) return;
   const urlPath = (req.url || "/").split("?")[0];
@@ -9795,6 +9796,189 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       setMsg("Network error while starting payment.", true);
     }
   });
+})();
+</script>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<div id="bp-clean-checkout" style="max-width:680px;margin:20px auto;padding:20px;border-radius:16px;background:#0b1222;border:1px solid rgba(148,163,184,0.22);box-shadow:0 14px 34px rgba(2,6,23,0.45);font-family:inherit;color:#f8fafc;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid rgba(148,163,184,0.14);">
+    <div>
+      <div style="font-size:16px;font-weight:700;color:#f8fafc;">Account Deposit Checkout</div>
+      <div id="bp-fx-rate-label" style="font-size:12px;color:#94a3b8;margin-top:2px;">Rate: 1$ = Rs. 85.00 ? Other Charge: 2.5%</div>
+    </div>
+    <span id="bp-usd-badge" style="padding:5px 12px;border-radius:999px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);color:#6ee7b7;font-size:12px;font-weight:700;">$10.00 USD</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px;">
+    <div>
+      <label for="bp-inr-input" style="display:block;font-size:12px;color:#cbd5e1;margin-bottom:6px;">Deposit Amount (Rs.)</label>
+      <input id="bp-inr-input" type="number" min="1" step="0.01" value="850" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.28);background:#060a14;color:#f8fafc;font-size:14px;font-weight:600;" />
+    </div>
+    <div style="padding:10px 12px;border-radius:10px;background:#070d1a;border:1px solid rgba(148,163,184,0.14);">
+      <div style="font-size:11px;color:#94a3b8;">USD Value / INR Base</div>
+      <div id="bp-conv-summary" style="font-size:13px;font-weight:600;color:#e2e8f0;margin-top:4px;">$10.00 -> Rs. 850.00</div>
+      <div id="bp-charge-summary" style="font-size:11px;color:#fbbf24;margin-top:3px;">Other Charge (2.5%): Rs. 21.25</div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid rgba(148,163,184,0.14);">
+    <div>
+      <div style="font-size:11px;color:#94a3b8;">Total Payable (incl. 2.5% Other Charge)</div>
+      <div id="bp-total-payable" style="font-size:18px;font-weight:800;color:#ffffff;">Rs. 871.25</div>
+    </div>
+    <button type="button" id="bp-pay-now-btn" style="padding:11px 22px;border-radius:10px;border:none;background:#10b981;color:#04130d;font-size:14px;font-weight:700;cursor:pointer;">Pay Now</button>
+  </div>
+  <div id="bp-checkout-msg" style="margin-top:10px;font-size:12px;color:#cbd5e1;"></div>
+</div>
+<script>
+(function () {
+  var STORAGE_FX_KEY = "bp_custom_usd_to_inr_v1";
+  var fxRate = Number(localStorage.getItem(STORAGE_FX_KEY)) || 85;
+  var chargePct = 2.5;
+  var inrInput = document.getElementById("bp-inr-input");
+  var payBtn = document.getElementById("bp-pay-now-btn");
+  var rateLabel = document.getElementById("bp-fx-rate-label");
+  var usdBadge = document.getElementById("bp-usd-badge");
+  var convSummary = document.getElementById("bp-conv-summary");
+  var chargeSummary = document.getElementById("bp-charge-summary");
+  var totalPayable = document.getElementById("bp-total-payable");
+  var msgEl = document.getElementById("bp-checkout-msg");
+  window.__BP_FX_RATE__ = fxRate;
+  function setMsg(text, isErr) {
+    if (!msgEl) return;
+    msgEl.textContent = text;
+    msgEl.style.color = isErr ? "#f87171" : "#34d399";
+  }
+  function recalc() {
+    var inrBase = Math.max(0, Number(inrInput && inrInput.value) || 0);
+    var safeRate = fxRate > 0 ? fxRate : 85;
+    var usdAmt = inrBase / safeRate;
+    var otherCharge = (inrBase * chargePct) / 100;
+    var totalRs = inrBase + otherCharge;
+    if (rateLabel) rateLabel.textContent = "Rate: 1$ = Rs. " + safeRate.toFixed(2) + " ? Other Charge: " + chargePct + "%";
+    if (usdBadge) usdBadge.textContent = "$" + usdAmt.toFixed(2) + " USD";
+    if (convSummary) convSummary.textContent = "$" + usdAmt.toFixed(2) + " -> Rs. " + inrBase.toFixed(2);
+    if (chargeSummary) chargeSummary.textContent = "Other Charge (" + chargePct + "%): Rs. " + otherCharge.toFixed(2);
+    if (totalPayable) totalPayable.textContent = "Rs. " + totalRs.toFixed(2);
+  }
+  function applyGlobalRate(nextRate) {
+    var num = Number(nextRate);
+    if (!isFinite(num) || num <= 0) return;
+    fxRate = num;
+    window.__BP_FX_RATE__ = num;
+    try { localStorage.setItem(STORAGE_FX_KEY, String(num)); } catch (e) {}
+    var adminInp = document.getElementById("bp-admin-fx-input");
+    if (adminInp && document.activeElement !== adminInp) adminInp.value = String(num);
+    recalc();
+  }
+  function mountAdminFxControl() {
+    if (document.getElementById("bp-admin-fx-box")) return;
+    var host = document.getElementById("view-admin") || document.querySelector("[id*=\"admin\"]") || document.body;
+    var box = document.createElement("div");
+    box.id = "bp-admin-fx-box";
+    box.style.cssText = "margin:16px 0;padding:14px 16px;border-radius:12px;background:#0d162b;border:1px solid rgba(59,130,246,0.35);color:#f8fafc;display:flex;gap:10px;align-items:center;flex-wrap:wrap;";
+    box.innerHTML = "<strong style=\"font-size:13px;\">Exchange Rate Control (1$ = Rs.):</strong>" +
+      "<input id=\"bp-admin-fx-input\" type=\"number\" min=\"1\" step=\"0.01\" value=\"" + fxRate + "\" style=\"width:120px;padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#070d1a;color:#fff;font-size:13px;\" />" +
+      "<button type=\"button\" id=\"bp-admin-fx-save\" style=\"padding:8px 14px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-size:12px;font-weight:700;cursor:pointer;\">Save Site Rate</button>" +
+      "<span id=\"bp-admin-fx-status\" style=\"font-size:12px;color:#93c5fd;\"></span>";
+    host.appendChild(box);
+    var saveBtn = document.getElementById("bp-admin-fx-save");
+    var inp = document.getElementById("bp-admin-fx-input");
+    var st = document.getElementById("bp-admin-fx-status");
+    if (saveBtn && inp) {
+      saveBtn.addEventListener("click", async function () {
+        var val = Number(inp.value);
+        if (!isFinite(val) || val <= 0) { if (st) st.textContent = "Enter valid rate"; return; }
+        applyGlobalRate(val);
+        try {
+          var r = await fetch("/api/fx-rate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ usdToInr: val }) });
+          var d = await r.json();
+          if (r.ok && d.usdToInr) applyGlobalRate(d.usdToInr);
+        } catch (e) {}
+        if (st) st.textContent = "Active site-wide: 1$ = Rs. " + fxRate.toFixed(2);
+      });
+    }
+  }
+  fetch("/api/fx-rate").then(function (r) { return r.json(); }).then(function (d) {
+    if (d && Number(d.usdToInr) > 0) applyGlobalRate(Number(d.usdToInr));
+  }).catch(function () {});
+  if (inrInput) inrInput.addEventListener("input", recalc);
+  recalc();
+  mountAdminFxControl();
+  setInterval(mountAdminFxControl, 1500);
+  if (payBtn) {
+    payBtn.addEventListener("click", async function () {
+      var inrBase = Number(inrInput && inrInput.value);
+      if (!isFinite(inrBase) || inrBase <= 0) {
+        setMsg("Enter a valid Rs. amount.", true);
+        return;
+      }
+      var totalRs = inrBase + (inrBase * chargePct) / 100;
+      var paise = Math.round(totalRs * 100);
+      if (paise < 100) {
+        setMsg("Minimum payable total is Rs. 1.00.", true);
+        return;
+      }
+      if (typeof window.Razorpay !== "function") {
+        setMsg("Checkout SDK failed to load.", true);
+        return;
+      }
+      payBtn.disabled = true;
+      setMsg("Creating order for Rs. " + totalRs.toFixed(2) + "...", false);
+      try {
+        var res = await fetch("/api/create-order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: paise, currency: "INR", receipt: "bp_rs_" + Date.now() })
+        });
+        var data = await res.json();
+        if (!res.ok || !data.order_id) {
+          payBtn.disabled = false;
+          setMsg(data.error || "Unable to start payment.", true);
+          return;
+        }
+        var usdEq = (inrBase / (fxRate > 0 ? fxRate : 85)).toFixed(2);
+        var modal = new window.Razorpay({
+          key: data.key_id,
+          amount: data.amount,
+          currency: data.currency || "INR",
+          name: "BharatPips",
+          description: "Deposit $" + usdEq + " (Rs. " + inrBase.toFixed(2) + " + 2.5% Other Charge)",
+          order_id: data.order_id,
+          handler: async function (resp) {
+            setMsg("Verifying payment signature...", false);
+            var vRes = await fetch("/api/verify-payment", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                razorpay_order_id: resp.razorpay_order_id,
+                razorpay_payment_id: resp.razorpay_payment_id,
+                razorpay_signature: resp.razorpay_signature
+              })
+            });
+            var vData = await vRes.json();
+            payBtn.disabled = false;
+            if (vRes.ok && vData.verified) {
+              setMsg("Payment verified! Ref ID: " + resp.razorpay_payment_id, false);
+            } else {
+              setMsg(vData.error || "Payment verification failed.", true);
+            }
+          },
+          modal: {
+            ondismiss: function () {
+              payBtn.disabled = false;
+              setMsg("Payment cancelled by user.", true);
+            }
+          }
+        });
+        modal.on("payment.failed", function (ev) {
+          payBtn.disabled = false;
+          setMsg((ev && ev.error && ev.error.description) || "Payment failed.", true);
+        });
+        modal.open();
+      } catch (e) {
+        payBtn.disabled = false;
+        setMsg("Network error while creating order.", true);
+      }
+    });
+  }
 })();
 </script>
 </body>

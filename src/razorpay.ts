@@ -1,4 +1,6 @@
-import crypto from "crypto";
+﻿import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 import type { IncomingMessage, ServerResponse } from "http";
 
 interface GatewayOrderResponse {
@@ -11,11 +13,38 @@ interface GatewayOrderResponse {
 
 const DEFAULT_KEY_ID = "rzp_test_UADDTwLM4tf7pR";
 const DEFAULT_KEY_SECRET = "K9qrkJMWJ5kAbvRcRxKlj5Q2";
+const DEFAULT_USD_TO_INR = 85;
+const FX_STORE_FILE = path.join(process.cwd(), ".fx-rate.json");
 
 function getGatewayKeys() {
   const keyId = (process.env.RAZORPAY_KEY_ID || DEFAULT_KEY_ID).trim();
   const keySecret = (process.env.RAZORPAY_KEY_SECRET || DEFAULT_KEY_SECRET).trim();
   return { keyId, keySecret };
+}
+
+export function getUsdToInrRate(): number {
+  try {
+    if (fs.existsSync(FX_STORE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(FX_STORE_FILE, "utf8")) as { usdToInr?: number };
+      const rate = Number(parsed.usdToInr);
+      if (Number.isFinite(rate) && rate > 0) {
+        return Number(rate.toFixed(4));
+      }
+    }
+  } catch {
+    // ignore read error and fall back to default
+  }
+  return DEFAULT_USD_TO_INR;
+}
+
+export function setUsdToInrRate(nextRate: number): number {
+  const clean = Number(Number(nextRate).toFixed(4));
+  try {
+    fs.writeFileSync(FX_STORE_FILE, JSON.stringify({ usdToInr: clean, updatedAt: new Date().toISOString() }, null, 2), "utf8");
+  } catch {
+    // ignore write error in read-only environments
+  }
+  return clean;
 }
 
 function sendJson(res: ServerResponse, statusCode: number, payload: unknown): void {
@@ -49,6 +78,43 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   });
 }
 
+export async function handleFxRateRoute(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<boolean> {
+  const urlPath = (req.url || "").split("?")[0];
+  if (urlPath !== "/api/fx-rate") {
+    return false;
+  }
+
+  if (req.method === "GET") {
+    sendJson(res, 200, { usdToInr: getUsdToInrRate(), otherChargePercent: 2.5 });
+    return true;
+  }
+
+  if (req.method === "POST") {
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody(req);
+    } catch {
+      sendJson(res, 400, { error: "Invalid request payload" });
+      return true;
+    }
+
+    const rate = Number(body.usdToInr);
+    if (!Number.isFinite(rate) || rate <= 0 || rate > 10000) {
+      sendJson(res, 400, { error: "Enter a valid 1$ = Rs. exchange rate greater than 0" });
+      return true;
+    }
+
+    const savedRate = setUsdToInrRate(rate);
+    sendJson(res, 200, { usdToInr: savedRate, otherChargePercent: 2.5 });
+    return true;
+  }
+
+  return false;
+}
+
 export async function handleCreateCheckoutOrder(
   req: IncomingMessage,
   res: ServerResponse
@@ -72,7 +138,7 @@ export async function handleCreateCheckoutOrder(
     return true;
   }
 
-  const amount = Number(body.amount);
+  const amountPaise = Number(body.amount);
   const currency =
     typeof body.currency === "string" && body.currency.trim()
       ? body.currency.trim().toUpperCase()
@@ -82,8 +148,8 @@ export async function handleCreateCheckoutOrder(
       ? body.receipt.trim()
       : `rcpt_${Date.now()}`;
 
-  if (!Number.isFinite(amount) || amount < 100) {
-    sendJson(res, 400, { error: "Minimum amount is 100 paise" });
+  if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+    sendJson(res, 400, { error: "Minimum payable amount is Rs. 1.00 (100 paise)" });
     return true;
   }
 
@@ -96,7 +162,7 @@ export async function handleCreateCheckoutOrder(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        amount: Math.round(amount),
+        amount: Math.round(amountPaise),
         currency,
         receipt,
       }),
@@ -105,7 +171,7 @@ export async function handleCreateCheckoutOrder(
     const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (response.status === 401) {
-      sendJson(res, 401, { error: "Payment authentication failed" });
+      sendJson(res, 401, { error: "Payment gateway authentication rejected keys" });
       return true;
     }
 
@@ -120,6 +186,7 @@ export async function handleCreateCheckoutOrder(
       amount: order.amount,
       currency: order.currency,
       key_id: keyId,
+      usdToInr: getUsdToInrRate(),
     });
     return true;
   } catch {
