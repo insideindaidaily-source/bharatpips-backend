@@ -1582,10 +1582,10 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
     }
 
     
-    if (urlPath === "/pytm.jpg" && req.method === "GET") {
+
       const candidatePaths = [
-        path.join(process.cwd(), "public", "pytm.jpg"),
-        path.join(process.cwd(), "dist", "public", "pytm.jpg")
+
+
       ];
       const foundPath = candidatePaths.find((p) => fs.existsSync(p));
       if (foundPath) {
@@ -1594,7 +1594,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
         return;
       }
       res.writeHead(404, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ ok: false, error: "pytm.jpg not found in public/" }));
+
       return;
     }
 
@@ -2503,7 +2503,7 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
     background: linear-gradient(135deg, #F87171, #EF4444);
     box-shadow: 0 12px 24px rgba(239, 68, 68, 0.34);
   }
-  .qr-stage-box {
+
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3125,10 +3125,10 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               <div class="card-head">
                 <span id="balBadge" class="badge num">0 BP ($0)</span>
               </div>
-              <div class="qr-stage-box">
-                <div style="font-size:12px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#7DD3FC;">Scan QR to Pay &bull; 1 BP Coin = $1</div>
-                <img id="pytmQrImg" src="/pytm.jpg" alt="BharatPips Payment QR" style="width:176px;height:176px;object-fit:contain;border-radius:14px;background:#FFFFFF;padding:8px;box-shadow:0 10px 24px rgba(0,0,0,0.45);" onerror="this.style.display='none';document.getElementById('pytmQrFallback').style.display='block';" />
-                <div id="pytmQrFallback" class="muted" style="display:none;text-align:center;">Place <strong>pytm.jpg</strong> inside <code>public/pytm.jpg</code>.</div>
+
+
+
+
                 <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
                 </div>
               </div>
@@ -3138,7 +3138,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
             <div class="card">
               <div class="card-head">
-                <span class="badge">ADMIN APPROVED</span>
+
               </div>
               <div class="controls">
               </div>
