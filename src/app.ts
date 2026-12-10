@@ -4,6 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { BP_DESIGN_TOKENS } from "./foundation.ts";
+import { handleCreateRazorpayOrder, handleVerifyRazorpayPayment } from "./razorpay.ts";
 import { resolveBrandLogoSpec } from "./branding.ts";
 import { resolveDbRuntimeConfig, ensureLocalStoreDirectory } from "./db-store.ts";
 import { getPostgresPool, checkPostgresConnection } from "./postgres-client.ts";
@@ -640,6 +641,8 @@ process.on("unhandledRejection", (reason: any) => {
 });
 
 const server = http.createServer(async (req, res) => {
+    if (await handleCreateRazorpayOrder(req, res)) return;
+    if (await handleVerifyRazorpayPayment(req, res)) return;
   const urlPath = (req.url || "/").split("?")[0];
 
   if (urlPath.startsWith("/health") && req.method === "GET") {
@@ -9697,6 +9700,87 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 })();
 </script>
 
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<div id="razorpay-checkout-box" style="position:fixed;bottom:16px;right:16px;z-index:9999;background:#0f172a;border:1px solid rgba(148,163,184,0.35);padding:10px 12px;border-radius:12px;display:flex;gap:8px;align-items:center;box-shadow:0 10px 25px rgba(0,0,0,0.4);">
+  <input id="rzp-amount-paise" type="number" min="100" step="100" value="50000" aria-label="Amount in paise" style="padding:7px 9px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;width:110px;font-size:12px;" />
+  <button type="button" id="rzp-pay-btn" class="act-btn primary" style="padding:8px 12px;font-size:12px;">Pay with Razorpay</button>
+  <span id="rzp-status-msg" style="font-size:11px;color:#cbd5e1;max-width:220px;"></span>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById("rzp-pay-btn");
+  var amtInput = document.getElementById("rzp-amount-paise");
+  var statusEl = document.getElementById("rzp-status-msg");
+  if (!btn || !amtInput) return;
+  function setStatus(msg, isErr) {
+    if (!statusEl) return;
+    statusEl.textContent = msg;
+    statusEl.style.color = isErr ? "#f87171" : "#34d399";
+  }
+  btn.addEventListener("click", async function () {
+    var amount = Number(amtInput.value);
+    if (!Number.isFinite(amount) || amount < 100) {
+      setStatus("Min 100 paise (INR 1)", true);
+      return;
+    }
+    if (typeof window.Razorpay !== "function") {
+      setStatus("Razorpay SDK not loaded", true);
+      return;
+    }
+    setStatus("Creating order...", false);
+    try {
+      var orderRes = await fetch("/api/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount: Math.round(amount), currency: "INR", receipt: "rcpt_" + Date.now() })
+      });
+      var orderData = await orderRes.json();
+      if (!orderRes.ok || !orderData.order_id) {
+        setStatus(orderData.error || "Order failed", true);
+        return;
+      }
+      var rzp = new window.Razorpay({
+        key: orderData.key_id,
+        amount: orderData.amount,
+        currency: orderData.currency || "INR",
+        name: "BharatPips",
+        description: "Wallet / Competition Payment",
+        order_id: orderData.order_id,
+        handler: async function (response) {
+          setStatus("Verifying...", false);
+          var verifyRes = await fetch("/api/verify-payment", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature
+            })
+          });
+          var verifyData = await verifyRes.json();
+          if (verifyRes.ok && verifyData.verified) {
+            setStatus("Paid! ID: " + response.razorpay_payment_id, false);
+          } else {
+            setStatus(verifyData.error || "Verification failed", true);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setStatus("Payment cancelled", true);
+          }
+        }
+      });
+      rzp.on("payment.failed", function (resp) {
+        var desc = (resp && resp.error && resp.error.description) || "Payment failed";
+        setStatus(desc, true);
+      });
+      rzp.open();
+    } catch (e) {
+      setStatus("Network error", true);
+    }
+  });
+})();
+</script>
 </body>
 </html>`;
 
