@@ -1583,20 +1583,8 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
 
     
 
-      const candidatePaths = [
-
-
-      ];
-      const foundPath = candidatePaths.find((p) => fs.existsSync(p));
-      if (foundPath) {
-        res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-cache" });
-        fs.createReadStream(foundPath).pipe(res);
-        return;
-      }
       res.writeHead(404, { "Content-Type": "application/json" });
-
       return;
-    }
 
     
     const stDb: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
@@ -2024,20 +2012,21 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       ok = r.ok;
       error = r.error;
       if (r.ok && r.request) {
-        if (r.request.duplicateFlag) {
+        const reqObj = r.request;
+        if (reqObj.duplicateFlag) {
           raiseFraudFlag(state.fraudFlags, {
             id: `flg_${state.fraudFlags.length + 1}`,
             profileId: state.userId,
             category: "duplicate_utr",
             severity: "high",
-            detail: `Duplicate UTR ${r.request.utr} submitted on topup ${r.request.id}`,
+            detail: `Duplicate UTR ${reqObj.utr} submitted on topup ${reqObj.id}`,
           });
         }
         pushNotification(state.notifications, {
           id: `notif_${state.notifications.length + 1}`,
           profileId: state.userId,
           title: "Topup Submitted",
-          body: `UTR ${r.request.utr} submitted for ${r.request.claimedAmount.toString()} BPC.`,
+          body: `UTR ${reqObj.utr} submitted for ${reqObj.claimedAmount.toString()} BPC.`,
         });
       }
     } else if (action === "approve_topup") {
@@ -2122,13 +2111,14 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       ok = r.ok;
       error = r.error;
       if (r.ok && r.account) {
-        state.accountStates[r.account.id] = {
-          id: r.account.id,
+        const accObj = r.account;
+        state.accountStates[accObj.id] = {
+          id: accObj.id,
           startingBalance: rulesBig.startingBalance.toString(),
-          balance: r.account.balance.toString(),
-          equity: r.account.equity.toString(),
-          highWaterMark: r.account.highWaterMark.toString(),
-          dailyStartEquity: r.account.dailyStartEquity.toString(),
+          balance: accObj.balance.toString(),
+          equity: accObj.equity.toString(),
+          highWaterMark: accObj.highWaterMark.toString(),
+          dailyStartEquity: accObj.dailyStartEquity.toString(),
           tradingDaysCount: 1,
           state: "active",
           breachedAtMs: null,
@@ -2172,6 +2162,11 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
     } else if (action === "close_trade") {
       const firstId = Object.keys(state.accountStates)[0];
       const pos = posBig.find((p) => p.id === String(body.tradeId || ""));
+      if (!pos) {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Position not found" }));
+        return;
+      }
       if (!firstId || !pos) {
         ok = false;
         error = "Trade not found";
@@ -2228,6 +2223,11 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
     } else if (action === "resolve_ticket") {
       const tkt = state.tickets.find((t) => t.id === String(body.ticketId || ""));
       if (!tkt) {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Ticket not found" }));
+        return;
+      }
+      if (!tkt) {
         ok = false;
         error = "Ticket not found";
       } else {
@@ -2243,6 +2243,11 @@ function getOrCreateBpUser(emailRaw: unknown, nameRaw?: unknown) {
       markNotificationRead(state.notifications, String(body.notificationId || ""), state.userId);
     } else if (action === "resolve_fraud_flag") {
       const flg = state.fraudFlags.find((f) => f.id === String(body.flagId || ""));
+      if (!flg) {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Fraud flag not found" }));
+        return;
+      }
       if (!flg) {
         ok = false;
         error = "Fraud flag not found";
