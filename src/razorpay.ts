@@ -1,7 +1,7 @@
-﻿import crypto from "crypto";
+import crypto from "crypto";
 import type { IncomingMessage, ServerResponse } from "http";
 
-interface RazorpayOrderResponse {
+interface GatewayOrderResponse {
   id: string;
   amount: number;
   currency: string;
@@ -9,12 +9,12 @@ interface RazorpayOrderResponse {
   status?: string;
 }
 
-const DEFAULT_TEST_KEY_ID = "rzp_test_UADDTwLM4tf7pR";
-const DEFAULT_TEST_KEY_SECRET = "K9qrkJMWJ5kAbvRcRxKlj5Q2";
+const DEFAULT_KEY_ID = "rzp_test_UADDTwLM4tf7pR";
+const DEFAULT_KEY_SECRET = "K9qrkJMWJ5kAbvRcRxKlj5Q2";
 
 function getGatewayKeys() {
-  const keyId = (process.env.RAZORPAY_KEY_ID || DEFAULT_TEST_KEY_ID).trim();
-  const keySecret = (process.env.RAZORPAY_KEY_SECRET || DEFAULT_TEST_KEY_SECRET).trim();
+  const keyId = (process.env.RAZORPAY_KEY_ID || DEFAULT_KEY_ID).trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || DEFAULT_KEY_SECRET).trim();
   return { keyId, keySecret };
 }
 
@@ -49,7 +49,7 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   });
 }
 
-export async function handleCreateRazorpayOrder(
+export async function handleCreateCheckoutOrder(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<boolean> {
@@ -60,7 +60,7 @@ export async function handleCreateRazorpayOrder(
 
   const { keyId, keySecret } = getGatewayKeys();
   if (!keyId || !keySecret) {
-    sendJson(res, 401, { error: "Payment gateway keys are missing" });
+    sendJson(res, 401, { error: "Payment credentials are missing" });
     return true;
   }
 
@@ -105,16 +105,16 @@ export async function handleCreateRazorpayOrder(
     const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (response.status === 401) {
-      sendJson(res, 401, { error: "Payment gateway authentication failed" });
+      sendJson(res, 401, { error: "Payment authentication failed" });
       return true;
     }
 
     if (!response.ok) {
-      sendJson(res, 500, { error: "Unable to initiate payment order" });
+      sendJson(res, 500, { error: "Unable to create payment order" });
       return true;
     }
 
-    const order = data as unknown as RazorpayOrderResponse;
+    const order = data as unknown as GatewayOrderResponse;
     sendJson(res, 200, {
       order_id: order.id,
       amount: order.amount,
@@ -128,7 +128,7 @@ export async function handleCreateRazorpayOrder(
   }
 }
 
-export async function handleVerifyRazorpayPayment(
+export async function handleVerifyCheckoutPayment(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<boolean> {
@@ -139,7 +139,7 @@ export async function handleVerifyRazorpayPayment(
 
   const { keySecret } = getGatewayKeys();
   if (!keySecret) {
-    sendJson(res, 401, { error: "Payment verification key is missing" });
+    sendJson(res, 401, { error: "Verification key is missing" });
     return true;
   }
 
@@ -178,7 +178,7 @@ export async function handleVerifyRazorpayPayment(
   if (!isMatch) {
     sendJson(res, 400, {
       verified: false,
-      error: "Payment signature check failed",
+      error: "Payment signature verification failed",
     });
     return true;
   }

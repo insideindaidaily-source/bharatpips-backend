@@ -4,7 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { BP_DESIGN_TOKENS } from "./foundation.ts";
-import { handleCreateInstant PayOrder, handleVerifyInstant PayPayment } from "./Instant Pay.ts";
+import { handleCreateCheckoutOrder, handleVerifyCheckoutPayment } from "./razorpay.ts";
 import { resolveBrandLogoSpec } from "./branding.ts";
 import { resolveDbRuntimeConfig, ensureLocalStoreDirectory } from "./db-store.ts";
 import { getPostgresPool, checkPostgresConnection } from "./postgres-client.ts";
@@ -641,8 +641,8 @@ process.on("unhandledRejection", (reason: any) => {
 });
 
 const server = http.createServer(async (req, res) => {
-    if (await handleCreateInstant PayOrder(req, res)) return;
-    if (await handleVerifyInstant PayPayment(req, res)) return;
+    if (await handleCreateCheckoutOrder(req, res)) return;
+    if (await handleVerifyCheckoutPayment(req, res)) return;
   const urlPath = (req.url || "/").split("?")[0];
 
   if (urlPath.startsWith("/health") && req.method === "GET") {
