@@ -3130,10 +3130,6 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
                 <img id="pytmQrImg" src="/pytm.jpg" alt="BharatPips Payment QR" style="width:176px;height:176px;object-fit:contain;border-radius:14px;background:#FFFFFF;padding:8px;box-shadow:0 10px 24px rgba(0,0,0,0.45);" onerror="this.style.display='none';document.getElementById('pytmQrFallback').style.display='block';" />
                 <div id="pytmQrFallback" class="muted" style="display:none;text-align:center;">Place <strong>pytm.jpg</strong> inside <code>public/pytm.jpg</code>.</div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
-                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='25';}">+25 BP</button>
-                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='100';}">+100 BP</button>
-                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='250';}">+250 BP</button>
-                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='500';}">+500 BP</button>
                 </div>
               </div>
               <div class="controls">
