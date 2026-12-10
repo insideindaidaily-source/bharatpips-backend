@@ -10376,7 +10376,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               ondismiss: function () {
                 isPaying = false;
                 payBtn.disabled = false;
-                setWalletMsg("Checkout closed before confirmation.", true);
+                setWalletMsg("Checkout closed. In Test Mode, try UPI ID test@razorpay or test card to complete.", true);
               }
             }
           });
@@ -10384,7 +10384,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           checkout.on("payment.failed", function (ev) {
             isPaying = false;
             payBtn.disabled = false;
-            setWalletMsg((ev && ev.error && ev.error.description) || "Payment did not complete.", true);
+            setWalletMsg(((ev && ev.error && ev.error.description) || "Payment did not complete") + " ? try test@razorpay or test card.", true);
           });
 
           checkout.open();
