@@ -7211,7 +7211,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
             '<strong>' + esc(tidStr) + ' ? ' + esc(t.bpId) + ' (' + esc(t.category) + ')</strong>' +
             '<div style="display:flex;align-items:center;gap:6px;">' +
-              '<span class="badge">' + esc(t.status) + '</span>' +
+
               '<button type="button" class="act-btn" style="padding:4px 10px;font-size:11px;" data-open-synced-tkt="' + esc(tidStr) + '" data-tkt-subj="' + esc(subjStr) + '">Open</button>' +
               '<button type="button" class="act-btn danger" style="padding:4px 10px;font-size:11px;" data-del-synced-tkt="' + esc(tidStr) + '">Delete</button>' +
             '</div>' +
