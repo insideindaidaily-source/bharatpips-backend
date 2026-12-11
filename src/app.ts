@@ -4467,7 +4467,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
   const inflightKeys = new Set<string>();
 
-  function makeActionKey(el: Element | null, ev: Event): string {
+  function makeActionKey(el: Element | null, ev){
     const id = el?.getAttribute("id") || "";
     const testId = el?.getAttribute("data-testid") || "";
     const action = el?.getAttribute("data-action") || el?.getAttribute("data-gnav") || "";
@@ -4480,7 +4480,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     (ev) => {
       const target = ev.target instanceof Element ? ev.target.closest("button, [role='button'], a[data-action]") : null;
       if (!target) return;
-      const htmlEl = target as HTMLButtonElement;
+      const htmlEl = target;
       if (htmlEl.disabled || htmlEl.dataset.bpBusy === "1") {
         ev.preventDefault();
         ev.stopImmediatePropagation();
@@ -4515,7 +4515,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         return;
       }
       form.dataset.bpSubmitting = "1";
-      const submitBtns = Array.from(form.querySelectorAll("button[type='submit'], button:not([type])")) as HTMLButtonElement[];
+      const submitBtns = Array.from(form.querySelectorAll("button[type='submit'], button:not([type])"));
       submitBtns.forEach((b) => { b.disabled = true; });
       setTimeout(() => {
         delete form.dataset.bpSubmitting;
@@ -4537,7 +4537,7 @@ export interface BpPayoutEligibilityInput {
   upiId?: string;
 }
 
-export function bpEvaluateProfitOnlyPayout(input: BpPayoutEligibilityInput): {
+export function bpEvaluateProfitOnlyPayout(input){
   allowed: boolean;
   reason?: string;
   withdrawableProfit: number;
@@ -4574,17 +4574,17 @@ export function bpEvaluateProfitOnlyPayout(input: BpPayoutEligibilityInput): {
   return { allowed: true, withdrawableProfit, normalizedUpi };
 }
 
-export function bpCanLockProfileAfterKyc(kycStatus?: string, otpVerified?: boolean): boolean {
+export function bpCanLockProfileAfterKyc(kycStatus?: string, otpVerified?: boolean){
   const st = String(kycStatus || "").trim().toLowerCase();
   return (st === "approved" || st === "verified") && otpVerified === true;
 }
 
 
 /* BP_CHART_ZOOM_PAN_MOBILE_POLISH_V1 */
-export const BP_SUPPORTED_TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1D"] as const;
+export const BP_SUPPORTED_TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1D"];
 export type BpChartTimeframe = (typeof BP_SUPPORTED_TIMEFRAMES)[number];
 
-export function bpNormalizeChartTimeframe(tf?: string): BpChartTimeframe {
+export function bpNormalizeChartTimeframe(tf?: string){
   const raw = String(tf || "").trim();
   const match = BP_SUPPORTED_TIMEFRAMES.find((item) => item.toLowerCase() === raw.toLowerCase());
   return match || "15m";
@@ -4596,7 +4596,7 @@ export function bpClampChartViewport(params: {
   offsetFromLatest: number;
   minBars?: number;
   maxBars?: number;
-}): {
+}){
   visibleBars: number;
   offsetFromLatest: number;
 } {
@@ -4630,22 +4630,9 @@ export interface BpPlayerSummary {
 }
 
 export function bpLookupPlayerRecord(
-  query: string,
-  users: Array<{
-    id?: string | number;
-    userId?: string | number;
-    user_id?: string | number;
-    userCode?: string;
-    user_code?: string;
-    email?: string;
-    name?: string;
-    full_name?: string;
-    kycStatus?: string;
-    kyc_status?: string;
-    walletBalance?: number;
-    wallet_balance?: number;
-  }>
-): BpPlayerSummary | null {
+  query,
+  users
+){
   const needle = String(query || "").trim().toLowerCase();
   if (!needle) return null;
 
@@ -4669,7 +4656,7 @@ export function bpLookupPlayerRecord(
   };
 }
 
-export function bpNormalizePublishedConfig(rawConfig: Record<string, unknown> | null | undefined) {
+export function bpNormalizePublishedConfig(rawConfig, unknown> | null | undefined) {
   const cfg = rawConfig && typeof rawConfig === "object" ? rawConfig : {};
   return {
     publishedAt: new Date().toISOString(),
@@ -4699,7 +4686,7 @@ export function bpShouldBypassMaintenance(user?: {
   role?: string;
   userCode?: string;
   user_code?: string;
-} | null): boolean {
+} | null){
   if (!user) return false;
   const email = String(user.email || "").trim().toLowerCase();
   const role = String(user.role || "").trim().toLowerCase();
@@ -4707,14 +4694,14 @@ export function bpShouldBypassMaintenance(user?: {
 }
 
 export function bpGetMaintenanceBanner(
-  killSwitchActive: boolean,
+  killSwitchActive,
   user?: {
     email?: string;
     role?: string;
     userCode?: string;
     user_code?: string;
   } | null
-): BpMaintenanceNotice {
+){
   if (!killSwitchActive || bpShouldBypassMaintenance(user)) {
     return {
       active: false,
@@ -4742,7 +4729,7 @@ export function bpGetMaintenanceBanner(
 /* BP_VISUAL_THEME_POLISH_V1 */
 export function bpApplyVisualThemePolish(
   doc: Document | null | undefined = typeof document !== "undefined" ? document : null
-): void {
+){
   if (!doc || !doc.head) return;
   const styleId = "bp-visual-theme-polish-v1";
   if (doc.getElementById(styleId)) return;
@@ -4753,8 +4740,8 @@ export function bpApplyVisualThemePolish(
     "body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }",
     ".bp-g-card, .card, .panel, [class*=\"card\"] { backdrop-filter: blur(8px); transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }",
     "button:not(:disabled), [role=\"button\"]:not([aria-disabled=\"true\"]) { transition: transform 140ms ease, filter 160ms ease, box-shadow 160ms ease, border-color 160ms ease; }",
-    "button:not(:disabled):hover, [role=\"button\"]:not([aria-disabled=\"true\"]):hover { filter: brightness(1.05); }",
-    "button:not(:disabled):active, [role=\"button\"]:not([aria-disabled=\"true\"]):active { transform: scale(0.99); }",
+    "button:not(:disabled):hover, [role=\"button\"]:not([aria-disabled=\"true\"]){ filter: brightness(1.05); }",
+    "button:not(:disabled):active, [role=\"button\"]:not([aria-disabled=\"true\"]){ transform: scale(0.99); }",
     "input:focus, select:focus, textarea:focus { outline: 2px solid rgba(34, 211, 238, 0.45); outline-offset: 1px; }",
     "table th { letter-spacing: 0.03em; font-weight: 700; }"
   ].join("\n");
@@ -4774,7 +4761,7 @@ export interface BpCompetitionItem {
   max_participants?: number;
 }
 
-export function bpFilterActivePublishedCompetitions(items: BpCompetitionItem[] | null | undefined): BpCompetitionItem[] {
+export function bpFilterActivePublishedCompetitions(items: BpCompetitionItem[] | null | undefined){
   const list = Array.isArray(items) ? items : [];
   return list.filter((item) => {
     if (!item || typeof item !== "object") return false;
@@ -4784,7 +4771,7 @@ export function bpFilterActivePublishedCompetitions(items: BpCompetitionItem[] |
   });
 }
 
-export function bpCanBuyOrJoinCompetition(item: BpCompetitionItem | null | undefined): {
+export function bpCanBuyOrJoinCompetition(item: BpCompetitionItem | null | undefined){
   ok: boolean;
   reason?: string;
 } {
@@ -4811,7 +4798,7 @@ export function bpNormalizeKycState(user: {
   kycVerified?: boolean;
   kyc_status?: string;
   kycStatus?: string;
-} | null | undefined): {
+} | null | undefined){
   status: "not_submitted" | "pending" | "approved" | "rejected";
   verified: boolean;
   label: string;
@@ -6363,7 +6350,7 @@ window.addEventListener("mousemove", function (e) {
           if (!arr.length) return emptyMsg;
           return arr.slice(0, 8).map(function (a) {
             const eq = Number(a.equity != null ? a.equity : (a.balance || 0)).toFixed(2);
-            return '<div style="padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.12);"><strong>' + String(a.userBpId || a.bpId || "User") + '</strong> • ' + String(a.competitionId || "Sim") + ' • <span class="num">$' + eq + '</span></div>';
+            return '<div style="padding:5px 0;border-bottom:1px solid rgba(148,163,184,0.12);"><strong>' + String(a.userBpId || a.bpId || "User") + '</strong> • ' + String(a.competitionId || "Sim") + ' • <span class="num"></script> + eq + '</span></div>';
           }).join("");
         };
 
@@ -6723,7 +6710,7 @@ window.addEventListener("mousemove", function (e) {
   function readKycMap() {
     try {
       var raw = localStorage.getItem(KYC_STORE_KEY);
-      var obj = raw ? JSON.parse(raw) : {};
+      var obj = raw ? JSON.parse(raw){};
       return obj && typeof obj === "object" ? obj : {};
     } catch (_e) { return {}; }
   }
@@ -7225,7 +7212,7 @@ window.addEventListener("mousemove", function (e) {
   function loadMap() {
     try {
       var r = localStorage.getItem(STORE_KEY);
-      var o = r ? JSON.parse(r) : {};
+      var o = r ? JSON.parse(r){};
       return o && typeof o === "object" ? o : {};
     } catch (_e) { return {}; }
   }
@@ -7579,9 +7566,9 @@ window.addEventListener("mousemove", function (e) {
       e.tr.innerHTML =
         '<td style="font-weight:700;">#' + (r + 1) + '</td>' +
         '<td>' + esc(e.playerText) + '</td>' +
-        '<td style="font-weight:700;color:' + color + ';">' + sign + e.retPct.toFixed(2) + '% <span class="muted" style="font-size:11px;font-weight:400;">(' + pnlSign + '$' + Math.abs(e.pnlDollar).toFixed(2) + ')</span></td>' +
+        '<td style="font-weight:700;color:' + color + ';">' + sign + e.retPct.toFixed(2) + '% <span class="muted" style="font-size:11px;font-weight:400;">(' + pnlSign + '</script> + Math.abs(e.pnlDollar).toFixed(2) + ')</span></td>' +
         '<td>' + esc(e.ddText) + '</td>' +
-        '<td><strong>$' + e.eqVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong> <span class="muted" style="font-size:11px;">(Start: $' + e.startCap.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ')</span></td>' +
+        '<td><strong></script> + e.eqVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong> <span class="muted" style="font-size:11px;">(Start: </script> + e.startCap.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ')</span></td>' +
         '<td>' + esc(e.stateText) + '</td>';
 
       tbody.appendChild(e.tr);
@@ -7825,7 +7812,7 @@ window.addEventListener("mousemove", function (e) {
   function getStoredKycMap() {
     try {
       var r = localStorage.getItem(KYC_MAP_KEY);
-      var o = r ? JSON.parse(r) : {};
+      var o = r ? JSON.parse(r){};
       return o && typeof o === "object" ? o : {};
     } catch (_e) { return {}; }
   }
@@ -7833,7 +7820,7 @@ window.addEventListener("mousemove", function (e) {
   function getStoredEmailsMap() {
     try {
       var r = localStorage.getItem(REG_EMAILS_KEY);
-      var o = r ? JSON.parse(r) : {};
+      var o = r ? JSON.parse(r){};
       return o && typeof o === "object" ? o : {};
     } catch (_e) { return {}; }
   }
@@ -8129,7 +8116,7 @@ window.addEventListener("mousemove", function (e) {
   function loadChats() {
     try {
       const raw = localStorage.getItem(CHAT_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
+      const parsed = raw ? JSON.parse(raw){};
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch (_) {
       return {};
@@ -9864,7 +9851,7 @@ window.addEventListener("mousemove", function (e) {
   function readMap() {
     try {
       const raw = localStorage.getItem(JOURNAL_KEY) || localStorage.getItem(LEGACY_KEY);
-      const parsed = raw ? JSON.parse(raw) : {};
+      const parsed = raw ? JSON.parse(raw){};
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch (_) {
       return {};
