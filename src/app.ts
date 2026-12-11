@@ -4618,6 +4618,71 @@ export function bpClampChartViewport(params: {
   };
 }
 
+
+/* BP_ADMIN_USER_SYNC_LOOKUP_V1 */
+export interface BpPlayerSummary {
+  id: string;
+  userCode: string;
+  email: string;
+  name: string;
+  kycStatus: string;
+  walletBalance: number;
+}
+
+export function bpLookupPlayerRecord(
+  query: string,
+  users: Array<{
+    id?: string | number;
+    userId?: string | number;
+    user_id?: string | number;
+    userCode?: string;
+    user_code?: string;
+    email?: string;
+    name?: string;
+    full_name?: string;
+    kycStatus?: string;
+    kyc_status?: string;
+    walletBalance?: number;
+    wallet_balance?: number;
+  }>
+): BpPlayerSummary | null {
+  const needle = String(query || "").trim().toLowerCase();
+  if (!needle) return null;
+
+  const list = Array.isArray(users) ? users : [];
+  const found = list.find((u) => {
+    const idStr = String(u.id ?? u.userId ?? u.user_id ?? "").trim().toLowerCase();
+    const codeStr = String(u.userCode ?? u.user_code ?? "").trim().toLowerCase();
+    const emailStr = String(u.email || "").trim().toLowerCase();
+    return idStr === needle || codeStr === needle || emailStr === needle || (codeStr && codeStr.includes(needle));
+  });
+
+  if (!found) return null;
+
+  return {
+    id: String(found.id ?? found.userId ?? found.user_id ?? ""),
+    userCode: String(found.userCode ?? found.user_code ?? ""),
+    email: String(found.email || ""),
+    name: String(found.name ?? found.full_name ?? "Trader"),
+    kycStatus: String(found.kycStatus ?? found.kyc_status ?? "not_submitted"),
+    walletBalance: Number(found.walletBalance ?? found.wallet_balance ?? 0)
+  };
+}
+
+export function bpNormalizePublishedConfig(rawConfig: Record<string, unknown> | null | undefined) {
+  const cfg = rawConfig && typeof rawConfig === "object" ? rawConfig : {};
+  return {
+    publishedAt: new Date().toISOString(),
+    payment: cfg.payment && typeof cfg.payment === "object" ? cfg.payment : {},
+    marketControls: cfg.market_controls && typeof cfg.market_controls === "object"
+      ? cfg.market_controls
+      : (cfg.marketControls && typeof cfg.marketControls === "object" ? cfg.marketControls : {}),
+    coupons: Array.isArray(cfg.coupons) ? cfg.coupons : [],
+    competitions: Array.isArray(cfg.competitions) ? cfg.competitions : [],
+    challenges: Array.isArray(cfg.challenges) ? cfg.challenges : []
+  };
+}
+
 window.addEventListener("mousemove", function (e) {
           const rect = chartCanvas.getBoundingClientRect();
           hoverMouseX = (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) ? (e.clientX - rect.left) : null;
