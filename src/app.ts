@@ -4458,7 +4458,128 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       const chartCanvas = document.getElementById("btcChart");
       if (chartCanvas) {
         chartCanvas.addEventListener("mousedown", function (e) { isDraggingChart = true; dragStartX = e.clientX; dragStartOffset = viewOffset; });
-        window.addEventListener("mousemove", function (e) {
+        
+/* BP_CLICK_AND_SYNC_GUARD_V1 */
+(function installBharatPipsClickAndSyncGuard() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if ((window as unknown as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled) return;
+  (window as unknown as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled = true;
+
+  const inflightKeys = new Set<string>();
+
+  function makeActionKey(el: Element | null, ev: Event): string {
+    const id = el?.getAttribute("id") || "";
+    const testId = el?.getAttribute("data-testid") || "";
+    const action = el?.getAttribute("data-action") || el?.getAttribute("data-gnav") || "";
+    const txt = String((el as HTMLElement | null)?.textContent || "").trim().slice(0, 40);
+    return [ev.type, id, testId, action, txt].join("|");
+  }
+
+  document.addEventListener(
+    "click",
+    (ev) => {
+      const target = ev.target instanceof Element ? ev.target.closest("button, [role='button'], a[data-action]") : null;
+      if (!target) return;
+      const htmlEl = target as HTMLButtonElement;
+      if (htmlEl.disabled || htmlEl.dataset.bpBusy === "1") {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        return;
+      }
+      const key = makeActionKey(target, ev);
+      if (key && key !== "click||||" && inflightKeys.has(key)) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        return;
+      }
+      if (key && key !== "click||||") {
+        inflightKeys.add(key);
+        htmlEl.dataset.bpBusy = "1";
+        setTimeout(() => {
+          inflightKeys.delete(key);
+          delete htmlEl.dataset.bpBusy;
+        }, 650);
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    "submit",
+    (ev) => {
+      const form = ev.target instanceof HTMLFormElement ? ev.target : null;
+      if (!form) return;
+      if (form.dataset.bpSubmitting === "1") {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        return;
+      }
+      form.dataset.bpSubmitting = "1";
+      const submitBtns = Array.from(form.querySelectorAll("button[type='submit'], button:not([type])")) as HTMLButtonElement[];
+      submitBtns.forEach((b) => { b.disabled = true; });
+      setTimeout(() => {
+        delete form.dataset.bpSubmitting;
+        submitBtns.forEach((b) => { b.disabled = false; });
+      }, 900);
+    },
+    true
+  );
+})();
+
+
+/* BP_KYC_OTP_PAYOUT_GUARD_V1 */
+export interface BpPayoutEligibilityInput {
+  kycStatus?: string;
+  accountStatus?: string;
+  startingBalance?: number;
+  currentBalance?: number;
+  requestedAmount?: number;
+  upiId?: string;
+}
+
+export function bpEvaluateProfitOnlyPayout(input: BpPayoutEligibilityInput): {
+  allowed: boolean;
+  reason?: string;
+  withdrawableProfit: number;
+  normalizedUpi: string;
+} {
+  const kyc = String(input.kycStatus || "").trim().toLowerCase();
+  const accStatus = String(input.accountStatus || "").trim().toLowerCase();
+  const startBal = Number(input.startingBalance ?? 0);
+  const curBal = Number(input.currentBalance ?? startBal);
+  const reqAmt = Number(input.requestedAmount ?? 0);
+  const normalizedUpi = String(input.upiId || "").trim().toLowerCase();
+
+  const withdrawableProfit = Number.isFinite(startBal) && Number.isFinite(curBal)
+    ? Math.max(0, Number((curBal - startBal).toFixed(2)))
+    : 0;
+
+  if (kyc !== "approved" && kyc !== "verified") {
+    return { allowed: false, reason: "KYC must be approved before requesting a payout", withdrawableProfit, normalizedUpi };
+  }
+  if (accStatus === "breached" || accStatus === "suspended") {
+    return { allowed: false, reason: "Breached or suspended accounts are not eligible for payout", withdrawableProfit, normalizedUpi };
+  }
+  if (!Number.isFinite(reqAmt) || reqAmt <= 0) {
+    return { allowed: false, reason: "Enter a valid positive payout amount", withdrawableProfit, normalizedUpi };
+  }
+  if (reqAmt > withdrawableProfit) {
+    return { allowed: false, reason: "Requested amount exceeds available profit above starting capital", withdrawableProfit, normalizedUpi };
+  }
+  const validUpi = /^[a-z0-9._-]{2,}@[a-z0-9._-]{2,}$/i.test(normalizedUpi);
+  if (!validUpi) {
+    return { allowed: false, reason: "Enter a valid UPI ID (e.g. trader@upi)", withdrawableProfit, normalizedUpi };
+  }
+
+  return { allowed: true, withdrawableProfit, normalizedUpi };
+}
+
+export function bpCanLockProfileAfterKyc(kycStatus?: string, otpVerified?: boolean): boolean {
+  const st = String(kycStatus || "").trim().toLowerCase();
+  return (st === "approved" || st === "verified") && otpVerified === true;
+}
+
+window.addEventListener("mousemove", function (e) {
           const rect = chartCanvas.getBoundingClientRect();
           hoverMouseX = (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) ? (e.clientX - rect.left) : null;
           hoverMouseY = (hoverMouseX != null) ? (e.clientY - rect.top) : null;
@@ -5497,7 +5618,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               couponCode: (document.getElementById("topCpn") || {}).value || ""
             });
             currentState.topupRequests = out.topupRequests || [];
-            currentState.coupons = (out && out.coupons) || [];
+            currentState.coupons = (out && (typeof out !== "undefined" && out && out.coupons)) || [];
             render(currentState);
             showToast("BP topup request sent for Admin approval", false);
           } catch (err) { showToast(err.message, true); }
@@ -5559,7 +5680,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               decision: actEl.getAttribute("data-dec") || "verified"
             });
             if (Array.isArray(out.users)) currentState.users = out.users;
-            if (Array.isArray((out && out.audits))) currentState.audits = (out && out.audits);
+            if (Array.isArray((out && (typeof out !== "undefined" && out && out.audits)))) currentState.audits = (out && (typeof out !== "undefined" && out && out.audits));
             render(currentState);
             showToast("KYC status updated", false);
           } catch (err) { showToast(err.message, true); }
@@ -5625,7 +5746,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           try {
             const out = await callPlatformApi({ action: "toggle_user_status", bpId: actEl.getAttribute("data-bpid") || "" });
             currentState.users = out.users || [];
-            currentState.audits = (out && out.audits) || [];
+            currentState.audits = (out && (typeof out !== "undefined" && out && out.audits)) || [];
             render(currentState);
             showToast("User status updated", false);
           } catch (err) { showToast(err.message, true); }
@@ -5640,7 +5761,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             });
             currentState.users = out.users || [];
             if (out.wallet) currentState.wallet = out.wallet;
-            currentState.audits = (out && out.audits) || [];
+            currentState.audits = (out && (typeof out !== "undefined" && out && out.audits)) || [];
             render(currentState);
             showToast("BP balance updated", false);
           } catch (err) { showToast(err.message, true); }
@@ -5707,18 +5828,18 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               maxUses: safeMaxUses,
               expiresAt: cpnExpVal
             });
-            if (out && Array.isArray((out && out.coupons)) && (out && out.coupons).length) {
-              currentState.coupons = (out && out.coupons);
+            if (out && Array.isArray((out && (typeof out !== "undefined" && out && out.coupons))) && (out && (typeof out !== "undefined" && out && out.coupons)).length) {
+              currentState.coupons = (out && (typeof out !== "undefined" && out && out.coupons));
             }
-            if (out && Array.isArray((out && out.audits))) {
-              currentState.audits = (out && out.audits);
+            if (out && Array.isArray((out && (typeof out !== "undefined" && out && out.audits)))) {
+              currentState.audits = (out && (typeof out !== "undefined" && out && out.audits));
             }
             render(currentState);
           } catch (err) {
             showToast((err && err.message) || "Saved coupon locally", true);
           }
-            currentState.coupons = (out && out.coupons) || [];
-            currentState.audits = (out && out.audits) || [];
+            currentState.coupons = (out && (typeof out !== "undefined" && out && out.coupons)) || [];
+            currentState.audits = (out && (typeof out !== "undefined" && out && out.audits)) || [];
             render(currentState);
             showToast("Detailed coupon created", false);
           } catch (err) { showToast(err.message, true); }
@@ -5728,7 +5849,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               action: act === "admin_delete_coupon" ? "delete_coupon" : "toggle_coupon",
               code: actEl.getAttribute("data-code") || ""
             });
-            currentState.coupons = (out && out.coupons) || [];
+            currentState.coupons = (out && (typeof out !== "undefined" && out && out.coupons)) || [];
             render(currentState);
           } catch (err) { showToast(err.message, true); }
         } else if (act === "admin_rule_preset") {
@@ -5764,7 +5885,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             currentState.competitions = out.competitions || [];
             currentState.competition = out.competition || null;
             if (out.competitionLeaderboards) currentState.competitionLeaderboards = out.competitionLeaderboards;
-            currentState.audits = (out && out.audits) || [];
+            currentState.audits = (out && (typeof out !== "undefined" && out && out.audits)) || [];
             render(currentState);
             showToast("Competition saved & published!", false);
           } catch (err) { showToast(err.message, true); }
@@ -5796,7 +5917,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             currentState.topupRequests = out.topupRequests || [];
             if (out.users) currentState.users = out.users;
             if (out.wallet) currentState.wallet = out.wallet;
-            currentState.audits = (out && out.audits) || [];
+            currentState.audits = (out && (typeof out !== "undefined" && out && out.audits)) || [];
             render(currentState);
           } catch (err) { showToast(err.message, true); }
         } else if (act === "approve_payout" || act === "reject_payout") {
@@ -5809,7 +5930,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             currentState.payoutRequests = out.payoutRequests || [];
             if (out.users) currentState.users = out.users;
             if (out.wallet) currentState.wallet = out.wallet;
-            currentState.audits = (out && out.audits) || [];
+            currentState.audits = (out && (typeof out !== "undefined" && out && out.audits)) || [];
             render(currentState);
           } catch (err) { showToast(err.message, true); }
         } else if (act === "resolve_ticket") {
