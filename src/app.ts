@@ -4579,6 +4579,45 @@ export function bpCanLockProfileAfterKyc(kycStatus?: string, otpVerified?: boole
   return (st === "approved" || st === "verified") && otpVerified === true;
 }
 
+
+/* BP_CHART_ZOOM_PAN_MOBILE_POLISH_V1 */
+export const BP_SUPPORTED_TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1D"] as const;
+export type BpChartTimeframe = (typeof BP_SUPPORTED_TIMEFRAMES)[number];
+
+export function bpNormalizeChartTimeframe(tf?: string): BpChartTimeframe {
+  const raw = String(tf || "").trim();
+  const match = BP_SUPPORTED_TIMEFRAMES.find((item) => item.toLowerCase() === raw.toLowerCase());
+  return match || "15m";
+}
+
+export function bpClampChartViewport(params: {
+  totalBars: number;
+  visibleBars: number;
+  offsetFromLatest: number;
+  minBars?: number;
+  maxBars?: number;
+}): {
+  visibleBars: number;
+  offsetFromLatest: number;
+} {
+  const total = Math.max(0, Math.floor(Number(params.totalBars || 0)));
+  const minB = Math.max(10, Math.floor(Number(params.minBars || 20)));
+  const maxB = Math.max(minB, Math.floor(Number(params.maxBars || Math.max(minB, total || 200))));
+
+  if (total === 0) {
+    return { visibleBars: minB, offsetFromLatest: 0 };
+  }
+
+  const clampedVisible = Math.min(total, Math.max(Math.min(minB, total), Math.min(maxB, Math.floor(Number(params.visibleBars || 60)))));
+  const maxOffset = Math.max(0, total - clampedVisible);
+  const clampedOffset = Math.min(maxOffset, Math.max(0, Math.floor(Number(params.offsetFromLatest || 0))));
+
+  return {
+    visibleBars: clampedVisible,
+    offsetFromLatest: clampedOffset
+  };
+}
+
 window.addEventListener("mousemove", function (e) {
           const rect = chartCanvas.getBoundingClientRect();
           hoverMouseX = (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) ? (e.clientX - rect.left) : null;
