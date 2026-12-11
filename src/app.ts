@@ -4740,50 +4740,24 @@ export function bpGetMaintenanceBanner(
 
 
 /* BP_VISUAL_THEME_POLISH_V1 */
-export function bpApplyVisualThemePolish(doc: Document | null | undefined = typeof document !== "undefined" ? document : null): void {
+export function bpApplyVisualThemePolish(
+  doc: Document | null | undefined = typeof document !== "undefined" ? document : null
+): void {
   if (!doc || !doc.head) return;
   const styleId = "bp-visual-theme-polish-v1";
   if (doc.getElementById(styleId)) return;
 
   const style = doc.createElement("style");
   style.id = styleId;
-  style.textContent = `
-    /* Pure visual polish only ? zero business or click logic changes */
-    body {
-      font-variant-numeric: tabular-nums;
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-    .bp-g-card,
-    .card,
-    .panel,
-    [class*="card"] {
-      backdrop-filter: blur(8px);
-      transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
-    }
-    button:not(:disabled),
-    [role="button"]:not([aria-disabled="true"]) {
-      transition: transform 140ms ease, filter 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-    }
-    button:not(:disabled):hover,
-    [role="button"]:not([aria-disabled="true"]):hover {
-      filter: brightness(1.05);
-    }
-    button:not(:disabled):active,
-    [role="button"]:not([aria-disabled="true"]):active {
-      transform: scale(0.99);
-    }
-    input:focus,
-    select:focus,
-    textarea:focus {
-      outline: 2px solid rgba(34, 211, 238, 0.45);
-      outline-offset: 1px;
-    }
-    table th {
-      letter-spacing: 0.03em;
-      font-weight: 700;
-    }
-  `;
+  style.textContent = [
+    "body { font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }",
+    ".bp-g-card, .card, .panel, [class*=\"card\"] { backdrop-filter: blur(8px); transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }",
+    "button:not(:disabled), [role=\"button\"]:not([aria-disabled=\"true\"]) { transition: transform 140ms ease, filter 160ms ease, box-shadow 160ms ease, border-color 160ms ease; }",
+    "button:not(:disabled):hover, [role=\"button\"]:not([aria-disabled=\"true\"]):hover { filter: brightness(1.05); }",
+    "button:not(:disabled):active, [role=\"button\"]:not([aria-disabled=\"true\"]):active { transform: scale(0.99); }",
+    "input:focus, select:focus, textarea:focus { outline: 2px solid rgba(34, 211, 238, 0.45); outline-offset: 1px; }",
+    "table th { letter-spacing: 0.03em; font-weight: 700; }"
+  ].join("\n");
 
   doc.head.appendChild(style);
 }
