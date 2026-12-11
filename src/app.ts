@@ -4762,6 +4762,75 @@ export function bpApplyVisualThemePolish(
   doc.head.appendChild(style);
 }
 
+
+/* BP_KYC_AND_COMP_PUBLISH_SYNC_V1 */
+export interface BpCompetitionItem {
+  id?: string | number;
+  title?: string;
+  published?: boolean;
+  status?: string;
+  closedNewEntries?: boolean;
+  joined_count?: number;
+  max_participants?: number;
+}
+
+export function bpFilterActivePublishedCompetitions(items: BpCompetitionItem[] | null | undefined): BpCompetitionItem[] {
+  const list = Array.isArray(items) ? items : [];
+  return list.filter((item) => {
+    if (!item || typeof item !== "object") return false;
+    if (item.published === false) return false;
+    const st = String(item.status || "published").trim().toLowerCase();
+    return st !== "deleted" && st !== "archived" && st !== "draft";
+  });
+}
+
+export function bpCanBuyOrJoinCompetition(item: BpCompetitionItem | null | undefined): {
+  ok: boolean;
+  reason?: string;
+} {
+  if (!item || typeof item !== "object") {
+    return { ok: false, reason: "Competition not found" };
+  }
+  if (item.published === false || String(item.status || "").toLowerCase() === "draft") {
+    return { ok: false, reason: "This competition is not published yet" };
+  }
+  const st = String(item.status || "active").trim().toLowerCase();
+  if (st === "deleted" || st === "archived" || st === "ended" || item.closedNewEntries === true) {
+    return { ok: false, reason: "New entries for this competition are closed" };
+  }
+  const maxP = Number(item.max_participants || 0);
+  const joined = Number(item.joined_count || 0);
+  if (maxP > 0 && joined >= maxP) {
+    return { ok: false, reason: "Competition participant limit is full" };
+  }
+  return { ok: true };
+}
+
+export function bpNormalizeKycState(user: {
+  kyc_verified?: boolean;
+  kycVerified?: boolean;
+  kyc_status?: string;
+  kycStatus?: string;
+} | null | undefined): {
+  status: "not_submitted" | "pending" | "approved" | "rejected";
+  verified: boolean;
+  label: string;
+} {
+  const raw = String(user?.kyc_status ?? user?.kycStatus ?? "").trim().toLowerCase();
+  const isFlagVerified = Boolean(user?.kyc_verified ?? user?.kycVerified);
+
+  if (isFlagVerified || raw === "approved" || raw === "verified" || raw === "passed") {
+    return { status: "approved", verified: true, label: "Verified / Approved" };
+  }
+  if (raw === "rejected" || raw === "declined") {
+    return { status: "rejected", verified: false, label: "Rejected ? Update Details" };
+  }
+  if (raw === "pending" || raw === "submitted" || raw === "under_review") {
+    return { status: "pending", verified: false, label: "Pending Review" };
+  }
+  return { status: "not_submitted", verified: false, label: "Not Submitted" };
+}
+
 window.addEventListener("mousemove", function (e) {
           const rect = chartCanvas.getBoundingClientRect();
           hoverMouseX = (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) ? (e.clientX - rect.left) : null;
