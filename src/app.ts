@@ -4683,6 +4683,111 @@ export function bpNormalizePublishedConfig(rawConfig: Record<string, unknown> | 
   };
 }
 
+
+/* BP_MAINTENANCE_NOTICE_BILINGUAL_V1 */
+export interface BpMaintenanceNotice {
+  active: boolean;
+  serverAlive: true;
+  titleEn: string;
+  titleHi: string;
+  messageEn: string;
+  messageHi: string;
+}
+
+export function bpShouldBypassMaintenance(user?: {
+  email?: string;
+  role?: string;
+  userCode?: string;
+  user_code?: string;
+} | null): boolean {
+  if (!user) return false;
+  const email = String(user.email || "").trim().toLowerCase();
+  const role = String(user.role || "").trim().toLowerCase();
+  return email === "dharmeshofficial65@gmail.com" || role === "admin" || role === "super_admin";
+}
+
+export function bpGetMaintenanceBanner(
+  killSwitchActive: boolean,
+  user?: {
+    email?: string;
+    role?: string;
+    userCode?: string;
+    user_code?: string;
+  } | null
+): BpMaintenanceNotice {
+  if (!killSwitchActive || bpShouldBypassMaintenance(user)) {
+    return {
+      active: false,
+      serverAlive: true,
+      titleEn: "System Live",
+      titleHi: "System Live Hai",
+      messageEn: "All systems are operational.",
+      messageHi: "Sabhi services normal chal rahi hain."
+    };
+  }
+
+  return {
+    active: true,
+    serverAlive: true,
+    titleEn: "Scheduled Maintenance in Progress ? Your ID & Funds Are Safe",
+    titleHi: "Server Par Kaam Chalu Hai (In Maintenance) ? Aapki ID Safe Hai",
+    messageEn:
+      "The server is online and active, while our team is performing maintenance. Your ID, account balance, and records are completely safe.",
+    messageHi:
+      "Abhi server par kaam chalu hai isliye system maintenance mein hai. Aapki ID, balance aur data bilkul safe hai ? kaam hote hi normal access wapas aa jayega."
+  };
+}
+
+
+/* BP_VISUAL_THEME_POLISH_V1 */
+export function bpApplyVisualThemePolish(doc: Document | null | undefined = typeof document !== "undefined" ? document : null): void {
+  if (!doc || !doc.head) return;
+  const styleId = "bp-visual-theme-polish-v1";
+  if (doc.getElementById(styleId)) return;
+
+  const style = doc.createElement("style");
+  style.id = styleId;
+  style.textContent = `
+    /* Pure visual polish only ? zero business or click logic changes */
+    body {
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .bp-g-card,
+    .card,
+    .panel,
+    [class*="card"] {
+      backdrop-filter: blur(8px);
+      transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+    }
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]) {
+      transition: transform 140ms ease, filter 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    }
+    button:not(:disabled):hover,
+    [role="button"]:not([aria-disabled="true"]):hover {
+      filter: brightness(1.05);
+    }
+    button:not(:disabled):active,
+    [role="button"]:not([aria-disabled="true"]):active {
+      transform: scale(0.99);
+    }
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: 2px solid rgba(34, 211, 238, 0.45);
+      outline-offset: 1px;
+    }
+    table th {
+      letter-spacing: 0.03em;
+      font-weight: 700;
+    }
+  `;
+
+  doc.head.appendChild(style);
+}
+
 window.addEventListener("mousemove", function (e) {
           const rect = chartCanvas.getBoundingClientRect();
           hoverMouseX = (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) ? (e.clientX - rect.left) : null;
