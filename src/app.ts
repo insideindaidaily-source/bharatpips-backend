@@ -5250,14 +5250,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       var color = e.retPct > 0 ? "#34D399" : (e.retPct < 0 ? "#F87171" : "#CBD5E1");
 
       e.tr.innerHTML =
-        '<td style="font-weight:700;">#' + (r + 1) + '</td>' +         '<td>' + esc(e.playerText) + '</td>' +         '<td style="font-weight:700;color:' + color + ';">' + sign + e.retPct.toFixed(2) + '% <span class="muted" style="font-size:11px;font-weight:400;">(' + pnlSign + '</script> + Math.abs(e.pnlDollar).toFixed(2) + ')</span></td>' +
-        '<td>' + esc(e.ddText) + '</td>' +
-        '<td><strong></script> + e.eqVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</strong> <span class="muted" style="font-size:11px;">(Start: </script> + e.startCap.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ')</span></td>' +
-        '<td>' + esc(e.stateText) + '</td>';
-
-      tbody.appendChild(e.tr);
-    }
-  }
+        '<td style="font-weight:700;">#' + (r + 1) + '</td>' +         '<td>' + esc(e.playerText) + '</td>' +         '<td style="font-weight:700;color:' + color + ';">' + sign + e.retPct.toFixed(2) + '% <span class="muted" style="font-size:11px;font-weight:400;">(' + pnlSign + '</script> 
 
   /* ---------------- 2. HIDE STEP 2 KYC FORM WHEN VERIFIED ---------------- */
   function hideVerifiedStep2KycForm() {
