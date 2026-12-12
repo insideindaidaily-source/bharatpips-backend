@@ -2034,6 +2034,26 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
       }
     }
 
+    if (urlPath === "/api/state" && req.method === "POST") {
+      try {
+        const raw = await readBody(req);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const key = String(parsed.userKey || parsed.userId || "default").trim() || "default";
+        (globalThis as any).__bharatpipsUserStates = (globalThis as any).__bharatpipsUserStates || {};
+        (globalThis as any).__bharatpipsUserStates[key] = {
+          ...( (globalThis as any).__bharatpipsUserStates[key] || {} ),
+          ...parsed.snapshot,
+          updatedAt: new Date().toISOString()
+        };
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, userKey: key }));
+      } catch (err: unknown) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: (err as { message?: string })?.message || "Failed to save state" }));
+      }
+      return;
+    }
+
     if (urlPath === "/api/state" && req.method === "GET") {
     const stS: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -7809,6 +7829,133 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 })();
 </script>
+<script>
+(function () {
+  if (window.__bpPersistenceInstalled) return;
+  window.__bpPersistenceInstalled = true;
+
+  function getUserKey() {
+    try {
+      if (typeof state === "object" && state) {
+        var u = state.currentUser || state.user || {};
+        var id = u.id || u.userId || u.email || u.phone || state.userId || state.activeUserId;
+        if (id) return String(id).trim();
+      }
+      var domId = document.querySelector("[data-user-id], #currentUserId");
+      if (domId && domId.textContent) {
+        var m = String(domId.textContent).match(/BP[0-9A-Za-z_-]+/);
+        if (m) return m[0];
+      }
+    } catch (_e) {}
+    return "guest";
+  }
+
+  function storageKey(k) {
+    return "bharatpips_persist_v1_" + String(k || "guest");
+  }
+
+  function collectSnapshot() {
+    var snap = {};
+    try {
+      if (typeof state === "object" && state) {
+        snap.bpBalance = state.bpBalance;
+        snap.wallet = state.wallet;
+        snap.accounts = state.accounts;
+        snap.activeAccountId = state.activeAccountId;
+        snap.trades = state.trades || state.positions || state.orders;
+        snap.activity = state.activity || state.walletActivity || state.bpActivity || state.transactions;
+        snap.messages = state.messages || state.notifications || state.tickets;
+        snap.currentUser = state.currentUser || state.user;
+      }
+    } catch (_e) {}
+    try {
+      var rows = [];
+      document.querySelectorAll("table tbody tr").forEach(function (tr) {
+        rows.push(tr.innerHTML);
+      });
+      if (rows.length > 0) snap.tableRowsHtml = rows;
+    } catch (_e) {}
+    return snap;
+  }
+
+  function saveNow() {
+    try {
+      var k = getUserKey();
+      var snap = collectSnapshot();
+      localStorage.setItem(storageKey(k), JSON.stringify(snap));
+      localStorage.setItem(storageKey("last_active"), k);
+      if (k !== "guest" && typeof fetch === "function") {
+        fetch("/api/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userKey: k, snapshot: snap })
+        }).catch(function () {});
+      }
+    } catch (_e) {}
+  }
+
+  function restoreNow() {
+    try {
+      var k = getUserKey();
+      var raw = localStorage.getItem(storageKey(k));
+      if (!raw && k === "guest") {
+        var lastK = localStorage.getItem(storageKey("last_active"));
+        if (lastK) raw = localStorage.getItem(storageKey(lastK));
+      }
+      if (!raw) return;
+      var snap = JSON.parse(raw);
+      if (!snap || typeof snap !== "object") return;
+
+      if (typeof state === "object" && state) {
+        if (typeof snap.bpBalance === "number" && snap.bpBalance > 0 && (!state.bpBalance || state.bpBalance === 0)) {
+          state.bpBalance = snap.bpBalance;
+        }
+        if (snap.wallet && typeof snap.wallet === "object") {
+          state.wallet = Object.assign({}, snap.wallet, state.wallet || {});
+          if (typeof snap.wallet.bpBalance === "number" && snap.wallet.bpBalance > 0 && (!state.wallet.bpBalance || state.wallet.bpBalance === 0)) {
+            state.wallet.bpBalance = snap.wallet.bpBalance;
+          }
+        }
+        if (Array.isArray(snap.accounts) && snap.accounts.length > 0 && (!Array.isArray(state.accounts) || state.accounts.length === 0)) {
+          state.accounts = snap.accounts;
+        }
+        if (snap.activeAccountId && !state.activeAccountId) {
+          state.activeAccountId = snap.activeAccountId;
+        }
+        if (Array.isArray(snap.trades) && snap.trades.length > 0 && (!Array.isArray(state.trades) || state.trades.length === 0)) {
+          state.trades = snap.trades;
+        }
+        if (Array.isArray(snap.activity) && snap.activity.length > 0 && (!Array.isArray(state.activity) || state.activity.length === 0)) {
+          state.activity = snap.activity;
+        }
+        if (Array.isArray(snap.messages) && snap.messages.length > 0 && (!Array.isArray(state.messages) || state.messages.length === 0)) {
+          state.messages = snap.messages;
+        }
+      }
+
+      if (typeof state === "object" && state && typeof state.bpBalance === "number") {
+        document.querySelectorAll("[data-bp-balance], .bp-balance-value, #headerBpBalance, #walletBpBalance").forEach(function (el) {
+          el.textContent = state.bpBalance + " BP ($" + state.bpBalance + ")";
+        });
+      }
+      if (typeof renderAll === "function") {
+        try { renderAll(); } catch (_e) {}
+      }
+    } catch (_e) {}
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    restoreNow();
+    setTimeout(restoreNow, 300);
+  });
+  window.addEventListener("beforeunload", saveNow);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") saveNow();
+  });
+  setInterval(saveNow, 2500);
+})();
+</script>
+
 </body>
 </html>`;
 
