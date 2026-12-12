@@ -3051,22 +3051,10 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
                 <h2 class="card-title">BP Credits Topup (Payment Gateway)</h2>
                 <span id="balBadge" class="badge num">0 BP ($0)</span>
               </div>
-              <div class="qr-stage-box">
-                <div style="font-size:12px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:#7DD3FC;">Scan QR to Pay &bull; 1 BP Coin = $1</div>
-                <img id="pytmQrImg" src="/pytm.jpg" alt="BharatPips Payment QR" style="width:176px;height:176px;object-fit:contain;border-radius:14px;background:#FFFFFF;padding:8px;box-shadow:0 10px 24px rgba(0,0,0,0.45);" onerror="this.style.display='none';document.getElementById('pytmQrFallback').style.display='block';" />
-                <div id="pytmQrFallback" class="muted" style="display:none;text-align:center;">Place <strong>pytm.jpg</strong> inside <code>public/pytm.jpg</code>.</div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:2px;">
-                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='25';}">+25 BP</button>
-                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='100';}">+100 BP</button>
-                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='250';}">+250 BP</button>
-                  <button type="button" class="act-btn" style="padding:5px 11px;font-size:12px;" onclick="var i=document.getElementById('topAmt');if(i){i.value='500';}">+500 BP</button>
-                </div>
-              </div>
-              <div class="controls">
+              <div class="controls" style="margin-top:8px;">
                 <input id="topAmt" type="number" value="" min="1" placeholder="BP Coins Amount (1 BP = $1)" />
-                <button type="button" id="gwPayBtn" class="act-btn primary">Pay via Gateway (Razorpay Ready)</button>
-                <span id="gwStatusBadge" class="badge">GATEWAY READY</span>
-                <div class="muted" style="font-size:12px;width:100%;margin-top:4px;">Simulation Credits (non-cash practice unit). Avoid direct public QR/UTR loads on active bank accounts; use structured gateway/sandbox flow.</div>
+                <button type="button" id="gwPayBtn" class="act-btn primary">Pay with Razorpay</button>
+                <span id="gwStatusBadge" class="badge">RAZORPAY READY</span>
               </div>
             </div>
 
