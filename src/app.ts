@@ -2036,7 +2036,12 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
 
     if (urlPath === "/api/state" && req.method === "POST") {
       try {
-        const raw = await readBody(req);
+        const raw = await new Promise<string>((resolve, reject) => {
+          const chunks: Buffer[] = [];
+          req.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+          req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+          req.on("error", (err: Error) => reject(err));
+        });
         const parsed = raw ? JSON.parse(raw) : {};
         const key = String(parsed.userKey || parsed.userId || "default").trim() || "default";
         (globalThis as any).__bharatpipsUserStates = (globalThis as any).__bharatpipsUserStates || {};
