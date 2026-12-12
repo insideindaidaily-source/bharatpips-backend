@@ -4465,7 +4465,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   if ((window as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled) return;
   (window as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled = true;
 
-  const inflightKeys = new Set<string>();
+  const inflightKeys = new Set();
 
   function makeActionKey(el, ev){
     const id = el?.getAttribute("id") || "";
@@ -6710,7 +6710,7 @@ window.addEventListener("mousemove", function (e) {
   function readKycMap() {
     try {
       var raw = localStorage.getItem(KYC_STORE_KEY);
-      var obj = raw ? JSON.parse(raw){};
+      var obj = raw ? JSON.parse(raw) : {};
       return obj && typeof obj === "object" ? obj : {};
     } catch (_e) { return {}; }
   }
@@ -7212,7 +7212,7 @@ window.addEventListener("mousemove", function (e) {
   function loadMap() {
     try {
       var r = localStorage.getItem(STORE_KEY);
-      var o = r ? JSON.parse(r){};
+      var o = r ? JSON.parse(r) : {};
       return o && typeof o === "object" ? o : {};
     } catch (_e) { return {}; }
   }
@@ -7812,7 +7812,7 @@ window.addEventListener("mousemove", function (e) {
   function getStoredKycMap() {
     try {
       var r = localStorage.getItem(KYC_MAP_KEY);
-      var o = r ? JSON.parse(r){};
+      var o = r ? JSON.parse(r) : {};
       return o && typeof o === "object" ? o : {};
     } catch (_e) { return {}; }
   }
@@ -7820,7 +7820,7 @@ window.addEventListener("mousemove", function (e) {
   function getStoredEmailsMap() {
     try {
       var r = localStorage.getItem(REG_EMAILS_KEY);
-      var o = r ? JSON.parse(r){};
+      var o = r ? JSON.parse(r) : {};
       return o && typeof o === "object" ? o : {};
     } catch (_e) { return {}; }
   }
@@ -8116,7 +8116,7 @@ window.addEventListener("mousemove", function (e) {
   function loadChats() {
     try {
       const raw = localStorage.getItem(CHAT_KEY);
-      const parsed = raw ? JSON.parse(raw){};
+      const parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch (_) {
       return {};
@@ -9851,7 +9851,7 @@ window.addEventListener("mousemove", function (e) {
   function readMap() {
     try {
       const raw = localStorage.getItem(JOURNAL_KEY) || localStorage.getItem(LEGACY_KEY);
-      const parsed = raw ? JSON.parse(raw){};
+      const parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch (_) {
       return {};
