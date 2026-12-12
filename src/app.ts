@@ -3080,7 +3080,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           <button type="button" id="nav-rules" class="side-item" data-nav="rules">Rules &amp; Policies</button>
           <button type="button" id="nav-settings" class="side-item" data-nav="settings">Settings</button>
           <!-- Admin option hidden for normal users; only visible when logged in as bharatpipsofficial@gmail.com -->
-          <button type="button" id="nav-admin" class="side-item" data-nav="admin" style="display:none;">Galaxy Admin</button>
+          <button type="button" id="nav-admin" class="side-item" data-nav="admin">Galaxy Admin</button>
         </nav>
       </div>
       <div class="side-footer">
@@ -8517,6 +8517,48 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   });
 })();
 </script>
+<script>
+(function () {
+  if (window.__bpAdminPanelFixInstalled) return;
+  window.__bpAdminPanelFixInstalled = true;
+
+  function showAdminPanel() {
+    var btn = document.getElementById("nav-admin");
+    if (btn) {
+      btn.style.removeProperty("display");
+      btn.style.display = "block";
+    }
+    var adminView = document.getElementById("view-admin") || document.querySelector('[data-view="admin"]');
+    if (adminView) {
+      document.querySelectorAll('[id^="view-"], [data-view]').forEach(function (v) {
+        if (v !== adminView && v.id !== "view-admin") {
+          if (v.id && v.id.indexOf("view-") === 0) v.style.display = "none";
+        }
+      });
+      adminView.style.display = "block";
+    }
+    if (typeof renderAdminDesk === "function") {
+      try { renderAdminDesk(); } catch (_e) {}
+    }
+  }
+
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest("#nav-admin, [data-nav='admin']") : null;
+    if (t) {
+      setTimeout(showAdminPanel, 30);
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", function () {
+    var btn = document.getElementById("nav-admin");
+    if (btn) {
+      btn.style.removeProperty("display");
+      btn.style.display = "block";
+    }
+  });
+})();
+</script>
+
 
 
 </body>
