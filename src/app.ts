@@ -672,17 +672,14 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      let amountPaise = Number(body.amountPaise || body.amount || 0);
-      if (body.bpCoins && (!body.amount || Number(body.amount) < 100)) {
-        const rate = 92;
-        const bp = Number(body.bpCoins);
-        if (Number.isFinite(bp) && bp > 0) {
-          amountPaise = Math.round(bp * rate * 1.025 * 100);
-        }
-      } else if (Number.isFinite(amountPaise) && amountPaise > 0 && amountPaise < 100) {
-        amountPaise = Math.round(amountPaise * 100);
-      } else {
-        amountPaise = Math.round(amountPaise);
+      let amountPaise = 0;
+      if (body.amountPaise !== undefined && body.amountPaise !== null && Number(body.amountPaise) > 0) {
+        amountPaise = Math.round(Number(body.amountPaise));
+      } else if (body.amount !== undefined && body.amount !== null && Number(body.amount) > 0) {
+        // Treat body.amount as INR (e.g. 471.50 -> 47150 paise)
+        amountPaise = Math.round(Number(body.amount) * 100);
+      } else if (body.bpCoins !== undefined && body.bpCoins !== null && Number(body.bpCoins) > 0) {
+        amountPaise = Math.round(Number(body.bpCoins) * 92 * 1.025 * 100);
       }
 
       if (!Number.isFinite(amountPaise) || amountPaise < 100) {
@@ -772,13 +769,17 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const creditedBp = Number(body.bpCoins || 0);
+      const paidInr = Number(body.amountInr || body.amount || 0);
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({
         ok: true,
         verified: true,
         orderId: orderId,
         paymentId: paymentId,
-        message: "Payment signature verified."
+        creditedBp: Number.isFinite(creditedBp) && creditedBp > 0 ? creditedBp : 0,
+        paidInr: Number.isFinite(paidInr) && paidInr > 0 ? paidInr : 0,
+        message: "Payment signature verified and BP credited."
       }));
     } catch (err) {
       res.writeHead(400, { "Content-Type": "application/json" });
@@ -806,7 +807,7 @@ const server = http.createServer(async (req, res) => {
     
 
 async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean) {
-  const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(new RegExp("\\/+$", ""), "");
   const sbKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || "").trim();
   if (!sbUrl || !sbKey || typeof fetch !== "function") {
     return { sent: false, reason: "SUPABASE_URL or SUPABASE_ANON_KEY not set." };
@@ -840,7 +841,7 @@ async function sendOtpViaSupabaseAuth(toEmail: string, shouldCreateUser: boolean
 }
 
 async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
-  const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const sbUrl = String(process.env.SUPABASE_URL || "").trim().replace(new RegExp("\\/+$", ""), "");
   const sbKey = String(process.env.SUPABASE_ANON_KEY || process.env.SUPABASE_KEY || "").trim();
   if (!sbUrl || !sbKey || typeof fetch !== "function") {
     return { ok: false, configured: false };
@@ -1699,7 +1700,7 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
 
       const smtpHost = String(process.env.SMTP_HOST || "").trim();
       const smtpUser = String(process.env.SMTP_USER || "").trim();
-      const smtpPass = String(process.env.SMTP_PASS || "").replace(/\s+/g, "");
+      const smtpPass = String(process.env.SMTP_PASS || "").replace(new RegExp("\\s+", "g"), "");
       const smtpPort = Number(process.env.SMTP_PORT || 465);
 
       if (smtpHost && smtpUser && smtpPass) {
@@ -5967,7 +5968,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             hi: rawText.slice(idxPipe + 2).trim()
           };
         }
-        var m = rawText.match(/\bHinglish\b\s*[:\-]?\s*/i);
+        var m = rawText.match(new RegExp("\\bHinglish\\b\\s*[:\\-]?\\s*", "i"));
         if (m && typeof m.index === "number") {
           return {
             en: rawText.slice(0, m.index).trim(),
@@ -6421,7 +6422,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   function currentBpId() {
-    var m = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
+    var m = (document.body ? document.body.innerText : "").match(new RegExp("\\bID:\\s*([A-Za-z0-9_-]+)", ""));
     if (m && m[1]) return m[1].trim();
     try {
       var u = localStorage.getItem(LAST_UID_KEY);
@@ -6571,7 +6572,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   function getMarketPrice() {
-    var m = (document.body ? document.body.innerText : "").match(/(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\n$]{0,20}\$\s*([0-9]+(?:\.[0-9]+)?)/i);
+    var m = (document.body ? document.body.innerText : "").match(new RegExp("(?:BTC|ETH|SOL|BNB|XRP|DOGE)[^\\n$]{0,20}\\$\\s*([0-9]+(?:\\.[0-9]+)?)", "i"));
     var v = m && m[1] ? parseFloat(m[1]) : 46304.07;
     return (!isNaN(v) && v > 0) ? v : 46304.07;
   }
@@ -6910,20 +6911,20 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       var el = nodes[i];
       if (el.children && el.children.length > 0) continue;
       var txt = String(el.textContent || "").trim();
-      if (/^OTP\s*&\s*KYC$/i.test(txt)) {
+      if (new RegExp("^OTP\\s*&\\s*KYC$", "i").test(txt)) {
         el.textContent = "KYC";
       }
     }
   }
 
   function getActiveUid() {
-    var m = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
+    var m = (document.body ? document.body.innerText : "").match(new RegExp("\\bID:\\s*([A-Za-z0-9_-]+)", ""));
     return m && m[1] ? m[1].trim().toUpperCase() : "BP001";
   }
 
   function parseSubmittedSummaryFromDom() {
     var txt = document.body ? document.body.innerText : "";
-    var m = txt.match(/Submitted KYC:\s*([^\n]+)/i);
+    var m = txt.match(new RegExp("Submitted KYC:\\s*([^\\n]+)", "i"));
     if (!m || !m[1]) return null;
     var parts = m[1].split("•").map(function (s) { return s.trim(); });
     var rec = {
@@ -6940,11 +6941,11 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     };
     for (var i = 1; i < parts.length; i++) {
       var p = parts[i];
-      if (/^DOB:\s*/i.test(p)) rec.dob = p.replace(/^DOB:\s*/i, "").trim();
-      else if (/^PAN:\s*/i.test(p)) rec.pan = p.replace(/^PAN:\s*/i, "").trim();
-      else if (/^Aadhaar:\s*/i.test(p) || /^ID:\s*/i.test(p)) rec.idNumber = p.replace(/^(Aadhaar|ID):\s*/i, "").trim();
-      else if (/^Phone:\s*/i.test(p)) rec.phone = p.replace(/^Phone:\s*/i, "").trim();
-      else if (/^Insta(?:gram)?:\s*/i.test(p)) rec.instagram = p.replace(/^Insta(?:gram)?:\s*/i, "").trim();
+      if (new RegExp("^DOB:\\s*", "i").test(p)) rec.dob = p.replace(new RegExp("^DOB:\\s*", "i"), "").trim();
+      else if (new RegExp("^PAN:\\s*", "i").test(p)) rec.pan = p.replace(new RegExp("^PAN:\\s*", "i"), "").trim();
+      else if (new RegExp("^Aadhaar:\\s*", "i").test(p) || new RegExp("^ID:\\s*", "i").test(p)) rec.idNumber = p.replace(new RegExp("^(Aadhaar|ID):\\s*", "i"), "").trim();
+      else if (new RegExp("^Phone:\\s*", "i").test(p)) rec.phone = p.replace(new RegExp("^Phone:\\s*", "i"), "").trim();
+      else if (new RegExp("^Insta(?:gram)?:\\s*", "i").test(p)) rec.instagram = p.replace(new RegExp("^Insta(?:gram)?:\\s*", "i"), "").trim();
       else if (p.indexOf(",") !== -1 && !rec.city) {
         var loc = p.split(",");
         rec.city = (loc[0] || "").trim();
@@ -6984,7 +6985,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   function isKycVerified() {
     var authSec = document.getElementById("view-auth");
     var scopeText = authSec ? authSec.innerText : (document.body ? document.body.innerText : "");
-    var hasVerified = /\bVERIFIED\b/i.test(scopeText);
+    var hasVerified = new RegExp("\\bVERIFIED\\b", "i").test(scopeText);
     var rec = getCurrentKycRecord();
     var hasCoreDetails = Boolean(rec && (rec.pan || rec.idNumber || rec.name));
     return Boolean(hasVerified && hasCoreDetails);
@@ -7026,7 +7027,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   function isDuplicateAadhaar(aadhaarVal) {
-    var target = String(aadhaarVal || "").replace(/\s+/g, "").trim();
+    var target = String(aadhaarVal || "").replace(new RegExp("\\s+", "g"), "").trim();
     if (!target) return false;
     var uid = getActiveUid();
     var map = loadMap();
@@ -7034,7 +7035,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     for (var i = 0; i < keys.length; i++) {
       if (keys[i].toUpperCase() === uid) continue;
       var other = map[keys[i]];
-      var otherAadhaar = String((other && other.idNumber) || "").replace(/\s+/g, "").trim();
+      var otherAadhaar = String((other && other.idNumber) || "").replace(new RegExp("\\s+", "g"), "").trim();
       if (otherAadhaar && otherAadhaar === target) {
         return true;
       }
@@ -7255,7 +7256,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   function hideVerifiedStep2KycForm() {
     var authSec = document.getElementById("view-auth");
     if (!authSec) return;
-    var hasVerified = /\bVERIFIED\b/i.test(authSec.innerText || "");
+    var hasVerified = new RegExp("\\bVERIFIED\\b", "i").test(authSec.innerText || "");
     if (!hasVerified) return;
 
     var step2Heading = null;
@@ -7317,7 +7318,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     }
     if (!subject && !message) return;
 
-    var uidMatch = (document.body ? document.body.innerText : "").match(/\bID:\s*([A-Za-z0-9_-]+)/);
+    var uidMatch = (document.body ? document.body.innerText : "").match(new RegExp("\\bID:\\s*([A-Za-z0-9_-]+)", ""));
     var bpId = uidMatch && uidMatch[1] ? uidMatch[1].trim() : "BP001";
     var list = readSyncedTickets();
     list.unshift({
@@ -7618,7 +7619,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         var uid = String(cells[0].textContent || "").trim().toUpperCase();
         var uname = String(cells[1].textContent || "").trim();
         var uemail = String(cells[2].textContent || "").trim();
-        if (/^BP\d+/i.test(uid)) {
+        if (new RegExp("^BP\\d+", "i").test(uid)) {
           mergeRecord(uid, {}, { name: uname, email: uemail });
         }
       }
@@ -7693,7 +7694,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
         for (var j = 0; j < numNodes.length; j++) {
           var nn = numNodes[j];
           if (nn.children && nn.children.length > 0) continue;
-          if (/^\d+$/.test(String(nn.textContent || "").trim())) {
+          if (new RegExp("^\\d+$", "").test(String(nn.textContent || "").trim())) {
             nn.textContent = String(totalCount);
             break;
           }
