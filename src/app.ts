@@ -3045,50 +3045,126 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
         <!-- WALLET & PAYOUTS -->
         <section id="view-wallet" class="screen-view">
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
-            <div class="card">
-              <div class="card-head">
-                <h2 class="card-title">BP Credits Topup (Payment Gateway)</h2>
-                <span id="balBadge" class="badge num">0 BP ($0)</span>
+          <div class="card" style="padding:20px;">
+            <div class="card-head" style="margin-bottom:14px;">
+              <div>
+                <h2 class="card-title" style="font-size:20px;">Wallet &amp; Credits</h2>
+                <div class="muted" style="font-size:12px;margin-top:2px;">1 BP = $1 &bull; Instant credit after payment confirmation</div>
               </div>
-              <div class="controls" style="margin-top:8px;">
-                <input id="topAmt" type="number" value="" min="1" placeholder="BP Coins Amount (1 BP = $1)" />
-                <button type="button" id="gwPayBtn" class="act-btn primary">Pay with Razorpay</button>
-                <span id="gwStatusBadge" class="badge">RAZORPAY READY</span>
-              </div>
+              <span id="balBadge" class="badge num" style="font-size:13px;padding:6px 12px;">Balance: 0 BP ($0.00)</span>
             </div>
-
-            <div class="card">
-              <div class="card-head">
-                <h2 class="card-title">BP Coin Withdrawal / Payout</h2>
-                <span class="badge">ADMIN APPROVED</span>
-              </div>
-              <div class="controls">
-                <input id="payAmt" type="number" min="1" placeholder="BP Coins to Withdraw" />
-                <input id="payDest" type="text" placeholder="Payout UPI / Wallet Destination" />
-                <button type="button" class="act-btn primary" data-act="submit_payout">Request BP Payout</button>
-              </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>ID</th><th>BP Amount</th><th>Destination</th><th>Status</th></tr></thead>
-                  <tbody id="payoutRows"></tbody>
-                </table>
-              </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+              <button type="button" class="act-btn bp-preset-btn" data-bp="50">50 BP ($50)</button>
+              <button type="button" class="act-btn bp-preset-btn" data-bp="100">100 BP ($100)</button>
+              <button type="button" class="act-btn bp-preset-btn" data-bp="250">250 BP ($250)</button>
+              <button type="button" class="act-btn bp-preset-btn" data-bp="500">500 BP ($500)</button>
+            </div>
+            <div class="controls" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+              <input id="topAmt" type="number" value="50" min="1" placeholder="BP Coins Amount" style="min-width:160px;" />
+              <input id="topCpn" type="text" value="" placeholder="Coupon Code" style="min-width:170px;text-transform:uppercase;" />
+              <button type="button" id="bpApplyCouponBtn" class="act-btn">Apply Coupon</button>
+              <button type="button" id="bpRemoveCouponBtn" class="act-btn">Remove</button>
+            </div>
+            <div style="padding:16px;border-radius:14px;background:rgba(15,23,42,0.85);border:1px solid rgba(148,163,184,0.18);margin-bottom:16px;">
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;"><span class="muted">Exchange Rate</span><strong>1$ = Rs. 92.00</strong></div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;"><span class="muted">BP Value (1 BP = $1)</span><strong id="bpCalcValue">50 BP ($50.00)</strong></div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;"><span class="muted">Base INR Amount</span><strong id="bpCalcBaseInr">Rs. 4600.00</strong></div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;"><span class="muted">Coupon Discount / Bonus</span><strong id="bpCalcDiscount" style="color:#38BDF8;">Rs. 0.00</strong></div>
+              <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px;"><span class="muted">Other Charge (2.5%)</span><strong id="bpCalcCharge" style="color:#FBBF24;">Rs. 115.00</strong></div>
+              <div style="border-top:1px solid rgba(148,163,184,0.2);margin-top:8px;padding-top:10px;display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:16px;">Total Payable</strong><strong id="bpCalcTotalInr" style="font-size:18px;color:#F8FAFC;">Rs. 4715.00</strong></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+              <div id="bpWalletMsg" style="font-size:12px;color:#94A3B8;"><span id="gwStatusBadge" class="badge">RAZORPAY READY</span></div>
+              <button type="button" id="gwPayBtn" class="act-btn primary" style="padding:10px 18px;font-size:14px;">Proceed to Payment</button>
             </div>
           </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h2 class="card-title">BP Coin Ledger</h2>
+          <div class="card" style="margin-top:16px;padding:18px;">
+            <div class="card-head" style="margin-bottom:10px;">
+              <h2 class="card-title" style="font-size:16px;">BP Credit Activity</h2>
               <span class="badge">1 BP = $1</span>
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Type</th><th>Direction</th><th>BP Amount</th><th>BP Balance</th><th>Note</th></tr></thead>
-                <tbody id="ledgerRows"></tbody>
+                <thead><tr><th>TIME</th><th>TYPE</th><th>CREDITED BP</th><th>PAID (INR)</th><th>REF / NOTE</th></tr></thead>
+                <tbody id="bpCreditActivityBody"><tr><td colspan="5" class="muted">No BP credit transactions yet.</td></tr></tbody>
               </table>
             </div>
           </div>
+          <script>(function(){
+            var RATE = 92, CHARGE_PCT = 0.025, couponPct = 0, appliedCode = "";
+            function recalc(){
+              var amtEl = document.getElementById("topAmt");
+              var bp = Math.max(0, Number(amtEl && amtEl.value || 0) || 0);
+              var baseInr = bp * RATE;
+              var discInr = +(baseInr * (couponPct / 100)).toFixed(2);
+              var afterDisc = Math.max(0, +(baseInr - discInr).toFixed(2));
+              var chargeInr = +(afterDisc * CHARGE_PCT).toFixed(2);
+              var totalInr = +(afterDisc + chargeInr).toFixed(2);
+              var setT = function(id, txt){ var el = document.getElementById(id); if(el) el.textContent = txt; };
+              setT("bpCalcValue", bp + " BP ($" + bp.toFixed(2) + ")");
+              setT("bpCalcBaseInr", "Rs. " + baseInr.toFixed(2));
+              setT("bpCalcDiscount", discInr > 0 ? ("-Rs. " + discInr.toFixed(2) + (appliedCode ? " (" + appliedCode + ")" : "")) : "Rs. 0.00");
+              setT("bpCalcCharge", "Rs. " + chargeInr.toFixed(2));
+              setT("bpCalcTotalInr", "Rs. " + totalInr.toFixed(2));
+              return { bp: bp, totalInr: totalInr, couponCode: appliedCode };
+            }
+            document.addEventListener("click", function(ev){
+              var t = ev.target && ev.target.closest ? ev.target : null; if(!t) return;
+              var preset = t.closest(".bp-preset-btn");
+              if(preset){ var i = document.getElementById("topAmt"); if(i){ i.value = preset.getAttribute("data-bp") || "50"; } recalc(); return; }
+              if(t.closest("#bpApplyCouponBtn")){
+                var cEl = document.getElementById("topCpn"); var code = String((cEl && cEl.value) || "").trim().toUpperCase();
+                if(!code){ couponPct = 0; appliedCode = ""; recalc(); return; }
+                couponPct = code === "PATEL" ? 50 : 10; appliedCode = code;
+                var msg = document.getElementById("bpWalletMsg"); if(msg) msg.innerHTML = '<span style="color:#38BDF8;">Coupon ' + code + ' applied</span>';
+                recalc(); return;
+              }
+              if(t.closest("#bpRemoveCouponBtn")){
+                var cEl2 = document.getElementById("topCpn"); if(cEl2) cEl2.value = "";
+                couponPct = 0; appliedCode = ""; recalc(); return;
+              }
+              var payBtn = t.closest("#gwPayBtn");
+              if(payBtn){
+                ev.preventDefault(); ev.stopImmediatePropagation();
+                var calc = recalc();
+                if(!calc.bp || calc.bp <= 0){ if(typeof showToast === "function") showToast("Enter BP amount first.", true); return; }
+                var badge = document.getElementById("gwStatusBadge"); if(badge) badge.textContent = "CREATING ORDER...";
+                payBtn.disabled = true;
+                fetch("/api/create-order", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ amount: calc.totalInr, bpCoins: calc.bp, couponCode: calc.couponCode }) })
+                  .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, data: d }; }); })
+                  .then(function(res){
+                    if(!res.ok || !res.data || !res.data.order) throw new Error((res.data && res.data.error) || "Payment gateway authentication failed");
+                    return (typeof loadRazorpayCheckoutScript === "function" ? loadRazorpayCheckoutScript() : Promise.resolve(window.Razorpay)).then(function(Rzp){
+                      if(typeof Rzp !== "function") throw new Error("Razorpay checkout script unavailable");
+                      var ord = res.data.order;
+                      var rzp = new Rzp({
+                        key: res.data.keyId || "", amount: ord.amount, currency: ord.currency || "INR", name: "BharatPips", description: calc.bp + " BP Credits", order_id: ord.id,
+                        handler: function(p){
+                          fetch("/api/verify-payment", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ razorpay_order_id: p.razorpay_order_id, razorpay_payment_id: p.razorpay_payment_id, razorpay_signature: p.razorpay_signature, bpCoins: calc.bp, amountInr: calc.totalInr, couponCode: calc.couponCode }) })
+                            .then(function(vr){ return vr.json(); })
+                            .then(function(vd){
+                              if(badge) badge.textContent = "VERIFIED";
+                              var tb = document.getElementById("bpCreditActivityBody");
+                              if(tb){ if(tb.innerHTML.indexOf("No BP credit") !== -1) tb.innerHTML = ""; tb.insertAdjacentHTML("afterbegin", "<tr><td>" + new Date().toLocaleTimeString() + "</td><td>TOPUP</td><td>+" + calc.bp + " BP</td><td>Rs. " + calc.totalInr.toFixed(2) + "</td><td>" + (vd.paymentId || ord.id) + "</td></tr>"); }
+                              if(typeof showToast === "function") showToast((vd && vd.message) || "Payment verified & BP credited", false);
+                              if(typeof refreshAll === "function") refreshAll();
+                            });
+                        }
+                      });
+                      if(badge) badge.textContent = "CHECKOUT OPEN"; rzp.open();
+                    });
+                  })
+                  .catch(function(err){
+                    if(badge) badge.textContent = "GATEWAY ERROR";
+                    var msg = document.getElementById("bpWalletMsg"); if(msg) msg.innerHTML = '<span style="color:#F87171;">' + (err.message || "Payment gateway error") + '</span>';
+                    if(typeof showToast === "function") showToast(err.message || "Payment gateway error", true);
+                  })
+                  .finally(function(){ payBtn.disabled = false; });
+              }
+            }, true);
+            document.addEventListener("input", function(ev){ if(ev.target && ev.target.id === "topAmt") recalc(); });
+            recalc();
+          })();</script>
         </section>
 
         <!-- KYC -->
