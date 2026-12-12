@@ -8522,40 +8522,77 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   if (window.__bpAdminPanelFixInstalled) return;
   window.__bpAdminPanelFixInstalled = true;
 
-  function showAdminPanel() {
+  function openAdminViewNow(ev) {
+    if (ev && typeof ev.stopImmediatePropagation === "function") {
+      ev.stopImmediatePropagation();
+    }
+    if (ev && typeof ev.preventDefault === "function") {
+      ev.preventDefault();
+    }
+
     var btn = document.getElementById("nav-admin");
     if (btn) {
       btn.style.removeProperty("display");
       btn.style.display = "block";
-    }
-    var adminView = document.getElementById("view-admin") || document.querySelector('[data-view="admin"]');
-    if (adminView) {
-      document.querySelectorAll('[id^="view-"], [data-view]').forEach(function (v) {
-        if (v !== adminView && v.id !== "view-admin") {
-          if (v.id && v.id.indexOf("view-") === 0) v.style.display = "none";
-        }
+      document.querySelectorAll(".side-item.active, #nav-admin.active").forEach(function (el) {
+        el.classList.remove("active");
       });
+      btn.classList.add("active");
+    }
+
+    var adminView = document.getElementById("view-admin") || document.querySelector('[data-view="admin"]');
+    document.querySelectorAll('[id^="view-"]').forEach(function (v) {
+      if (adminView && v === adminView) {
+        v.style.removeProperty("display");
+        v.style.display = "block";
+      } else {
+        v.style.display = "none";
+      }
+    });
+
+    if (adminView) {
+      adminView.style.removeProperty("display");
       adminView.style.display = "block";
     }
+
     if (typeof renderAdminDesk === "function") {
       try { renderAdminDesk(); } catch (_e) {}
     }
   }
 
+  // Capture phase listener so nothing hides #nav-admin or blocks opening #view-admin on click
   document.addEventListener("click", function (ev) {
     var t = ev.target && ev.target.closest ? ev.target.closest("#nav-admin, [data-nav='admin']") : null;
     if (t) {
-      setTimeout(showAdminPanel, 30);
+      openAdminViewNow(ev);
+      setTimeout(function () {
+        var btn = document.getElementById("nav-admin");
+        if (btn) {
+          btn.style.removeProperty("display");
+          btn.style.display = "block";
+        }
+        var adminView = document.getElementById("view-admin") || document.querySelector('[data-view="admin"]');
+        if (adminView) {
+          adminView.style.removeProperty("display");
+          adminView.style.display = "block";
+        }
+        if (typeof renderAdminDesk === "function") {
+          try { renderAdminDesk(); } catch (_e) {}
+        }
+      }, 60);
     }
-  });
+  }, true);
 
-  window.addEventListener("DOMContentLoaded", function () {
+  function keepAdminNavVisible() {
     var btn = document.getElementById("nav-admin");
     if (btn) {
       btn.style.removeProperty("display");
       btn.style.display = "block";
     }
-  });
+  }
+
+  window.addEventListener("DOMContentLoaded", keepAdminNavVisible);
+  setInterval(keepAdminNavVisible, 1500);
 })();
 </script>
 
