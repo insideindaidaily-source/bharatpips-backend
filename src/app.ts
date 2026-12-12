@@ -4462,16 +4462,16 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 /* BP_CLICK_AND_SYNC_GUARD_V1 */
 (function installBharatPipsClickAndSyncGuard() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
-  if ((window as unknown as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled) return;
-  (window as unknown as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled = true;
+  if ((window as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled) return;
+  (window as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled = true;
 
   const inflightKeys = new Set<string>();
 
-  function makeActionKey(el: Element | null, ev){
+  function makeActionKey(el, ev){
     const id = el?.getAttribute("id") || "";
     const testId = el?.getAttribute("data-testid") || "";
     const action = el?.getAttribute("data-action") || el?.getAttribute("data-gnav") || "";
-    const txt = String((el as HTMLElement | null)?.textContent || "").trim().slice(0, 40);
+    const txt = String((el | null)?.textContent || "").trim().slice(0, 40);
     return [ev.type, id, testId, action, txt].join("|");
   }
 
@@ -4538,10 +4538,10 @@ export interface BpPayoutEligibilityInput {
 }
 
 export function bpEvaluateProfitOnlyPayout(input){
-  allowed: boolean;
+  allowed;
   reason?: string;
-  withdrawableProfit: number;
-  normalizedUpi: string;
+  withdrawableProfit;
+  normalizedUpi;
 } {
   const kyc = String(input.kycStatus || "").trim().toLowerCase();
   const accStatus = String(input.accountStatus || "").trim().toLowerCase();
@@ -4591,14 +4591,14 @@ export function bpNormalizeChartTimeframe(tf?: string){
 }
 
 export function bpClampChartViewport(params: {
-  totalBars: number;
-  visibleBars: number;
-  offsetFromLatest: number;
+  totalBars;
+  visibleBars;
+  offsetFromLatest;
   minBars?: number;
   maxBars?: number;
 }){
-  visibleBars: number;
-  offsetFromLatest: number;
+  visibleBars;
+  offsetFromLatest;
 } {
   const total = Math.max(0, Math.floor(Number(params.totalBars || 0)));
   const minB = Math.max(10, Math.floor(Number(params.minBars || 20)));
@@ -4621,12 +4621,12 @@ export function bpClampChartViewport(params: {
 
 /* BP_ADMIN_USER_SYNC_LOOKUP_V1 */
 export interface BpPlayerSummary {
-  id: string;
-  userCode: string;
-  email: string;
-  name: string;
-  kycStatus: string;
-  walletBalance: number;
+  id;
+  userCode;
+  email;
+  name;
+  kycStatus;
+  walletBalance;
 }
 
 export function bpLookupPlayerRecord(
@@ -4673,12 +4673,12 @@ export function bpNormalizePublishedConfig(rawConfig, unknown> | null | undefine
 
 /* BP_MAINTENANCE_NOTICE_BILINGUAL_V1 */
 export interface BpMaintenanceNotice {
-  active: boolean;
+  active;
   serverAlive: true;
-  titleEn: string;
-  titleHi: string;
-  messageEn: string;
-  messageHi: string;
+  titleEn;
+  titleHi;
+  messageEn;
+  messageHi;
 }
 
 export function bpShouldBypassMaintenance(user?: {
@@ -4728,7 +4728,7 @@ export function bpGetMaintenanceBanner(
 
 /* BP_VISUAL_THEME_POLISH_V1 */
 export function bpApplyVisualThemePolish(
-  doc: Document | null | undefined = typeof document !== "undefined" ? document : null
+  doc = typeof document !== "undefined" ? document : null
 ){
   if (!doc || !doc.head) return;
   const styleId = "bp-visual-theme-polish-v1";
@@ -4761,7 +4761,7 @@ export interface BpCompetitionItem {
   max_participants?: number;
 }
 
-export function bpFilterActivePublishedCompetitions(items: BpCompetitionItem[] | null | undefined){
+export function bpFilterActivePublishedCompetitions(items){
   const list = Array.isArray(items) ? items : [];
   return list.filter((item) => {
     if (!item || typeof item !== "object") return false;
@@ -4771,8 +4771,8 @@ export function bpFilterActivePublishedCompetitions(items: BpCompetitionItem[] |
   });
 }
 
-export function bpCanBuyOrJoinCompetition(item: BpCompetitionItem | null | undefined){
-  ok: boolean;
+export function bpCanBuyOrJoinCompetition(item){
+  ok;
   reason?: string;
 } {
   if (!item || typeof item !== "object") {
@@ -4800,8 +4800,8 @@ export function bpNormalizeKycState(user: {
   kycStatus?: string;
 } | null | undefined){
   status: "not_submitted" | "pending" | "approved" | "rejected";
-  verified: boolean;
-  label: string;
+  verified;
+  label;
 } {
   const raw = String(user?.kyc_status ?? user?.kycStatus ?? "").trim().toLowerCase();
   const isFlagVerified = Boolean(user?.kyc_verified ?? user?.kycVerified);
