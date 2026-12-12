@@ -7116,12 +7116,33 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     writeSyncedTickets(list.slice(0, 100));
   }
 
+  var DELETED_TKT_KEY = "bp_deleted_ticket_ids_v1";
+  function readDeletedTicketIds() {
+    try {
+      var rawDel = localStorage.getItem(DELETED_TKT_KEY);
+      var parsed = rawDel ? JSON.parse(rawDel) : [];
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+  function markTicketDeleted(tid) {
+    if (!tid) return;
+    var listDel = readDeletedTicketIds();
+    var k = String(tid).trim();
+    if (listDel.indexOf(k) === -1) {
+      listDel.push(k);
+      try { localStorage.setItem(DELETED_TKT_KEY, JSON.stringify(listDel)); } catch (_e) {}
+    }
+  }
+
   function renderTicketsInAdminView() {
     var adminSec = document.getElementById("view-admin");
     if (!adminSec) return;
-    var list = readSyncedTickets();
-    if (!list.length) return;
-
+    var delList = readDeletedTicketIds();
+    var list = readSyncedTickets().filter(function (t) {
+      return t && delList.indexOf(String(t.id || "").trim()) === -1;
+    });
     var box = document.getElementById("bpAdminSyncedTicketsBox");
     if (!box) {
       box = document.createElement("div");
@@ -7129,27 +7150,77 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       box.style.cssText = "margin-top:14px;padding:14px;border-radius:12px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.22);";
       adminSec.appendChild(box);
     }
-
+    if (!list.length) {
+      box.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+          '<strong style="font-size:14px;color:#38BDF8;">Raised User Tickets (0)</strong>' +
+          '<span class="badge">LIVE SYNC</span>' +
+        '</div>' +
+        '<div class="muted" style="font-size:12px;">No raised user tickets remaining.</div>';
+      return;
+    }
     var rowsHtml = list.map(function (t) {
+      var tidStr = String(t.id || "").trim();
+      var subjStr = String(t.subject || "Support Ticket");
       return (
-        '<div class="info-box" style="margin-bottom:8px;padding:10px;border-radius:10px;">' +
-          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
-            '<strong>' + esc(t.id) + ' • ' + esc(t.bpId) + ' (' + esc(t.category) + ')</strong>' +
-            '<span class="badge">' + esc(t.status) + '</span>' +
+        '<div style="padding:10px 12px;margin-top:8px;border-radius:10px;background:rgba(30,41,59,0.72);border:1px solid rgba(148,163,184,0.16);">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+            '<span style="font-size:12px;color:#94A3B8;">' + esc(tidStr) + ' &bull; ' + esc(t.bpId) + ' (' + esc(t.category) + ')</span>' +
+            '<div style="display:flex;gap:6px;align-items:center;">' +
+              '<button type="button" class="act-btn" style="padding:4px 10px;font-size:11px;" data-open-synced-tkt="' + esc(tidStr) + '" data-tkt-subj="' + esc(subjStr) + '">Open</button>' +
+              '<button type="button" class="act-btn danger" style="padding:4px 10px;font-size:11px;" data-del-synced-tkt="' + esc(tidStr) + '">Delete</button>' +
+            '</div>' +
           '</div>' +
-          '<div style="font-weight:700;margin-top:4px;">' + esc(t.subject) + '</div>' +
-          '<div style="font-size:12.5px;margin-top:2px;">' + esc(t.message) + '</div>' +
-          '<div class="muted" style="font-size:11px;margin-top:4px;">' + esc(t.createdAt) + '</div>' +
+          '<div style="font-weight:600;margin-top:4px;font-size:13px;">' + esc(subjStr) + '</div>' +
+          '<div style="font-size:12px;color:#CBD5E1;margin-top:2px;">' + esc(t.message) + '</div>' +
+          '<div style="font-size:11px;color:#64748B;margin-top:4px;">' + esc(t.createdAt) + '</div>' +
         '</div>'
       );
     }).join("");
-
     box.innerHTML =
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">' +
         '<strong style="font-size:14px;color:#38BDF8;">Raised User Tickets (' + list.length + ')</strong>' +
-        '<span class="badge">LIVE SYNC</span>' +
+        '<div style="display:flex;gap:8px;align-items:center;">' +
+          '<button type="button" id="bpClearAllSyncedTicketsBtn" class="act-btn danger" style="padding:4px 10px;font-size:11px;">Delete All</button>' +
+          '<span class="badge">LIVE SYNC</span>' +
+        '</div>' +
       '</div>' + rowsHtml;
   }
+
+  document.addEventListener("click", function (ev) {
+    var tgt = ev.target && ev.target.closest ? ev.target : null;
+    if (!tgt) return;
+    var delBtn = tgt.closest("[data-del-synced-tkt]");
+    if (delBtn) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      var tid = String(delBtn.getAttribute("data-del-synced-tkt") || "").trim();
+      markTicketDeleted(tid);
+      var remaining = readSyncedTickets().filter(function (x) {
+        return x && String(x.id || "").trim() !== tid;
+      });
+      writeSyncedTickets(remaining);
+      renderTicketsInAdminView();
+      return;
+    }
+    var clearAllBtn = tgt.closest("#bpClearAllSyncedTicketsBtn");
+    if (clearAllBtn) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      readSyncedTickets().forEach(function (x) {
+        if (x && x.id) markTicketDeleted(String(x.id).trim());
+      });
+      writeSyncedTickets([]);
+      renderTicketsInAdminView();
+      return;
+    }
+    var openBtn = tgt.closest("[data-open-synced-tkt]");
+    if (openBtn && typeof window.bpOpenAdminTicket === "function") {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      window.bpOpenAdminTicket(openBtn.getAttribute("data-open-synced-tkt") || "", openBtn.getAttribute("data-tkt-subj") || "");
+    }
+  }, true);
 
   document.addEventListener("click", function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest("button") : null;
