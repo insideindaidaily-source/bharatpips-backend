@@ -656,6 +656,136 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (urlPath === "/api/create-order" && req.method === "POST") {
+    try {
+      const chunks = [];
+      for await (const ch of req) chunks.push(Buffer.isBuffer(ch) ? ch : Buffer.from(String(ch)));
+      const rawBody = Buffer.concat(chunks).toString("utf8");
+      const body = rawBody ? JSON.parse(rawBody) : {};
+
+      const keyId = process.env.RAZORPAY_KEY_ID || "";
+      const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+      if (!keyId || !keySecret) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Razorpay API keys are not configured on server." }));
+        return;
+      }
+
+      let amountPaise = Number(body.amountPaise || body.amount || 0);
+      if (body.bpCoins && (!body.amount || Number(body.amount) < 100)) {
+        const rate = 92;
+        const bp = Number(body.bpCoins);
+        if (Number.isFinite(bp) && bp > 0) {
+          amountPaise = Math.round(bp * rate * 1.025 * 100);
+        }
+      } else if (Number.isFinite(amountPaise) && amountPaise > 0 && amountPaise < 100) {
+        amountPaise = Math.round(amountPaise * 100);
+      } else {
+        amountPaise = Math.round(amountPaise);
+      }
+
+      if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Minimum order amount is 100 paise (Rs. 1.00)." }));
+        return;
+      }
+
+      const authHeader = "Basic " + Buffer.from(keyId + ":" + keySecret).toString("base64");
+      const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": authHeader
+        },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: String(body.currency || "INR"),
+          receipt: String(body.receipt || ("rcpt_" + Date.now()))
+        })
+      });
+
+      const rzpText = await rzpRes.text();
+      let rzpJson = null;
+      try { rzpJson = JSON.parse(rzpText); } catch (_e) { rzpJson = null; }
+
+      if (!rzpRes.ok || !rzpJson || !rzpJson.id) {
+        const statusCode = rzpRes.status === 401 ? 401 : 500;
+        res.writeHead(statusCode, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          error: (rzpJson && rzpJson.error && rzpJson.error.description) || "Razorpay order creation failed."
+        }));
+        return;
+      }
+
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        order_id: rzpJson.id,
+        order: rzpJson,
+        amount: rzpJson.amount,
+        currency: rzpJson.currency,
+        keyId: keyId
+      }));
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: (err && err.message) || "Failed to create Razorpay order." }));
+    }
+    return;
+  }
+
+  if (urlPath === "/api/verify-payment" && req.method === "POST") {
+    try {
+      const chunks = [];
+      for await (const ch of req) chunks.push(Buffer.isBuffer(ch) ? ch : Buffer.from(String(ch)));
+      const rawBody = Buffer.concat(chunks).toString("utf8");
+      const body = rawBody ? JSON.parse(rawBody) : {};
+
+      const orderId = String(body.razorpay_order_id || "").trim();
+      const paymentId = String(body.razorpay_payment_id || "").trim();
+      const signature = String(body.razorpay_signature || "").trim();
+
+      if (!orderId || !paymentId || !signature) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Missing razorpay_order_id, razorpay_payment_id, or razorpay_signature." }));
+        return;
+      }
+
+      const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+      if (!keySecret) {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Razorpay secret is not configured on server." }));
+        return;
+      }
+
+      const expectedHex = crypto
+        .createHmac("sha256", keySecret)
+        .update(orderId + "|" + paymentId)
+        .digest("hex");
+
+      const sigBuf = Buffer.from(signature, "utf8");
+      const expBuf = Buffer.from(expectedHex, "utf8");
+      const valid = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+
+      if (!valid) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Invalid payment signature.", verified: false }));
+        return;
+      }
+
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({
+        ok: true,
+        verified: true,
+        orderId: orderId,
+        paymentId: paymentId,
+        message: "Payment signature verified."
+      }));
+    } catch (err) {
+      res.writeHead(400, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: (err && err.message) || "Payment verification failed." }));
+    }
+    return;
+  }
+
   if (urlPath === "/logo.png") {
     const logoPath = path.resolve(process.cwd(), "public", "logo.png");
     if (fs.existsSync(logoPath)) {
