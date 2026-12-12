@@ -1,6 +1,7 @@
 ﻿import nodemailer from "nodemailer";
 import { createAuthSessionStore, handleAuthAction } from "./auth-routes.ts";
 import http from "node:http";
+import nodeCrypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { BP_DESIGN_TOKENS } from "./foundation.ts";
@@ -727,7 +728,7 @@ const server = http.createServer(async (req, res) => {
       }));
     } catch (err) {
       res.writeHead(500, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: (err && err.message) || "Failed to create Razorpay order." }));
+      res.end(JSON.stringify({ error: ((err as { message?: string } | null)?.message) || "Failed to create Razorpay order." }));
     }
     return;
   }
@@ -756,14 +757,14 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const expectedHex = crypto
+      const expectedHex = nodeCrypto
         .createHmac("sha256", keySecret)
         .update(orderId + "|" + paymentId)
         .digest("hex");
 
       const sigBuf = Buffer.from(signature, "utf8");
       const expBuf = Buffer.from(expectedHex, "utf8");
-      const valid = sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+      const valid = sigBuf.length === expBuf.length && nodeCrypto.timingSafeEqual(sigBuf, expBuf);
 
       if (!valid) {
         res.writeHead(400, { "Content-Type": "application/json" });
@@ -781,7 +782,7 @@ const server = http.createServer(async (req, res) => {
       }));
     } catch (err) {
       res.writeHead(400, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ error: (err && err.message) || "Payment verification failed." }));
+      res.end(JSON.stringify({ error: ((err as { message?: string } | null)?.message) || "Payment verification failed." }));
     }
     return;
   }
