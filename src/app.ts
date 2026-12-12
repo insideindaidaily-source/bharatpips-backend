@@ -2059,6 +2059,158 @@ async function verifyOtpViaSupabaseAuth(toEmail: string, tokenCode: string) {
       return;
     }
 
+    if (urlPath === "/api/support-chat" && req.method === "GET") {
+      try {
+        const parsedUrl = new URL(req.url || "/api/support-chat", "http://localhost");
+        const targetUser = String(parsedUrl.searchParams.get("userId") || "").trim();
+        (globalThis as any).__bharatpipsSupportChats = (globalThis as any).__bharatpipsSupportChats || {};
+        const store = (globalThis as any).__bharatpipsSupportChats as Record<string, Array<{
+          id: string;
+          userId: string;
+          sender: "user" | "admin";
+          text: string;
+          createdAt: number;
+          timeLabel: string;
+        }>>;
+
+        const now = Date.now();
+        const windowMs = 4 * 60 * 60 * 1000;
+        const maxPerWindow = 10;
+
+        if (targetUser) {
+          const msgs = store[targetUser] || [];
+          const recentUserMsgs = msgs.filter((m) => m.sender === "user" && now - m.createdAt <= windowMs);
+          const remaining = Math.max(0, maxPerWindow - recentUserMsgs.length);
+          const oldestInWindow = recentUserMsgs.length > 0 ? Math.min(...recentUserMsgs.map((m) => m.createdAt)) : null;
+          const resetAt = oldestInWindow ? oldestInWindow + windowMs : null;
+
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({
+            ok: true,
+            userId: targetUser,
+            messages: msgs,
+            rateLimit: {
+              windowHours: 4,
+              maxMessages: maxPerWindow,
+              usedInWindow: recentUserMsgs.length,
+              remaining,
+              resetAt
+            }
+          }));
+          return;
+        }
+
+        const threads = Object.keys(store).map((uid) => {
+          const list = store[uid] || [];
+          const last = list[list.length - 1] || null;
+          return {
+            userId: uid,
+            messageCount: list.length,
+            lastMessage: last ? last.text : "",
+            lastSender: last ? last.sender : "user",
+            lastAt: last ? last.createdAt : 0,
+            lastTimeLabel: last ? last.timeLabel : ""
+          };
+        }).sort((a, b) => b.lastAt - a.lastAt);
+
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true, threads, chats: store }));
+      } catch (err: unknown) {
+        res.writeHead(500, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: (err as { message?: string })?.message || "Failed to load chat" }));
+      }
+      return;
+    }
+
+    if (urlPath === "/api/support-chat" && req.method === "POST") {
+      try {
+        const raw = await new Promise<string>((resolve, reject) => {
+          const chunks: Buffer[] = [];
+          req.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+          req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+          req.on("error", (err: Error) => reject(err));
+        });
+        const body = raw ? JSON.parse(raw) : {};
+        const userId = String(body.userId || "BP001").trim() || "BP001";
+        const sender: "user" | "admin" = body.sender === "admin" ? "admin" : "user";
+        const text = String(body.text || "").trim();
+
+        if (!text) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Message text cannot be empty." }));
+          return;
+        }
+
+        (globalThis as any).__bharatpipsSupportChats = (globalThis as any).__bharatpipsSupportChats || {};
+        const store = (globalThis as any).__bharatpipsSupportChats as Record<string, Array<{
+          id: string;
+          userId: string;
+          sender: "user" | "admin";
+          text: string;
+          createdAt: number;
+          timeLabel: string;
+        }>>;
+
+        const now = Date.now();
+        const windowMs = 4 * 60 * 60 * 1000;
+        const maxPerWindow = 10;
+
+        store[userId] = store[userId] || [];
+
+        if (sender === "user") {
+          const recentUserMsgs = store[userId].filter((m) => m.sender === "user" && now - m.createdAt <= windowMs);
+          if (recentUserMsgs.length >= maxPerWindow) {
+            const oldest = Math.min(...recentUserMsgs.map((m) => m.createdAt));
+            const resetAt = oldest + windowMs;
+            const minsLeft = Math.max(1, Math.ceil((resetAt - now) / 60000));
+            res.writeHead(429, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({
+              ok: false,
+              error: "4-hour limit (10 messages) reached. Try again in " + minsLeft + " min.",
+              rateLimit: {
+                windowHours: 4,
+                maxMessages: maxPerWindow,
+                usedInWindow: recentUserMsgs.length,
+                remaining: 0,
+                resetAt
+              }
+            }));
+            return;
+          }
+        }
+
+        const msg = {
+          id: "msg_" + now + "_" + Math.random().toString(36).slice(2, 7),
+          userId,
+          sender,
+          text,
+          createdAt: now,
+          timeLabel: new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        };
+
+        store[userId].push(msg);
+
+        const updatedRecent = store[userId].filter((m) => m.sender === "user" && now - m.createdAt <= windowMs);
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({
+          ok: true,
+          message: msg,
+          messages: store[userId],
+          rateLimit: {
+            windowHours: 4,
+            maxMessages: maxPerWindow,
+            usedInWindow: updatedRecent.length,
+            remaining: Math.max(0, maxPerWindow - updatedRecent.length),
+            resetAt: updatedRecent.length > 0 ? Math.min(...updatedRecent.map((m) => m.createdAt)) + windowMs : null
+          }
+        }));
+      } catch (err: unknown) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: (err as { message?: string })?.message || "Failed to send message" }));
+      }
+      return;
+    }
+
     if (urlPath === "/api/state" && req.method === "GET") {
     const stS: any = ((globalThis as any).__bpState ? (globalThis as any).__bpState : ((globalThis as any).__bpState = {}));
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -7960,6 +8112,393 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   setInterval(saveNow, 2500);
 })();
 </script>
+<script>
+(function () {
+  if (window.__bpWhatsAppChatInstalled) return;
+  window.__bpWhatsAppChatInstalled = true;
+
+  var WINDOW_MS = 4 * 60 * 60 * 1000;
+  var MAX_USER_MSGS = 10;
+  var selectedAdminUserId = "";
+
+  function currentUserId() {
+    try {
+      if (typeof state === "object" && state) {
+        var u = state.currentUser || state.user || {};
+        var id = u.id || u.userId || u.email || u.phone || state.userId || state.activeUserId;
+        if (id) return String(id).trim();
+      }
+      var el = document.querySelector("[data-user-id], #currentUserId");
+      if (el && el.textContent) {
+        var m = String(el.textContent).match(/BP[0-9A-Za-z_-]+/);
+        if (m) return m[0];
+      }
+    } catch (_e) {}
+    return "BP001";
+  }
+
+  function localChatKey(uid) {
+    return "bharatpips_wa_chat_v1_" + String(uid || "BP001");
+  }
+
+  function allChatsIndexKey() {
+    return "bharatpips_wa_chat_users_v1";
+  }
+
+  function readLocalMessages(uid) {
+    try {
+      var raw = localStorage.getItem(localChatKey(uid));
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_e) {
+      return [];
+    }
+  }
+
+  function writeLocalMessages(uid, msgs) {
+    try {
+      localStorage.setItem(localChatKey(uid), JSON.stringify(msgs));
+      var idxRaw = localStorage.getItem(allChatsIndexKey());
+      var idx = idxRaw ? JSON.parse(idxRaw) : [];
+      if (!Array.isArray(idx)) idx = [];
+      if (idx.indexOf(uid) === -1) idx.push(uid);
+      localStorage.setItem(allChatsIndexKey(), JSON.stringify(idx));
+    } catch (_e) {}
+  }
+
+  function computeUserQuota(msgs) {
+    var now = Date.now();
+    var recent = msgs.filter(function (m) {
+      return m && m.sender === "user" && (now - Number(m.createdAt || 0)) <= WINDOW_MS;
+    });
+    var remaining = Math.max(0, MAX_USER_MSGS - recent.length);
+    var oldest = recent.length > 0 ? Math.min.apply(null, recent.map(function (m) { return Number(m.createdAt || now); })) : null;
+    var resetAt = oldest ? (oldest + WINDOW_MS) : null;
+    return { used: recent.length, remaining: remaining, resetAt: resetAt };
+  }
+
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function ensureUserChatBox() {
+    if (document.getElementById("bpUserWaChatCard")) return document.getElementById("bpUserWaChatCard");
+    var tktHeading = Array.from(document.querySelectorAll("h2, h3, .card-title")).find(function (el) {
+      return /support tickets/i.test(String(el.textContent || ""));
+    });
+    var hostCard = tktHeading ? (tktHeading.closest(".card, .panel, section, div") || tktHeading.parentElement) : null;
+    if (!hostCard || !hostCard.parentElement) return null;
+
+    var wrap = document.createElement("div");
+    wrap.id = "bpUserWaChatCard";
+    wrap.style.cssText = "margin-top:16px;background:#0b141a;border:1px solid #222e35;border-radius:12px;overflow:hidden;color:#e9edef;";
+    wrap.innerHTML = [
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#202c33;border-bottom:1px solid #2a3942;">',
+      '  <div>',
+      '    <div style="font-weight:700;font-size:15px;color:#e9edef;">Admin Support Chat (Live)</div>',
+      '    <div id="bpUserQuotaText" style="font-size:12px;color:#8696a0;margin-top:2px;">10 messages allowed every 4 hours</div>',
+      '  </div>',
+      '  <span id="bpUserQuotaBadge" style="font-size:12px;padding:4px 10px;border-radius:999px;background:#111b21;color:#34d399;border:1px solid #2a3942;">10/10 left (4h)</span>',
+      '</div>',
+      '<div id="bpUserWaMessages" style="height:290px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#0b141a;"></div>',
+      '<form id="bpUserWaForm" style="display:flex;gap:8px;padding:10px 12px;background:#202c33;border-top:1px solid #2a3942;">',
+      '  <input id="bpUserWaInput" type="text" placeholder="Type message to Admin..." style="flex:1;padding:10px 12px;border-radius:8px;border:1px solid #2a3942;background:#2a3942;color:#e9edef;outline:none;" />',
+      '  <button id="bpUserWaSendBtn" type="submit" style="padding:10px 16px;border-radius:8px;border:none;background:#00a884;color:#111b21;font-weight:700;cursor:pointer;">Send</button>',
+      '</form>'
+    ].join("");
+
+    hostCard.parentElement.insertBefore(wrap, hostCard.nextSibling);
+
+    var form = document.getElementById("bpUserWaForm");
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var inp = document.getElementById("bpUserWaInput");
+      var text = String((inp && inp.value) || "").trim();
+      if (!text) return;
+
+      var uid = currentUserId();
+      var currentMsgs = readLocalMessages(uid);
+      var quota = computeUserQuota(currentMsgs);
+      if (quota.remaining <= 0) {
+        alert("Aapne pichle 4 ghante mein 10 messages bhej diye hain. Kripya thodi der baad try karein.");
+        return;
+      }
+
+      var now = Date.now();
+      var newMsg = {
+        id: "u_" + now + "_" + Math.random().toString(36).slice(2, 6),
+        userId: uid,
+        sender: "user",
+        text: text,
+        createdAt: now,
+        timeLabel: new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      };
+
+      currentMsgs.push(newMsg);
+      writeLocalMessages(uid, currentMsgs);
+      if (inp) inp.value = "";
+      renderUserChat();
+      renderAdminDesk();
+
+      fetch("/api/support-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: uid, sender: "user", text: text })
+      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+        if (d && Array.isArray(d.messages) && d.messages.length > 0) {
+          writeLocalMessages(uid, d.messages);
+          renderUserChat();
+          renderAdminDesk();
+        }
+      }).catch(function () {});
+    });
+
+    return wrap;
+  }
+
+  function renderUserChat() {
+    var box = ensureUserChatBox();
+    if (!box) return;
+    var uid = currentUserId();
+    var msgs = readLocalMessages(uid);
+    var quota = computeUserQuota(msgs);
+
+    var badge = document.getElementById("bpUserQuotaBadge");
+    var qText = document.getElementById("bpUserQuotaText");
+    var sendBtn = document.getElementById("bpUserWaSendBtn");
+    var inp = document.getElementById("bpUserWaInput");
+
+    if (badge) {
+      badge.textContent = quota.remaining + "/10 left (4h)";
+      badge.style.color = quota.remaining > 0 ? "#34d399" : "#f87171";
+    }
+    if (qText) {
+      if (quota.remaining > 0) {
+        qText.textContent = "User: " + uid + " ? Max 10 messages every 4 hours (" + quota.used + "/10 used)";
+      } else {
+        var mins = quota.resetAt ? Math.max(1, Math.ceil((quota.resetAt - Date.now()) / 60000)) : 240;
+        qText.textContent = "4-hour limit reached (10/10). Next message available in ~" + mins + " min.";
+      }
+    }
+    if (sendBtn) sendBtn.disabled = quota.remaining <= 0;
+    if (inp) inp.disabled = quota.remaining <= 0;
+
+    var listEl = document.getElementById("bpUserWaMessages");
+    if (!listEl) return;
+
+    if (msgs.length === 0) {
+      listEl.innerHTML = '<div style="margin:auto;color:#8696a0;font-size:13px;">Koi message nahi hai. Kisi bhi sahayata ke liye Admin ko message bhejein.</div>';
+      return;
+    }
+
+    listEl.innerHTML = msgs.map(function (m) {
+      var isUser = m.sender === "user";
+      return [
+        '<div style="align-self:' + (isUser ? "flex-end" : "flex-start") + ';max-width:78%;background:' + (isUser ? "#005c4b" : "#202c33") + ';padding:8px 12px;border-radius:' + (isUser ? "10px 10px 2px 10px" : "10px 10px 10px 2px") + ';box-shadow:0 1px 1px rgba(0,0,0,0.25);">',
+        '  <div style="font-size:11px;font-weight:700;color:' + (isUser ? "#a7f3d0" : "#93c5fd") + ';margin-bottom:2px;">' + (isUser ? "You (" + escapeHtml(uid) + ")" : "Admin") + '</div>',
+        '  <div style="font-size:13.5px;line-height:1.4;white-space:pre-wrap;word-break:break-word;">' + escapeHtml(m.text) + '</div>',
+        '  <div style="font-size:10.5px;color:#aebac1;text-align:right;margin-top:4px;">' + escapeHtml(m.timeLabel || "") + '</div>',
+        '</div>'
+      ].join("");
+    }).join("");
+    listEl.scrollTop = listEl.scrollHeight;
+  }
+
+  function getAllUserIds() {
+    var set = {};
+    set[currentUserId()] = true;
+    try {
+      var rawIdx = localStorage.getItem(allChatsIndexKey());
+      var idx = rawIdx ? JSON.parse(rawIdx) : [];
+      if (Array.isArray(idx)) {
+        idx.forEach(function (u) { if (u) set[String(u)] = true; });
+      }
+    } catch (_e) {}
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i) || "";
+      if (k.indexOf("bharatpips_wa_chat_v1_") === 0) {
+        var uid = k.replace("bharatpips_wa_chat_v1_", "");
+        if (uid && uid !== "users") set[uid] = true;
+      }
+    }
+    return Object.keys(set);
+  }
+
+  function ensureAdminDeskBox() {
+    if (document.getElementById("bpAdminWaDesk")) return document.getElementById("bpAdminWaDesk");
+    var adminHeading = Array.from(document.querySelectorAll("h1, h2, h3, .card-title")).find(function (el) {
+      return /galaxy admin/i.test(String(el.textContent || ""));
+    });
+    var host = adminHeading ? (adminHeading.closest(".card, .panel, section, div") || adminHeading.parentElement) : null;
+    if (!host || !host.parentElement) return null;
+
+    var desk = document.createElement("div");
+    desk.id = "bpAdminWaDesk";
+    desk.style.cssText = "margin-top:16px;background:#0b141a;border:1px solid #222e35;border-radius:12px;overflow:hidden;color:#e9edef;";
+    desk.innerHTML = [
+      '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#202c33;border-bottom:1px solid #2a3942;">',
+      '  <div style="font-weight:700;font-size:15px;">Admin Support Chat Desk (Unlimited Replies & Full History)</div>',
+      '  <span style="font-size:12px;padding:4px 10px;border-radius:999px;background:#111b21;color:#60a5fa;border:1px solid #2a3942;">No Limit for Admin</span>',
+      '</div>',
+      '<div style="display:grid;grid-template-columns:240px 1fr;min-height:340px;">',
+      '  <div id="bpAdminUserList" style="border-right:1px solid #2a3942;background:#111b21;overflow-y:auto;"></div>',
+      '  <div style="display:flex;flex-direction:column;background:#0b141a;">',
+      '    <div id="bpAdminChatHeader" style="padding:10px 14px;background:#202c33;border-bottom:1px solid #2a3942;font-weight:700;font-size:13.5px;">Select a user to view full chat history</div>',
+      '    <div id="bpAdminChatMessages" style="flex:1;height:230px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;"></div>',
+      '    <form id="bpAdminReplyForm" style="display:flex;gap:8px;padding:10px 12px;background:#202c33;border-top:1px solid #2a3942;">',
+      '      <input id="bpAdminReplyInput" type="text" placeholder="Write unlimited admin reply..." style="flex:1;padding:10px 12px;border-radius:8px;border:1px solid #2a3942;background:#2a3942;color:#e9edef;outline:none;" />',
+      '      <button type="submit" style="padding:10px 16px;border-radius:8px;border:none;background:#00a884;color:#111b21;font-weight:700;cursor:pointer;">Reply</button>',
+      '    </form>',
+      '  </div>',
+      '</div>'
+    ].join("");
+
+    host.parentElement.insertBefore(desk, host.nextSibling);
+
+    document.getElementById("bpAdminReplyForm").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var uid = selectedAdminUserId || currentUserId();
+      var inp = document.getElementById("bpAdminReplyInput");
+      var text = String((inp && inp.value) || "").trim();
+      if (!uid || !text) return;
+
+      var msgs = readLocalMessages(uid);
+      var now = Date.now();
+      msgs.push({
+        id: "a_" + now + "_" + Math.random().toString(36).slice(2, 6),
+        userId: uid,
+        sender: "admin",
+        text: text,
+        createdAt: now,
+        timeLabel: new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      writeLocalMessages(uid, msgs);
+      if (inp) inp.value = "";
+      renderAdminDesk();
+      renderUserChat();
+
+      fetch("/api/support-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: uid, sender: "admin", text: text })
+      }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+        if (d && Array.isArray(d.messages) && d.messages.length > 0) {
+          writeLocalMessages(uid, d.messages);
+          renderAdminDesk();
+          renderUserChat();
+        }
+      }).catch(function () {});
+    });
+
+    return desk;
+  }
+
+  function renderAdminDesk() {
+    var desk = ensureAdminDeskBox();
+    if (!desk) return;
+    var users = getAllUserIds();
+    if (!selectedAdminUserId && users.length > 0) selectedAdminUserId = users[0];
+
+    var listEl = document.getElementById("bpAdminUserList");
+    if (listEl) {
+      listEl.innerHTML = users.map(function (uid) {
+        var msgs = readLocalMessages(uid);
+        var last = msgs[msgs.length - 1];
+        var active = uid === selectedAdminUserId;
+        return [
+          '<div data-wa-user="' + escapeHtml(uid) + '" style="padding:10px 12px;border-bottom:1px solid #222e35;cursor:pointer;background:' + (active ? "#2a3942" : "transparent") + ';">',
+          '  <div style="font-weight:700;font-size:13px;color:#e9edef;">' + escapeHtml(uid) + ' <span style="font-size:11px;color:#8696a0;">(' + msgs.length + ')</span></div>',
+          '  <div style="font-size:11.5px;color:#8696a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">' + (last ? escapeHtml(last.text) : "No messages yet") + '</div>',
+          '</div>'
+        ].join("");
+      }).join("");
+
+      listEl.querySelectorAll("[data-wa-user]").forEach(function (item) {
+        item.addEventListener("click", function () {
+          selectedAdminUserId = item.getAttribute("data-wa-user") || "";
+          renderAdminDesk();
+        });
+      });
+    }
+
+    var hdr = document.getElementById("bpAdminChatHeader");
+    var msgBox = document.getElementById("bpAdminChatMessages");
+    var uid = selectedAdminUserId;
+    var msgs = uid ? readLocalMessages(uid) : [];
+
+    if (hdr) hdr.textContent = uid ? ("Chat History with " + uid + " (" + msgs.length + " messages)") : "Select a user";
+    if (msgBox) {
+      if (!uid || msgs.length === 0) {
+        msgBox.innerHTML = '<div style="margin:auto;color:#8696a0;font-size:13px;">Is user ke saath abhi tak koi chat nahi hui hai.</div>';
+      } else {
+        msgBox.innerHTML = msgs.map(function (m) {
+          var isAdmin = m.sender === "admin";
+          return [
+            '<div style="align-self:' + (isAdmin ? "flex-end" : "flex-start") + ';max-width:78%;background:' + (isAdmin ? "#005c4b" : "#202c33") + ';padding:8px 12px;border-radius:' + (isAdmin ? "10px 10px 2px 10px" : "10px 10px 10px 2px") + ';">',
+            '  <div style="font-size:11px;font-weight:700;color:' + (isAdmin ? "#a7f3d0" : "#93c5fd") + ';margin-bottom:2px;">' + (isAdmin ? "Admin" : escapeHtml(uid)) + '</div>',
+            '  <div style="font-size:13.5px;line-height:1.4;white-space:pre-wrap;word-break:break-word;">' + escapeHtml(m.text) + '</div>',
+            '  <div style="font-size:10.5px;color:#aebac1;text-align:right;margin-top:4px;">' + escapeHtml(m.timeLabel || "") + '</div>',
+            '</div>'
+          ].join("");
+        }).join("");
+        msgBox.scrollTop = msgBox.scrollHeight;
+      }
+    }
+  }
+
+  function syncFromBackend() {
+    var uid = currentUserId();
+    fetch("/api/support-chat?userId=" + encodeURIComponent(uid))
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        if (d && Array.isArray(d.messages) && d.messages.length > 0) {
+          var local = readLocalMessages(uid);
+          if (d.messages.length >= local.length) {
+            writeLocalMessages(uid, d.messages);
+          }
+        }
+        renderUserChat();
+      }).catch(function () {});
+
+    fetch("/api/support-chat")
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (d) {
+        if (d && d.chats && typeof d.chats === "object") {
+          Object.keys(d.chats).forEach(function (u) {
+            if (Array.isArray(d.chats[u]) && d.chats[u].length > 0) {
+              var local = readLocalMessages(u);
+              if (d.chats[u].length >= local.length) {
+                writeLocalMessages(u, d.chats[u]);
+              }
+            }
+          });
+          renderAdminDesk();
+        }
+      }).catch(function () {});
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    renderUserChat();
+    renderAdminDesk();
+    syncFromBackend();
+    setInterval(function () {
+      renderUserChat();
+      renderAdminDesk();
+    }, 3000);
+  });
+  document.addEventListener("click", function () {
+    setTimeout(function () {
+      renderUserChat();
+      renderAdminDesk();
+    }, 80);
+  });
+})();
+</script>
+
 
 </body>
 </html>`;
