@@ -4462,16 +4462,16 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 /* BP_CLICK_AND_SYNC_GUARD_V1 */
 (function installBharatPipsClickAndSyncGuard() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
-  if ((window as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled) return;
-  (window as { __bpClickSyncGuardInstalled?: boolean }).__bpClickSyncGuardInstalled = true;
+  if (window.__bpClickSyncGuardInstalled) return;
+  window.__bpClickSyncGuardInstalled = true;
 
   const inflightKeys = new Set();
 
-  function makeActionKey(el, ev){
+  function makeActionKey(el, ev) {
     const id = el?.getAttribute("id") || "";
     const testId = el?.getAttribute("data-testid") || "";
     const action = el?.getAttribute("data-action") || el?.getAttribute("data-gnav") || "";
-    const txt = String((el | null)?.textContent || "").trim().slice(0, 40);
+    const txt = String((el || null)?.textContent || "").trim().slice(0, 40);
     return [ev.type, id, testId, action, txt].join("|");
   }
 
