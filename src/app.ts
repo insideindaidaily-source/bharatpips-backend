@@ -664,8 +664,8 @@ const server = http.createServer(async (req, res) => {
       const rawBody = Buffer.concat(chunks).toString("utf8");
       const body = rawBody ? JSON.parse(rawBody) : {};
 
-      const keyId = process.env.RAZORPAY_KEY_ID || "";
-      const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+      const keyId = (process.env.RAZORPAY_KEY_ID || "").trim();
+      const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
       if (!keyId || !keySecret) {
         res.writeHead(401, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Razorpay API keys are not configured on server." }));
@@ -750,7 +750,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
+      const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
       if (!keySecret) {
         res.writeHead(401, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: "Razorpay secret is not configured on server." }));
