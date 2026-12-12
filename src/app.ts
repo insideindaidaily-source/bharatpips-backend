@@ -4528,16 +4528,8 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
 
 /* BP_KYC_OTP_PAYOUT_GUARD_V1 */
-export interface BpPayoutEligibilityInput {
-  kycStatus?: string;
-  accountStatus?: string;
-  startingBalance?: number;
-  currentBalance?: number;
-  requestedAmount?: number;
-  upiId?: string;
-}
 
-export function bpEvaluateProfitOnlyPayout(input){
+function bpEvaluateProfitOnlyPayout(input){
   allowed;
   reason?: string;
   withdrawableProfit;
@@ -4574,23 +4566,22 @@ export function bpEvaluateProfitOnlyPayout(input){
   return { allowed: true, withdrawableProfit, normalizedUpi };
 }
 
-export function bpCanLockProfileAfterKyc(kycStatus?: string, otpVerified?: boolean){
+function bpCanLockProfileAfterKyc(kycStatus?: string, otpVerified?: boolean){
   const st = String(kycStatus || "").trim().toLowerCase();
   return (st === "approved" || st === "verified") && otpVerified === true;
 }
 
 
 /* BP_CHART_ZOOM_PAN_MOBILE_POLISH_V1 */
-export const BP_SUPPORTED_TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1D"];
-export type BpChartTimeframe = (typeof BP_SUPPORTED_TIMEFRAMES)[number];
+const BP_SUPPORTED_TIMEFRAMES = ["1m", "5m", "15m", "1h", "4h", "1D"];
 
-export function bpNormalizeChartTimeframe(tf?: string){
+function bpNormalizeChartTimeframe(tf?: string){
   const raw = String(tf || "").trim();
   const match = BP_SUPPORTED_TIMEFRAMES.find((item) => item.toLowerCase() === raw.toLowerCase());
   return match || "15m";
 }
 
-export function bpClampChartViewport(params: {
+function bpClampChartViewport(params: {
   totalBars;
   visibleBars;
   offsetFromLatest;
@@ -4620,16 +4611,8 @@ export function bpClampChartViewport(params: {
 
 
 /* BP_ADMIN_USER_SYNC_LOOKUP_V1 */
-export interface BpPlayerSummary {
-  id;
-  userCode;
-  email;
-  name;
-  kycStatus;
-  walletBalance;
-}
 
-export function bpLookupPlayerRecord(
+function bpLookupPlayerRecord(
   query,
   users
 ){
@@ -4656,7 +4639,7 @@ export function bpLookupPlayerRecord(
   };
 }
 
-export function bpNormalizePublishedConfig(rawConfig, unknown> | null | undefined) {
+function bpNormalizePublishedConfig(rawConfig, unknown> | null | undefined) {
   const cfg = rawConfig && typeof rawConfig === "object" ? rawConfig : {};
   return {
     publishedAt: new Date().toISOString(),
@@ -4672,16 +4655,8 @@ export function bpNormalizePublishedConfig(rawConfig, unknown> | null | undefine
 
 
 /* BP_MAINTENANCE_NOTICE_BILINGUAL_V1 */
-export interface BpMaintenanceNotice {
-  active;
-  serverAlive: true;
-  titleEn;
-  titleHi;
-  messageEn;
-  messageHi;
-}
 
-export function bpShouldBypassMaintenance(user?: {
+function bpShouldBypassMaintenance(user?: {
   email?: string;
   role?: string;
   userCode?: string;
@@ -4693,7 +4668,7 @@ export function bpShouldBypassMaintenance(user?: {
   return email === "dharmeshofficial65@gmail.com" || role === "admin" || role === "super_admin";
 }
 
-export function bpGetMaintenanceBanner(
+function bpGetMaintenanceBanner(
   killSwitchActive,
   user?: {
     email?: string;
@@ -4727,7 +4702,7 @@ export function bpGetMaintenanceBanner(
 
 
 /* BP_VISUAL_THEME_POLISH_V1 */
-export function bpApplyVisualThemePolish(
+function bpApplyVisualThemePolish(
   doc = typeof document !== "undefined" ? document : null
 ){
   if (!doc || !doc.head) return;
@@ -4751,17 +4726,8 @@ export function bpApplyVisualThemePolish(
 
 
 /* BP_KYC_AND_COMP_PUBLISH_SYNC_V1 */
-export interface BpCompetitionItem {
-  id?: string | number;
-  title?: string;
-  published?: boolean;
-  status?: string;
-  closedNewEntries?: boolean;
-  joined_count?: number;
-  max_participants?: number;
-}
 
-export function bpFilterActivePublishedCompetitions(items){
+function bpFilterActivePublishedCompetitions(items){
   const list = Array.isArray(items) ? items : [];
   return list.filter((item) => {
     if (!item || typeof item !== "object") return false;
@@ -4771,7 +4737,7 @@ export function bpFilterActivePublishedCompetitions(items){
   });
 }
 
-export function bpCanBuyOrJoinCompetition(item){
+function bpCanBuyOrJoinCompetition(item){
   ok;
   reason?: string;
 } {
@@ -4793,7 +4759,7 @@ export function bpCanBuyOrJoinCompetition(item){
   return { ok: true };
 }
 
-export function bpNormalizeKycState(user: {
+function bpNormalizeKycState(user: {
   kyc_verified?: boolean;
   kycVerified?: boolean;
   kyc_status?: string;
