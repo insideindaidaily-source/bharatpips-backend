@@ -2879,7 +2879,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       <!-- Sign In -->
       <div id="authBoxSignin" class="auth-stack">
         <input id="signinIdInput" type="text" placeholder="Email ID or BP ID (e.g. BP001)" autocomplete="username" />
-        <input id="signinPassInput" type="password" placeholder="Password" autocomplete="current-password" />
+        <form onsubmit="return false;" style="display:contents;"><input id="signinPassInput" type="password" placeholder="Password" autocomplete="current-password" /></form>
         <button type="button" class="act-btn primary auth-submit-btn" data-act="do_signin">Sign In</button>
       </div>
 
@@ -2887,7 +2887,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       <div id="authBoxSignup" class="auth-stack" style="display:none;">
         <input id="signupNameInput" type="text" placeholder="Full Name" />
         <input id="signupEmailInput" type="email" placeholder="Email Address" />
-        <input id="signupPassInput" type="password" placeholder="Create Password" />
+        <form onsubmit="return false;" style="display:contents;"><input id="signupPassInput" type="password" placeholder="Create Password" /></form>
         <div class="auth-otp-row">
           <button type="button" class="act-btn" data-act="send_signup_otp">Send Email OTP</button>
           <input id="signupOtpInput" type="text" placeholder="6-Digit OTP" />
@@ -2902,7 +2902,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
           <button type="button" class="act-btn" data-act="send_reset_otp">Send Reset OTP</button>
           <input id="forgotOtpInput" type="text" placeholder="6-Digit OTP" />
         </div>
-        <input id="forgotNewPassInput" type="password" placeholder="New Password" />
+        <form onsubmit="return false;" style="display:contents;"><input id="forgotNewPassInput" type="password" placeholder="New Password" /></form>
         <button type="button" class="act-btn primary auth-submit-btn" data-act="do_reset_pass">Reset Password</button>
       </div>
     </div>
@@ -3358,7 +3358,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
               <input id="authTarget" type="email" placeholder="Email Address" />
             </div>
             <div class="controls">
-              <input id="authPass" type="password" placeholder="Account Password" autocomplete="new-password" />
+              <form onsubmit="return false;" style="display:contents;"><input id="authPass" type="password" placeholder="Account Password" autocomplete="new-password" /></form>
               <button type="button" class="act-btn" data-act="request_otp">Send Email OTP</button>
             </div>
             <div class="controls">
@@ -3690,7 +3690,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
             <p class="muted" style="margin-top:0;">Admin access is restricted to <strong>bharatpipsofficial@gmail.com</strong> with the Admin Password.</p>
             <div class="controls" style="flex-direction:column;gap:12px;">
               <input id="adminEmailInput" style="width:100%;padding:12px 14px;font-size:14px;" type="email" value="bharatpipsofficial@gmail.com" placeholder="bharatpipsofficial@gmail.com" autocomplete="username" />
-              <input id="adminPassInput" type="password" style="width:100%;padding:12px 14px;font-size:14px;" placeholder="Enter Admin Password" autocomplete="current-password" />
+              <form onsubmit="return false;" style="display:contents;"><input id="adminPassInput" type="password" style="width:100%;padding:12px 14px;font-size:14px;" placeholder="Enter Admin Password" autocomplete="current-password" /></form>
               <button type="button" class="act-btn primary" data-act="admin_login">Unlock Galaxy Admin</button>
             </div>
             <div id="adminGateStatus" class="muted">Locked &bull; Enter admin email &amp; password.</div>
