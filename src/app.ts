@@ -8185,6 +8185,22 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       .replace(/"/g, "&quot;");
   }
 
+  // Prevent blank screen when switching views (including Settings)
+  function ensureActiveViewVisible() {
+    try {
+      var activeBtn = document.querySelector(".side-item.active, #nav-admin.active");
+      var navName = activeBtn ? activeBtn.getAttribute("data-nav") : "";
+      if (!navName) return;
+      var targetView = document.getElementById("view-" + navName) || document.querySelector('[data-view="' + navName + '"]');
+      if (targetView) {
+        var cs = window.getComputedStyle(targetView);
+        if (cs.display === "none") {
+          targetView.style.display = "block";
+        }
+      }
+    } catch (_e) {}
+  }
+
   function ensureUserChatBox() {
     if (document.getElementById("bpUserWaChatCard")) return document.getElementById("bpUserWaChatCard");
     var tktHeading = Array.from(document.querySelectorAll("h2, h3, .card-title")).find(function (el) {
@@ -8199,22 +8215,21 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     wrap.innerHTML = [
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#202c33;border-bottom:1px solid #2a3942;">',
       '  <div>',
-      '    <div style="font-weight:700;font-size:15px;color:#e9edef;">Admin Support Chat (Live)</div>',
+      '    <div style="font-weight:700;font-size:15px;color:#e9edef;">Admin Support Chat (WhatsApp Style)</div>',
       '    <div id="bpUserQuotaText" style="font-size:12px;color:#8696a0;margin-top:2px;">10 messages allowed every 4 hours</div>',
       '  </div>',
       '  <span id="bpUserQuotaBadge" style="font-size:12px;padding:4px 10px;border-radius:999px;background:#111b21;color:#34d399;border:1px solid #2a3942;">10/10 left (4h)</span>',
       '</div>',
-      '<div id="bpUserWaMessages" style="height:290px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#0b141a;"></div>',
+      '<div id="bpUserWaMessages" style="height:280px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;background:#0b141a;"></div>',
       '<form id="bpUserWaForm" style="display:flex;gap:8px;padding:10px 12px;background:#202c33;border-top:1px solid #2a3942;">',
-      '  <input id="bpUserWaInput" type="text" placeholder="Type message to Admin..." style="flex:1;padding:10px 12px;border-radius:8px;border:1px solid #2a3942;background:#2a3942;color:#e9edef;outline:none;" />',
+      '  <input id="bpUserWaInput" type="text" placeholder="Message Admin..." style="flex:1;padding:10px 12px;border-radius:8px;border:1px solid #2a3942;background:#2a3942;color:#e9edef;outline:none;" />',
       '  <button id="bpUserWaSendBtn" type="submit" style="padding:10px 16px;border-radius:8px;border:none;background:#00a884;color:#111b21;font-weight:700;cursor:pointer;">Send</button>',
       '</form>'
     ].join("");
 
     hostCard.parentElement.insertBefore(wrap, hostCard.nextSibling);
 
-    var form = document.getElementById("bpUserWaForm");
-    form.addEventListener("submit", function (ev) {
+    document.getElementById("bpUserWaForm").addEventListener("submit", function (ev) {
       ev.preventDefault();
       var inp = document.getElementById("bpUserWaInput");
       var text = String((inp && inp.value) || "").trim();
@@ -8278,10 +8293,10 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     }
     if (qText) {
       if (quota.remaining > 0) {
-        qText.textContent = "User: " + uid + " ? Max 10 messages every 4 hours (" + quota.used + "/10 used)";
+        qText.textContent = "User: " + uid + " ? 10 messages per 4 hours (" + quota.used + "/10 used)";
       } else {
         var mins = quota.resetAt ? Math.max(1, Math.ceil((quota.resetAt - Date.now()) / 60000)) : 240;
-        qText.textContent = "4-hour limit reached (10/10). Next message available in ~" + mins + " min.";
+        qText.textContent = "4-hour limit reached (10/10). Next message in ~" + mins + " min.";
       }
     }
     if (sendBtn) sendBtn.disabled = quota.remaining <= 0;
@@ -8291,7 +8306,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     if (!listEl) return;
 
     if (msgs.length === 0) {
-      listEl.innerHTML = '<div style="margin:auto;color:#8696a0;font-size:13px;">Koi message nahi hai. Kisi bhi sahayata ke liye Admin ko message bhejein.</div>';
+      listEl.innerHTML = '<div style="margin:auto;color:#8696a0;font-size:13px;">Koi message nahi hai. Admin se baat shuru karne ke liye message bhejein.</div>';
       return;
     }
 
@@ -8330,34 +8345,35 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
 
   function ensureAdminDeskBox() {
     if (document.getElementById("bpAdminWaDesk")) return document.getElementById("bpAdminWaDesk");
+    var adminView = document.getElementById("view-admin");
     var adminHeading = Array.from(document.querySelectorAll("h1, h2, h3, .card-title")).find(function (el) {
       return /galaxy admin/i.test(String(el.textContent || ""));
     });
-    var host = adminHeading ? (adminHeading.closest(".card, .panel, section, div") || adminHeading.parentElement) : null;
-    if (!host || !host.parentElement) return null;
+    var host = adminView || (adminHeading ? (adminHeading.closest(".card, .panel, section, div") || adminHeading.parentElement) : null);
+    if (!host) return null;
 
     var desk = document.createElement("div");
     desk.id = "bpAdminWaDesk";
     desk.style.cssText = "margin-top:16px;background:#0b141a;border:1px solid #222e35;border-radius:12px;overflow:hidden;color:#e9edef;";
     desk.innerHTML = [
       '<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#202c33;border-bottom:1px solid #2a3942;">',
-      '  <div style="font-weight:700;font-size:15px;">Admin Support Chat Desk (Unlimited Replies & Full History)</div>',
-      '  <span style="font-size:12px;padding:4px 10px;border-radius:999px;background:#111b21;color:#60a5fa;border:1px solid #2a3942;">No Limit for Admin</span>',
+      '  <div style="font-weight:700;font-size:15px;">Admin Support Chat Desk (Full History + Unlimited Replies)</div>',
+      '  <span style="font-size:12px;padding:4px 10px;border-radius:999px;background:#111b21;color:#60a5fa;border:1px solid #2a3942;">Unlimited for Admin</span>',
       '</div>',
       '<div style="display:grid;grid-template-columns:240px 1fr;min-height:340px;">',
       '  <div id="bpAdminUserList" style="border-right:1px solid #2a3942;background:#111b21;overflow-y:auto;"></div>',
       '  <div style="display:flex;flex-direction:column;background:#0b141a;">',
-      '    <div id="bpAdminChatHeader" style="padding:10px 14px;background:#202c33;border-bottom:1px solid #2a3942;font-weight:700;font-size:13.5px;">Select a user to view full chat history</div>',
+      '    <div id="bpAdminChatHeader" style="padding:10px 14px;background:#202c33;border-bottom:1px solid #2a3942;font-weight:700;font-size:13.5px;">Select a user to view previous chat history</div>',
       '    <div id="bpAdminChatMessages" style="flex:1;height:230px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;"></div>',
       '    <form id="bpAdminReplyForm" style="display:flex;gap:8px;padding:10px 12px;background:#202c33;border-top:1px solid #2a3942;">',
-      '      <input id="bpAdminReplyInput" type="text" placeholder="Write unlimited admin reply..." style="flex:1;padding:10px 12px;border-radius:8px;border:1px solid #2a3942;background:#2a3942;color:#e9edef;outline:none;" />',
+      '      <input id="bpAdminReplyInput" type="text" placeholder="Unlimited admin reply..." style="flex:1;padding:10px 12px;border-radius:8px;border:1px solid #2a3942;background:#2a3942;color:#e9edef;outline:none;" />',
       '      <button type="submit" style="padding:10px 16px;border-radius:8px;border:none;background:#00a884;color:#111b21;font-weight:700;cursor:pointer;">Reply</button>',
       '    </form>',
       '  </div>',
       '</div>'
     ].join("");
 
-    host.parentElement.insertBefore(desk, host.nextSibling);
+    host.appendChild(desk);
 
     document.getElementById("bpAdminReplyForm").addEventListener("submit", function (ev) {
       ev.preventDefault();
@@ -8430,7 +8446,7 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
     var uid = selectedAdminUserId;
     var msgs = uid ? readLocalMessages(uid) : [];
 
-    if (hdr) hdr.textContent = uid ? ("Chat History with " + uid + " (" + msgs.length + " messages)") : "Select a user";
+    if (hdr) hdr.textContent = uid ? ("Full Chat History with " + uid + " (" + msgs.length + " messages)") : "Select a user";
     if (msgBox) {
       if (!uid || msgs.length === 0) {
         msgBox.innerHTML = '<div style="margin:auto;color:#8696a0;font-size:13px;">Is user ke saath abhi tak koi chat nahi hui hai.</div>';
@@ -8482,16 +8498,19 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
   }
 
   window.addEventListener("DOMContentLoaded", function () {
+    ensureActiveViewVisible();
     renderUserChat();
     renderAdminDesk();
     syncFromBackend();
     setInterval(function () {
+      ensureActiveViewVisible();
       renderUserChat();
       renderAdminDesk();
     }, 3000);
   });
   document.addEventListener("click", function () {
     setTimeout(function () {
+      ensureActiveViewVisible();
       renderUserChat();
       renderAdminDesk();
     }, 80);
