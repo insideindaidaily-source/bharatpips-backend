@@ -3265,7 +3265,28 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
                   .then(function(r){ return r.json().then(function(d){ return { ok: r.ok, data: d }; }); })
                   .then(function(res){
                     if(!res.ok || !res.data || !res.data.order) throw new Error((res.data && res.data.error) || "Payment gateway authentication failed");
-                    return (typeof loadRazorpayCheckoutScript === "function" ? loadRazorpayCheckoutScript() : Promise.resolve(window.Razorpay)).then(function(Rzp){
+                    return (new Promise(function(resolve, reject){
+                      if (typeof window.Razorpay === "function") return resolve(window.Razorpay);
+                      var existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+                      if (existing) {
+                        var tries = 0;
+                        var timer = setInterval(function(){
+                          tries++;
+                          if (typeof window.Razorpay === "function") { clearInterval(timer); resolve(window.Razorpay); }
+                          else if (tries > 50) { clearInterval(timer); reject(new Error("Razorpay checkout script unavailable")); }
+                        }, 100);
+                        return;
+                      }
+                      var s = document.createElement("script");
+                      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+                      s.async = true;
+                      s.onload = function(){
+                        if (typeof window.Razorpay === "function") resolve(window.Razorpay);
+                        else reject(new Error("Razorpay checkout script unavailable"));
+                      };
+                      s.onerror = function(){ reject(new Error("Razorpay checkout script unavailable")); };
+                      document.head.appendChild(s);
+                    })).then(function(Rzp){
                       if(typeof Rzp !== "function") throw new Error("Razorpay checkout script unavailable");
                       var ord = res.data.order;
                       var rzp = new Rzp({
