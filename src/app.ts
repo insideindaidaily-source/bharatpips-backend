@@ -7187,6 +7187,99 @@ button:active, .act-btn:active, .side-item:active, .badge:active {
       '</div>' + rowsHtml;
   }
 
+  function loadRazorpayCheckoutScript() {
+    return new Promise(function (resolve, reject) {
+      if (typeof window.Razorpay === "function") return resolve(window.Razorpay);
+      var existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+      if (existing) {
+        existing.addEventListener("load", function () { resolve(window.Razorpay); });
+        existing.addEventListener("error", function () { reject(new Error("Failed to load Razorpay Checkout script.")); });
+        return;
+      }
+      var s = document.createElement("script");
+      s.src = "https://checkout.razorpay.com/v1/checkout.js";
+      s.async = true;
+      s.onload = function () { resolve(window.Razorpay); };
+      s.onerror = function () { reject(new Error("Failed to load Razorpay Checkout script.")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  document.addEventListener("click", function (ev) {
+    var payBtn = ev.target && ev.target.closest ? ev.target.closest("#gwPayBtn") : null;
+    if (!payBtn) return;
+    ev.preventDefault();
+    var amtInput = document.getElementById("topAmt");
+    var bpCoins = Number(amtInput ? amtInput.value : 0);
+    if (!bpCoins || isNaN(bpCoins) || bpCoins <= 0) {
+      if (typeof showToast === "function") showToast("Enter a valid BP Coins amount first.", true);
+      return;
+    }
+    var badge = document.getElementById("gwStatusBadge");
+    if (badge) badge.textContent = "CREATING ORDER...";
+    payBtn.disabled = true;
+
+    fetch("/api/create-order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: bpCoins, bpCoins: bpCoins })
+    })
+      .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.data || !res.data.order) {
+          throw new Error((res.data && res.data.error) || "Razorpay order creation unavailable.");
+        }
+        return loadRazorpayCheckoutScript().then(function (Rzp) {
+          var ord = res.data.order;
+          var rzp = new Rzp({
+            key: res.data.keyId || "",
+            amount: ord.amount,
+            currency: ord.currency || "INR",
+            name: "BharatPips",
+            description: "BP Credits Topup (" + bpCoins + " BP)",
+            order_id: ord.id,
+            handler: function (paymentResp) {
+              if (badge) badge.textContent = "VERIFYING...";
+              fetch("/api/verify-payment", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  razorpay_order_id: paymentResp.razorpay_order_id,
+                  razorpay_payment_id: paymentResp.razorpay_payment_id,
+                  razorpay_signature: paymentResp.razorpay_signature,
+                  bpCoins: bpCoins
+                })
+              })
+                .then(function (vr) { return vr.json(); })
+                .then(function (vd) {
+                  if (badge) badge.textContent = "PAID / VERIFIED";
+                  if (typeof showToast === "function") showToast((vd && vd.message) || "Payment verified! BP credited.", false);
+                  if (typeof refreshAll === "function") refreshAll();
+                })
+                .catch(function (verr) {
+                  if (badge) badge.textContent = "VERIFY FAILED";
+                  if (typeof showToast === "function") showToast(verr.message || "Payment verification failed.", true);
+                });
+            },
+            modal: {
+              ondismiss: function () {
+                if (badge) badge.textContent = "GATEWAY READY";
+              }
+            }
+          });
+          if (badge) badge.textContent = "CHECKOUT OPEN";
+          rzp.open();
+        });
+      })
+      .catch(function (err) {
+        if (badge) badge.textContent = "GATEWAY READY";
+        if (typeof showToast === "function") showToast(err.message || "Could not start Razorpay checkout.", true);
+      })
+      .finally(function () {
+        payBtn.disabled = false;
+      });
+  });
+
   document.addEventListener("click", function (ev) {
     var tgt = ev.target && ev.target.closest ? ev.target : null;
     if (!tgt) return;
